@@ -1,5 +1,12 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, createContext, useContext, useEffect, useState } from "react";
 import { CHANGES, EXCEPTIONS, LINES, LIVE_CHANGES, MATERIALS, ORDERS, SHIPMENTS, STATUS_COLOR, STATUS_LABEL, Status } from "../data";
+
+/* Command Center theme. Defaults to "dark" so the story (which renders
+   these panels without a provider) is never affected. */
+export type CCMode = "dark" | "light";
+export const CCTheme = createContext<CCMode>("dark");
+/* foreground as "r,g,b" for rgba() literals that can't use utility classes */
+export const useFgRGB = () => (useContext(CCTheme) === "light" ? "29,27,23" : "241,236,225");
 
 export function useTick(ms: number) {
   const [n, setN] = useState(0);
@@ -106,6 +113,9 @@ const NET_EDGES: [number, number, number, number, Status][] = [
 
 export function NetworkPanel({ interactive }: { interactive?: boolean }) {
   const [hov, setHov] = useState<string | null>(null);
+  const fg = useFgRGB();
+  const nodeFill = useContext(CCTheme) === "light" ? "#e5dfd0" : "#0f0e0c";
+  const edgeOk = `rgba(${fg},0.22)`;
   const X = { s: 70, f: 300, b: 530 };
   const edgesSF = [
     [0, 0, "risk"],
@@ -129,22 +139,22 @@ export function NetworkPanel({ interactive }: { interactive?: boolean }) {
     <Panel title="Network" kicker="4 factories · 11 suppliers · 9 buyers">
       <svg viewBox="0 0 600 350" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
         {edgesSF.map(([s, f, st], i) => (
-          <path key={"a" + i} d={curve(X.s, NET.suppliers[s].y, X.f, NET.factories[f].y)} fill="none" stroke={st === "ok" ? "rgba(241,236,225,0.22)" : STATUS_COLOR[st]} strokeWidth={st === "risk" ? 1.6 : 1} className={st === "risk" ? "flow" : ""} />
+          <path key={"a" + i} d={curve(X.s, NET.suppliers[s].y, X.f, NET.factories[f].y)} fill="none" stroke={st === "ok" ? edgeOk : STATUS_COLOR[st]} strokeWidth={st === "risk" ? 1.6 : 1} className={st === "risk" ? "flow" : ""} />
         ))}
         {edgesFB.map(([f, b, st], i) => (
-          <path key={"b" + i} d={curve(X.f, NET.factories[f].y, X.b, NET.buyers[b].y)} fill="none" stroke={st === "ok" ? "rgba(241,236,225,0.22)" : STATUS_COLOR[st]} strokeWidth={st === "risk" ? 1.6 : 1} className={st === "risk" ? "flow" : ""} />
+          <path key={"b" + i} d={curve(X.f, NET.factories[f].y, X.b, NET.buyers[b].y)} fill="none" stroke={st === "ok" ? edgeOk : STATUS_COLOR[st]} strokeWidth={st === "risk" ? 1.6 : 1} className={st === "risk" ? "flow" : ""} />
         ))}
         {NET.suppliers.map((n) => (
           <g key={n.id} onMouseEnter={() => interactive && setHov(n.id)} onMouseLeave={() => setHov(null)}>
-            <rect x={X.s - 4} y={n.y - 4} width="8" height="8" fill="#0f0e0c" stroke="rgba(241,236,225,0.7)" />
-            <text x={X.s - 12} y={n.y + 3.5} textAnchor="end" className="mono" fill={hov === n.id ? "#f09a4d" : "rgba(241,236,225,0.55)"} style={{ fontSize: 9.5 }}>
+            <rect x={X.s - 4} y={n.y - 4} width="8" height="8" fill={nodeFill} stroke={`rgba(${fg},0.7)`} />
+            <text x={X.s - 12} y={n.y + 3.5} textAnchor="end" className="mono" fill={hov === n.id ? "#f09a4d" : `rgba(${fg},0.55)`} style={{ fontSize: 9.5 }}>
               {n.id.toUpperCase()}
             </text>
           </g>
         ))}
         {NET.factories.map((n) => (
           <g key={n.id} onMouseEnter={() => interactive && setHov(n.id)} onMouseLeave={() => setHov(null)}>
-            <circle cx={X.f} cy={n.y} r="9" fill="#0f0e0c" stroke={STATUS_COLOR[n.s]} strokeWidth="1.6" />
+            <circle cx={X.f} cy={n.y} r="9" fill={nodeFill} stroke={STATUS_COLOR[n.s]} strokeWidth="1.6" />
             <circle cx={X.f} cy={n.y} r="3" fill={STATUS_COLOR[n.s]} />
             {n.s === "risk" && (
               <circle cx={X.f} cy={n.y} r="14" fill="none" stroke={STATUS_COLOR.risk} strokeWidth="1">
@@ -152,22 +162,22 @@ export function NetworkPanel({ interactive }: { interactive?: boolean }) {
                 <animate attributeName="opacity" values="0.9;0" dur="2s" repeatCount="indefinite" />
               </circle>
             )}
-            <text x={X.f} y={n.y - 16} textAnchor="middle" className="mono" fill={hov === n.id ? "#f09a4d" : "rgba(241,236,225,0.8)"} style={{ fontSize: 9.5 }}>
+            <text x={X.f} y={n.y - 16} textAnchor="middle" className="mono" fill={hov === n.id ? "#f09a4d" : `rgba(${fg},0.8)`} style={{ fontSize: 9.5 }}>
               {n.id.toUpperCase()}
             </text>
           </g>
         ))}
         {NET.buyers.map((n) => (
           <g key={n.id} onMouseEnter={() => interactive && setHov(n.id)} onMouseLeave={() => setHov(null)}>
-            <path d={`M${X.b},${n.y - 5} L${X.b + 5},${n.y} L${X.b},${n.y + 5} L${X.b - 5},${n.y}Z`} fill="#0f0e0c" stroke="rgba(241,236,225,0.7)" />
-            <text x={X.b + 12} y={n.y + 3.5} className="mono" fill={hov === n.id ? "#f09a4d" : "rgba(241,236,225,0.55)"} style={{ fontSize: 9.5 }}>
+            <path d={`M${X.b},${n.y - 5} L${X.b + 5},${n.y} L${X.b},${n.y + 5} L${X.b - 5},${n.y}Z`} fill={nodeFill} stroke={`rgba(${fg},0.7)`} />
+            <text x={X.b + 12} y={n.y + 3.5} className="mono" fill={hov === n.id ? "#f09a4d" : `rgba(${fg},0.55)`} style={{ fontSize: 9.5 }}>
               {n.id.toUpperCase()}
             </text>
           </g>
         ))}
-        <text x={X.s} y="338" textAnchor="middle" className="mono" fill="rgba(241,236,225,0.3)" style={{ fontSize: 8.5 }}>SUPPLIERS</text>
-        <text x={X.f} y="338" textAnchor="middle" className="mono" fill="rgba(241,236,225,0.3)" style={{ fontSize: 8.5 }}>FACTORIES</text>
-        <text x={X.b} y="338" textAnchor="middle" className="mono" fill="rgba(241,236,225,0.3)" style={{ fontSize: 8.5 }}>BUYERS</text>
+        <text x={X.s} y="338" textAnchor="middle" className="mono" fill={`rgba(${fg},0.3)`} style={{ fontSize: 8.5 }}>SUPPLIERS</text>
+        <text x={X.f} y="338" textAnchor="middle" className="mono" fill={`rgba(${fg},0.3)`} style={{ fontSize: 8.5 }}>FACTORIES</text>
+        <text x={X.b} y="338" textAnchor="middle" className="mono" fill={`rgba(${fg},0.3)`} style={{ fontSize: 8.5 }}>BUYERS</text>
       </svg>
     </Panel>
   );
@@ -176,6 +186,7 @@ export function NetworkPanel({ interactive }: { interactive?: boolean }) {
 /* ---------------- Production ---------------- */
 export function ProductionPanel() {
   const tick = useTick(1400);
+  const fg = useFgRGB();
   const out = 41280 + tick * 37;
   return (
     <Panel title="Production" kicker="Today · live" right={<span className="font-mono text-[11px] text-ivory/80">{fmt(out)} <span className="text-ivory/40">pcs</span></span>}>
@@ -189,7 +200,7 @@ export function ProductionPanel() {
                 <i className="absolute inset-y-0 left-0 transition-all duration-1000" style={{ width: `${Math.min(100, pace) * 0.85}%`, background: STATUS_COLOR[l.status] }} />
                 <b className="absolute -inset-y-1 w-px bg-ivory/70" style={{ left: "85%" }} />
               </div>
-              <span className="text-right font-mono text-[11px]" style={{ color: l.status === "ok" ? "rgba(241,236,225,0.75)" : STATUS_COLOR[l.status] }}>
+              <span className="text-right font-mono text-[11px]" style={{ color: l.status === "ok" ? `rgba(${fg},0.75)` : STATUS_COLOR[l.status] }}>
                 {pace}%
               </span>
               <span className="mono truncate !text-[9px] text-ivory/35">{l.order}</span>
@@ -204,6 +215,7 @@ export function ProductionPanel() {
 
 /* ---------------- Materials ---------------- */
 export function MaterialsPanel() {
+  const fg = useFgRGB();
   return (
     <Panel title="Materials" kicker="vs. requirement">
       <div className="flex h-full flex-col justify-between gap-2">
@@ -211,7 +223,7 @@ export function MaterialsPanel() {
           <div key={m.name}>
             <div className="flex items-baseline justify-between gap-2">
               <span className="truncate text-[12px] text-ivory/85">{m.name}</span>
-              <span className="font-mono text-[10.5px]" style={{ color: m.status === "ok" ? "rgba(241,236,225,0.45)" : STATUS_COLOR[m.status] }}>
+              <span className="font-mono text-[10.5px]" style={{ color: m.status === "ok" ? `rgba(${fg},0.45)` : STATUS_COLOR[m.status] }}>
                 {m.note}
               </span>
             </div>

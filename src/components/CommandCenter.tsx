@@ -1,8 +1,8 @@
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { EXCEPTIONS, MATERIALS, ORDERS, STATUS_COLOR, Status, Order } from "../data";
 import { Mark } from "./Nav";
-import { Chip, ChangesPanel, ExceptionsPanel, MaterialsPanel, NetworkPanel, OrdersPanel, Panel, ProductionPanel, ShipmentsPanel, fmt } from "./panels";
+import { CCMode, CCTheme, Chip, ChangesPanel, ExceptionsPanel, MaterialsPanel, NetworkPanel, OrdersPanel, Panel, ProductionPanel, ShipmentsPanel, fmt } from "./panels";
 
 type View = "overview" | "orders" | "network" | "inbox" | "exceptions";
 
@@ -51,6 +51,21 @@ const STAGES = ["Fabric", "Cutting", "Sewing", "Finishing", "Packing", "Shipped"
 export default function CommandCenter({ onExit }: { onExit: () => void }) {
   const [view, setView] = useState<View>("overview");
   const [role, setRole] = useState("manager");
+  const [theme, setTheme] = useState<CCMode>(() => {
+    try {
+      return localStorage.getItem("mcc-theme") === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("mcc-theme", theme);
+    } catch {
+      /* storage unavailable — theme still works for this session */
+    }
+  }, [theme]);
   const [sel, setSel] = useState("PO-2048");
   const [approved, setApproved] = useState<Record<string, string>>({});
   const [resolved, setResolved] = useState<Record<string, string>>({});
@@ -84,9 +99,10 @@ export default function CommandCenter({ onExit }: { onExit: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-ivory lg:flex-row">
+    <CCTheme.Provider value={theme}>
+    <div data-cc={theme} className="fixed inset-0 z-[100] flex flex-col bg-ink text-ivory lg:flex-row">
       {/* rail */}
-      <aside className="hidden w-[208px] shrink-0 flex-col border-r hair-dark bg-[#0b0a09] lg:flex">
+      <aside className="hidden w-[208px] shrink-0 flex-col border-r hair-dark bg-[color:var(--cc-rail)] lg:flex">
         <div className="flex items-center gap-2.5 px-5 py-5">
           <Mark />
           <span className="mono !text-[11px] tracking-[0.28em]">Meridian</span>
@@ -107,6 +123,10 @@ export default function CommandCenter({ onExit }: { onExit: () => void }) {
           <p className="flex items-center gap-2 text-ivory/60">
             <i className="h-1.5 w-1.5 rounded-full bg-ok pulse-dot" /> Live · illustrative data
           </p>
+          <div className="mt-3 flex items-center justify-between">
+            <span className="text-ivory/35">Appearance</span>
+            <ThemeToggle theme={theme} onChange={setTheme} />
+          </div>
           <button onClick={onExit} className="mt-3 text-amber hover:text-ember">
             ← Back to the story
           </button>
@@ -136,6 +156,7 @@ export default function CommandCenter({ onExit }: { onExit: () => void }) {
                 </button>
               ))}
             </div>
+            <ThemeToggle theme={theme} onChange={setTheme} />
             <button onClick={onExit} className="mono border hair-dark px-3 py-1.5 !text-[9.5px] text-ivory/70 hover:bg-ivory hover:text-ink lg:hidden">
               Story
             </button>
@@ -162,7 +183,7 @@ export default function CommandCenter({ onExit }: { onExit: () => void }) {
         </main>
 
         {/* mobile tab bar */}
-        <nav className="grid grid-cols-5 border-t hair-dark bg-[#0b0a09] lg:hidden">
+        <nav className="grid grid-cols-5 border-t hair-dark bg-[color:var(--cc-rail)] lg:hidden">
           {NAV.map((n) => (
             <button key={n.id} onClick={() => setView(n.id)} className={`flex flex-col items-center gap-1 py-2.5 ${view === n.id ? "text-amber" : "text-ivory/50"}`}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square">
@@ -181,6 +202,35 @@ export default function CommandCenter({ onExit }: { onExit: () => void }) {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+    </CCTheme.Provider>
+  );
+}
+
+/* ------------------------------ Theme toggle ------------------------------ */
+function ThemeToggle({ theme, onChange }: { theme: CCMode; onChange: (t: CCMode) => void }) {
+  return (
+    <div className="mono flex border hair-dark" role="group" aria-label="Theme">
+      {(["dark", "light"] as CCMode[]).map((t) => (
+        <button
+          key={t}
+          onClick={() => onChange(t)}
+          aria-pressed={theme === t}
+          title={t === "dark" ? "Dark" : "Light"}
+          className={`flex items-center justify-center px-2.5 py-1.5 transition-colors ${theme === t ? "bg-ivory text-ink" : "text-ivory/55 hover:text-ivory"}`}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            {t === "dark" ? (
+              <path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" />
+            ) : (
+              <>
+                <circle cx="12" cy="12" r="4.2" />
+                <path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7" />
+              </>
+            )}
+          </svg>
+        </button>
+      ))}
     </div>
   );
 }
@@ -261,7 +311,7 @@ function OrdersView({ orders, current, sel, setSel, approved, approve }: { order
               <span className="absolute left-0 top-[5px] h-px bg-amber" style={{ width: `${(stage / 5) * 100}%` }} />
               {STAGES.map((s, i) => (
                 <div key={s} className="relative flex flex-col items-center gap-2">
-                  <span className="h-[11px] w-[11px] rotate-45 border" style={{ borderColor: i <= stage ? "#e07a2b" : "rgba(241,236,225,0.3)", background: i < stage ? "#e07a2b" : "#1a1917" }} />
+                  <span className="h-[11px] w-[11px] rotate-45 border" style={{ borderColor: i <= stage ? "#e07a2b" : "color-mix(in oklab, var(--color-ivory) 30%, transparent)", background: i < stage ? "#e07a2b" : "var(--color-coal)" }} />
                   <span className={`mono !text-[9px] ${i === stage ? "text-amber" : "text-ivory/40"}`}>{s}</span>
                 </div>
               ))}
@@ -333,6 +383,7 @@ const INBOX = [
 ];
 
 function Inbox({ added, add }: { added: string[]; add: (id: string) => void }) {
+  const theme = useContext(CCTheme);
   const [sel, setSel] = useState("m1");
   const [read, setRead] = useState<string[]>([]);
   const m = INBOX.find((x) => x.id === sel)!;
@@ -376,7 +427,7 @@ function Inbox({ added, add }: { added: string[]; add: (id: string) => void }) {
               </motion.div>
               {m.out.map(([k, v], i) => (
                 <motion.div key={k} variants={{ h: { opacity: 0, x: -14 }, s: { opacity: 1, x: 0 } }} className="flex items-center justify-between border-b border-ink/15 px-4 py-3 last:border-0">
-                  <span className="mono" style={{ color: i === 2 ? "#c8321d" : "#a85a14" }}>{k}</span>
+                  <span className="mono" style={{ color: theme === "light" ? (i === 2 ? "#f2704f" : "#e8902f") : i === 2 ? "#c8321d" : "#a85a14" }}>{k}</span>
                   <span className="display text-[1.35rem]">{v}</span>
                 </motion.div>
               ))}

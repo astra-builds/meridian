@@ -1,11 +1,16 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ivory: #f1ece1;
+  /* Indirection (var with fallback) keeps these runtime-swappable: it forces
+     Tailwind to emit color-mix(var(--color-*) …%) for opacity utilities rather
+     than baking a static hex, so the Command Center light theme can flip them.
+     Outside [data-cc] the inner vars are unset, so the fallbacks apply and the
+     story renders exactly as before. */
+  --color-ivory: var(--cc-ivory, #f1ece1);
   --color-paper: #e9e3d5;
   --color-bone: #d8d1bf;
-  --color-ink: #0f0e0c;
-  --color-coal: #1a1917;
+  --color-ink: var(--cc-ink, #0f0e0c);
+  --color-coal: var(--cc-coal, #1a1917);
   --color-graphite: #2b2a27;
   --color-steel: #7c7a72;
   --color-brass: #a38b5c;
@@ -129,3 +134,33 @@ button { font-family: inherit; }
 }
 
 .cc-line { border-color: color-mix(in srgb, currentColor 22%, transparent); }
+
+/* ------------------------------------------------------------------ *
+ * Command Center theming
+ * Scoped to [data-cc] so it NEVER affects the story / landing page,
+ * which renders the same panels outside of this subtree.
+ * The light theme simply remaps the palette tokens the product's
+ * utility classes already reference, so the whole dashboard flips
+ * without touching markup.
+ * ------------------------------------------------------------------ */
+[data-cc] {
+  --cc-rail: #0b0a09; /* dark rail, matches current look */
+}
+
+[data-cc="light"] {
+  /* Re-declare the palette tokens directly so they cascade into this subtree.
+     (The @theme indirection above only forces runtime color-mix for opacity
+     utilities; the actual swap has to happen on a token declared here.) */
+  --color-ivory: #1d1b17; /* primary foreground (was near-white) */
+  --color-ink: #e5dfd0;   /* app background / inverse surface */
+  --color-coal: #f2eee4;  /* panel surface — lifts off the bg */
+  --cc-rail: #eae3d4;     /* sidebar surface */
+}
+
+/* hairline rules read as light-on-dark by default; re-tune for light */
+[data-cc="light"] .hair-dark {
+  border-color: rgba(29, 27, 23, 0.14);
+}
+[data-cc="light"] .thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(29, 27, 23, 0.22);
+}
