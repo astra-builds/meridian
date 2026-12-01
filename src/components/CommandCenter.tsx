@@ -1,8 +1,8 @@
 import { ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { EXCEPTIONS, MATERIALS, ORDERS, STATUS_COLOR, Status, Order } from "../data";
+import { EXCEPTIONS, MATERIALS, ORDERS, Status, Order } from "../data";
 import { Mark } from "./Nav";
-import { CCMode, CCTheme, Chip, ChangesPanel, ExceptionsPanel, MaterialsPanel, NetworkPanel, OrdersPanel, Panel, ProductionPanel, ShipmentsPanel, fmt } from "./panels";
+import { CCMode, CCTheme, Chip, ChangesPanel, ExceptionsPanel, MaterialsPanel, NetworkPanel, OrdersPanel, Panel, ProductionPanel, ShipmentsPanel, fmt, useStatusColor } from "./panels";
 
 type View = "overview" | "orders" | "network" | "inbox" | "exceptions";
 
@@ -100,9 +100,12 @@ export default function CommandCenter({ onExit }: { onExit: () => void }) {
 
   return (
     <CCTheme.Provider value={theme}>
-    <div data-cc={theme} className="fixed inset-0 z-[100] flex flex-col bg-ink text-ivory lg:flex-row">
+    <div data-cc={theme} className="grain fixed inset-0 z-[100] flex flex-col bg-ink text-ivory lg:flex-row">
+      {/* material atmosphere — same texture/depth language as the story, scoped to this subtree */}
+      <div aria-hidden className="cc-atmosphere pointer-events-none absolute inset-0 z-0 opacity-70" />
+
       {/* rail */}
-      <aside className="hidden w-[208px] shrink-0 flex-col border-r hair-dark bg-[color:var(--cc-rail)] lg:flex">
+      <aside className="relative z-10 hidden w-[208px] shrink-0 flex-col border-r hair-dark bg-[color:var(--cc-rail)] lg:flex">
         <div className="flex items-center gap-2.5 px-5 py-5">
           <Mark />
           <span className="mono !text-[11px] tracking-[0.28em]">Meridian</span>
@@ -134,7 +137,7 @@ export default function CommandCenter({ onExit }: { onExit: () => void }) {
       </aside>
 
       {/* main */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b hair-dark px-4 py-3 md:px-6">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 lg:hidden">
@@ -163,9 +166,19 @@ export default function CommandCenter({ onExit }: { onExit: () => void }) {
           </div>
         </header>
 
-        <main className="thin-scroll min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
+        <main className="thin-scroll relative min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
+          {/* one deliberate transition signature for every nav switch, instead of a
+              generic fade-slide on each: a brief accent sweep across the top edge */}
+          <motion.span
+            key={view}
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] origin-left bg-amber"
+            initial={{ scaleX: 0, opacity: 1 }}
+            animate={{ scaleX: 1, opacity: [1, 1, 0] }}
+            transition={{ duration: 0.6, times: [0, 0.6, 1], ease: [0.6, 0, 0.2, 1] }}
+          />
           <AnimatePresence mode="wait">
-            <motion.div key={view} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35 }}>
+            <motion.div key={view} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}>
               {view === "overview" && <Overview orders={orders} role={role} sel={current?.id} onOpen={openOrder} open={open} atRisk={atRisk} />}
               {view === "orders" && <OrdersView orders={orders} current={current} sel={current?.id} setSel={setSel} approved={approved} approve={(id, t) => { setApproved((a) => ({ ...a, [id]: t })); flash(`${id} · approved · executing`); }} />}
               {view === "network" && (
@@ -235,12 +248,26 @@ function ThemeToggle({ theme, onChange }: { theme: CCMode; onChange: (t: CCMode)
   );
 }
 
+/* A small diamond tick — the same shape vocabulary as the buyer nodes in the
+   Network panel and the stage-line markers — used as a CTA's hover/focus
+   affordance instead of a reflexive arrow glyph. Quiet by default, confirms
+   on hover/focus the way the brand's other marks already do. */
+function CtaMark() {
+  return (
+    <span
+      aria-hidden
+      className="inline-block h-[7px] w-[7px] shrink-0 rotate-45 scale-75 border border-current opacity-0 transition-all duration-300 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+    />
+  );
+}
+
 /* -------------------------------- Overview -------------------------------- */
 function Kpi({ label, value, sub, tone, i }: { label: string; value: string; sub: string; tone?: Status; i: number }) {
+  const color = useStatusColor();
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.07 }} className="border hair-dark bg-coal p-4">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.07 }} className="cc-edge border hair-dark bg-coal p-4">
       <p className="mono text-ivory/45">{label}</p>
-      <p className="display mt-2 text-[2.6rem] leading-none" style={{ color: tone ? STATUS_COLOR[tone] : undefined }}>
+      <p className="display mt-2 text-[2.6rem] leading-none" style={{ color: tone ? color(tone) : undefined }}>
         {value}
       </p>
       <p className="mt-1.5 text-xs text-ivory/45">{sub}</p>
@@ -273,6 +300,7 @@ function Overview({ orders, role, sel, onOpen, open, atRisk }: { orders: Order[]
 
 /* --------------------------------- Orders --------------------------------- */
 function OrdersView({ orders, current, sel, setSel, approved, approve }: { orders: Order[]; current?: Order; sel?: string; setSel: (id: string) => void; approved: Record<string, string>; approve: (id: string, t: string) => void }) {
+  const color = useStatusColor();
   const [pick, setPick] = useState(0);
   if (!current) return <p className="mono p-6 text-ivory/50">No orders in this view.</p>;
   const stage = Math.min(5, Math.floor((current.progress / 100) * 6));
@@ -297,7 +325,7 @@ function OrdersView({ orders, current, sel, setSel, approved, approve }: { order
             </div>
             <div className="text-right">
               <Chip s={current.status} />
-              <p className="display mt-1 text-[3.4rem] leading-none" style={{ color: STATUS_COLOR[current.status] }}>
+              <p className="display mt-1 text-[3.4rem] leading-none" style={{ color: color(current.status) }}>
                 {current.risk}
               </p>
               <p className="mono text-ivory/40">risk score</p>
@@ -335,7 +363,7 @@ function OrdersView({ orders, current, sel, setSel, approved, approve }: { order
                   {MATERIALS.filter((m) => m.order === "PO-2048").map((m) => (
                     <p key={m.name} className="mt-1.5 flex justify-between text-xs">
                       <span className="text-ivory/65">{m.name}</span>
-                      <span style={{ color: STATUS_COLOR[m.status] }}>{m.note}</span>
+                      <span style={{ color: color(m.status) }}>{m.note}</span>
                     </p>
                   ))}
                 </div>
@@ -357,8 +385,8 @@ function OrdersView({ orders, current, sel, setSel, approved, approve }: { order
                   {done ? (
                     <div className="mono border border-ok/60 bg-ok/10 p-3 text-ok">✓ Approved · executing · {done}</div>
                   ) : (
-                    <button onClick={() => approve(current.id, actions[pick].t)} className="mono mt-1 flex w-full items-center justify-between bg-ivory px-4 py-3 text-ink transition-colors hover:bg-amber">
-                      Approve action <span>→</span>
+                    <button onClick={() => approve(current.id, actions[pick].t)} className="group mono mt-1 flex w-full items-center justify-between bg-ivory px-4 py-3 text-ink transition-colors hover:bg-amber">
+                      Approve action <CtaMark />
                     </button>
                   )}
                   <p className="text-[11px] text-ivory/35">Meridian prepares the options. A person approves.</p>
@@ -416,8 +444,8 @@ function Inbox({ added, add }: { added: string[]; add: (id: string) => void }) {
             <p className="display mt-2 text-[1.8rem] leading-tight">“{m.text}”</p>
           </div>
           {!isRead ? (
-            <button onClick={() => setRead((r) => [...r, sel])} className="mono flex items-center justify-between border border-amber px-4 py-3.5 text-amber transition-colors hover:bg-amber hover:text-ink">
-              Read with Meridian <span>→</span>
+            <button onClick={() => setRead((r) => [...r, sel])} className="group mono flex items-center justify-between border border-amber px-4 py-3.5 text-amber transition-colors hover:bg-amber hover:text-ink">
+              Read with Meridian <CtaMark />
             </button>
           ) : (
             <motion.div key={sel} initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.18 } } }} className="space-y-0 border border-ivory bg-ivory text-ink">
@@ -437,9 +465,9 @@ function Inbox({ added, add }: { added: string[]; add: (id: string) => void }) {
             <button
               disabled={added.includes(sel)}
               onClick={() => add(sel)}
-              className="mono flex items-center justify-between bg-amber px-4 py-3.5 text-ink disabled:bg-ivory/10 disabled:text-ivory/50"
+              className="group mono flex items-center justify-between bg-amber px-4 py-3.5 text-ink disabled:bg-ivory/10 disabled:text-ivory/50"
             >
-              {added.includes(sel) ? "✓ Added to the order timeline" : "Add to order timeline"} <span>{added.includes(sel) ? "" : "→"}</span>
+              {added.includes(sel) ? "✓ Added to the order timeline" : "Add to order timeline"} {!added.includes(sel) && <CtaMark />}
             </button>
           )}
           <p className="mt-auto text-[11px] text-ivory/35">Extraction is a decision-model task; the summary above is generated from verified fields only.</p>
@@ -451,6 +479,7 @@ function Inbox({ added, add }: { added: string[]; add: (id: string) => void }) {
 
 /* ------------------------------- Exceptions ------------------------------- */
 function Exceptions({ resolved, resolve, openOrder }: { resolved: Record<string, string>; resolve: (id: string, t: string) => void; openOrder: (po: string) => void }) {
+  const color = useStatusColor();
   const opts: Record<string, string[]> = {
     x1: ["Air-freight 40% · $18,400", "Split shipment · $4,100", "Ask buyer to move ex-factory"],
     x2: ["Send drafted reply", "Call buyer’s QA lead"],
@@ -463,7 +492,7 @@ function Exceptions({ resolved, resolve, openOrder }: { resolved: Record<string,
         const r = resolved[e.id];
         const p = pick[e.id] ?? 0;
         return (
-          <motion.section layout key={e.id} className="border hair-dark bg-coal" style={{ borderLeft: `3px solid ${r ? "#5f8a63" : STATUS_COLOR[e.status]}` }}>
+          <motion.section layout key={e.id} className="border hair-dark bg-coal" style={{ borderLeft: `3px solid ${r ? "#5f8a63" : color(e.status)}` }}>
             <div className="flex flex-wrap items-start justify-between gap-3 p-5">
               <div>
                 <div className="flex items-center gap-3">
@@ -489,8 +518,8 @@ function Exceptions({ resolved, resolve, openOrder }: { resolved: Record<string,
                       </button>
                     ))}
                   </div>
-                  <button onClick={() => resolve(e.id, opts[e.id][p])} className="mono bg-ivory px-5 py-3 text-ink transition-colors hover:bg-amber">
-                    Approve →
+                  <button onClick={() => resolve(e.id, opts[e.id][p])} className="group mono flex items-center gap-2.5 bg-ivory px-5 py-3 text-ink transition-colors hover:bg-amber">
+                    Approve <CtaMark />
                   </button>
                 </div>
               )}

@@ -150,11 +150,13 @@ button { font-family: inherit; }
 [data-cc="light"] {
   /* Re-declare the palette tokens directly so they cascade into this subtree.
      (The @theme indirection above only forces runtime color-mix for opacity
-     utilities; the actual swap has to happen on a token declared here.) */
+     utilities; the actual swap has to happen on a token declared here.)
+     Ground is a cooled bone/clay rather than a straight cream, so the light
+     theme doesn't default to the generic cream-+-terracotta AI-design look. */
   --color-ivory: #1d1b17; /* primary foreground (was near-white) */
-  --color-ink: #e5dfd0;   /* app background / inverse surface */
-  --color-coal: #f2eee4;  /* panel surface — lifts off the bg */
-  --cc-rail: #eae3d4;     /* sidebar surface */
+  --color-ink: #e2dcc9;   /* app background / inverse surface — cooled bone */
+  --color-coal: #ece6d6;  /* panel surface — lifts off the bg */
+  --cc-rail: #e7e1cf;     /* sidebar surface */
 }
 
 /* hairline rules read as light-on-dark by default; re-tune for light */
@@ -163,4 +165,34 @@ button { font-family: inherit; }
 }
 [data-cc="light"] .thin-scroll::-webkit-scrollbar-thumb {
   background: rgba(29, 27, 23, 0.22);
+}
+
+/* ---- Material atmosphere: the texture/depth the landing page already uses
+   (grain + fabric weave) on every section, applied here so the Command
+   Center reads as the same crafted object instead of a flat admin screen.
+   Scoped entirely under [data-cc] so the story, which shares these same
+   panel components, is never touched. ---- */
+[data-cc] .cc-atmosphere {
+  background-image:
+    radial-gradient(120% 70% at 50% -12%, rgba(224, 122, 43, 0.05), transparent 60%),
+    radial-gradient(140% 100% at 50% 112%, rgba(0, 0, 0, 0.35), transparent 55%),
+    repeating-linear-gradient(0deg, rgba(241, 236, 225, 0.04) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgba(241, 236, 225, 0.04) 0 1px, transparent 1px 6px);
+}
+[data-cc="light"] .cc-atmosphere {
+  background-image:
+    radial-gradient(120% 70% at 50% -12%, rgba(224, 122, 43, 0.06), transparent 60%),
+    radial-gradient(140% 100% at 50% 112%, rgba(29, 27, 23, 0.07), transparent 55%),
+    repeating-linear-gradient(0deg, rgba(29, 27, 23, 0.045) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgba(29, 27, 23, 0.045) 0 1px, transparent 1px 6px);
+}
+
+/* Soft inset top-edge highlight so panels/KPI cards read as raised surfaces
+   with a light source, not flat bordered boxes. Also scoped to [data-cc] —
+   the class is harmless (no rule matches) when Panel renders in the story. */
+[data-cc] .cc-edge {
+  box-shadow: inset 0 1px 0 rgba(241, 236, 225, 0.05);
+}
+[data-cc="light"] .cc-edge {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 3px rgba(29, 27, 23, 0.05);
 }
