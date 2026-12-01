@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ivory: #f1ece1;
+  --color-paper: #e9e3d5;
+  --color-bone: #d8d1bf;
+  --color-ink: #0f0e0c;
+  --color-coal: #1a1917;
+  --color-graphite: #2b2a27;
+  --color-steel: #7c7a72;
+  --color-brass: #a38b5c;
+  --color-amber: #e07a2b;
+  --color-ember: #f09a4d;
+  --color-risk: #d2432d;
+  --color-ok: #5f8a63;
+  --font-display: "Instrument Serif", "Times New Roman", serif;
+  --font-sans: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+html {
+  background: #0f0e0c;
+  scroll-behavior: auto;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-ivory);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--color-amber);
+  color: var(--color-ink);
+}
+
+@layer components {
+  .mono {
+    font-family: var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 10.5px;
+  }
+
+  .display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 0.95;
+  }
+}
+
+/* fine textile weave — used as quiet backdrop texture */
+.weave-light {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(15, 14, 12, 0.045) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgba(15, 14, 12, 0.045) 0 1px, transparent 1px 6px);
+}
+.weave-dark {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(241, 236, 225, 0.04) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgba(241, 236, 225, 0.04) 0 1px, transparent 1px 6px);
+}
+
+.grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  opacity: 0.07;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.hair {
+  border-color: rgba(15, 14, 12, 0.18);
+}
+.hair-dark {
+  border-color: rgba(241, 236, 225, 0.16);
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+.pulse-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+@keyframes flow-dash {
+  to { stroke-dashoffset: -24; }
+}
+.flow {
+  stroke-dasharray: 3 9;
+  animation: flow-dash 1.2s linear infinite;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes scan {
+  from { transform: translateX(-10%); }
+  to { transform: translateX(110%); }
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+.caret {
+  animation: blink 1s steps(1) infinite;
+}
+
+/* scrollbars inside the product */
+.thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.thin-scroll::-webkit-scrollbar-thumb { background: rgba(241, 236, 225, 0.18); }
+.thin-scroll::-webkit-scrollbar-track { background: transparent; }
+
+button { font-family: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot, .flow, .caret { animation: none; }
+}
+
+.cc-line { border-color: color-mix(in srgb, currentColor 22%, transparent); }
