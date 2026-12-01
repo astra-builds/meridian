@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="984" viewBox="0 0 1600 984"><defs><filter id="grey"><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1600" height="984" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Meridian — logo concepts</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept A: "The Settling Line" — scattered signals resolve onto one vertical meridian -->
+  <g fill="#14130f">
+    <rect x="121" y="40" width="14" height="176" />
+
+    <rect x="156" y="58" width="17" height="17" transform="rotate(28 164.5 66.5)" />
+    <rect x="84" y="112" width="18" height="18" transform="rotate(-18 93 121)" />
+    <rect x="116" y="192" width="24" height="24" />
+  </g>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 256" x="90" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+  <g fill="#14130f">
+    <rect x="61" y="40" width="14" height="176" />
+    <rect x="96" y="58" width="17" height="17" transform="rotate(28 104.5 66.5)" />
+    <rect x="24" y="112" width="18" height="18" transform="rotate(-18 33 121)" />
+    <rect x="56" y="192" width="24" height="24" />
+  </g>
+  <text x="200" y="168" font-family="Instrument Serif, Times New Roman, serif" font-style="italic"
+        font-size="140" letter-spacing="-2" fill="#14130f">Meridian</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept A: "The Settling Line" — scattered signals resolve onto one vertical meridian -->
+  <g fill="#14130f">
+    <rect x="121" y="40" width="14" height="176" />
+
+    <rect x="156" y="58" width="17" height="17" transform="rotate(28 164.5 66.5)" />
+    <rect x="84" y="112" width="18" height="18" transform="rotate(-18 93 121)" />
+    <rect x="116" y="192" width="24" height="24" />
+  </g>
+</svg>
+</g><text x="122" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept A: "The Settling Line" — scattered signals resolve onto one vertical meridian -->
+  <g fill="#14130f">
+    <rect x="121" y="40" width="14" height="176" />
+
+    <rect x="156" y="58" width="17" height="17" transform="rotate(28 164.5 66.5)" />
+    <rect x="84" y="112" width="18" height="18" transform="rotate(-18 93 121)" />
+    <rect x="116" y="192" width="24" height="24" />
+  </g>
+</svg>
+</g><text x="196" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept A: "The Settling Line" — scattered signals resolve onto one vertical meridian -->
+  <g fill="#14130f">
+    <rect x="121" y="40" width="14" height="176" />
+
+    <rect x="156" y="58" width="17" height="17" transform="rotate(28 164.5 66.5)" />
+    <rect x="84" y="112" width="18" height="18" transform="rotate(-18 93 121)" />
+    <rect x="116" y="192" width="24" height="24" />
+  </g>
+</svg>
+</g><text x="246" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · The Settling Line</text><text x="90.0" y="814" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Scattered signals, drawn one by one, onto a</text><text x="90.0" y="840" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">single vertical line.</text><rect x="562.667" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#161616" stroke-width="2"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept B: "Meridian M" — the initial, sliced by a single reference line -->
+  <!-- NOTE: white rect is a stand-in knockout for concept review; production file
+       will cut this as a true vector hole (even-odd) once the direction is chosen. -->
+  <path d="M 56,204 L 56,64 L 128,146 L 200,64 L 200,204"
+        fill="none" stroke="#14130f" stroke-width="26" stroke-linecap="square" stroke-linejoin="miter" />
+  <rect x="86" y="111" width="84" height="13" fill="#ffffff" />
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 256" x="592.667" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+  <path d="M 4,204 L 4,64 L 76,146 L 148,64 L 148,204"
+        fill="none" stroke="#14130f" stroke-width="26" stroke-linecap="square" stroke-linejoin="miter" />
+  <rect x="34" y="111" width="84" height="13" fill="#ffffff" />
+  <text x="200" y="168" font-family="Instrument Serif, Times New Roman, serif" font-style="italic"
+        font-size="140" letter-spacing="-2" fill="#14130f">Meridian</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept B: "Meridian M" — the initial, sliced by a single reference line -->
+  <!-- NOTE: white rect is a stand-in knockout for concept review; production file
+       will cut this as a true vector hole (even-odd) once the direction is chosen. -->
+  <path d="M 56,204 L 56,64 L 128,146 L 200,64 L 200,204"
+        fill="none" stroke="#14130f" stroke-width="26" stroke-linecap="square" stroke-linejoin="miter" />
+  <rect x="86" y="111" width="84" height="13" fill="#ffffff" />
+</svg>
+</g><text x="624.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="682.667" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept B: "Meridian M" — the initial, sliced by a single reference line -->
+  <!-- NOTE: white rect is a stand-in knockout for concept review; production file
+       will cut this as a true vector hole (even-odd) once the direction is chosen. -->
+  <path d="M 56,204 L 56,64 L 128,146 L 200,64 L 200,204"
+        fill="none" stroke="#14130f" stroke-width="26" stroke-linecap="square" stroke-linejoin="miter" />
+  <rect x="86" y="111" width="84" height="13" fill="#ffffff" />
+</svg>
+</g><text x="698.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="740.667" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept B: "Meridian M" — the initial, sliced by a single reference line -->
+  <!-- NOTE: white rect is a stand-in knockout for concept review; production file
+       will cut this as a true vector hole (even-odd) once the direction is chosen. -->
+  <path d="M 56,204 L 56,64 L 128,146 L 200,64 L 200,204"
+        fill="none" stroke="#14130f" stroke-width="26" stroke-linecap="square" stroke-linejoin="miter" />
+  <rect x="86" y="111" width="84" height="13" fill="#ffffff" />
+</svg>
+</g><text x="748.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · Meridian M</text><text x="592.6666666666667" y="808" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#161616" letter-spacing="1.5">RECOMMENDED</text><text x="592.6666666666667" y="842" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">The initial, sliced clean by its own</text><text x="592.6666666666667" y="868" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">reference line.</text><rect x="1065.33" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept C: "The Fix" — a single signal arrives and resolves onto the meridian -->
+  <g fill="#14130f">
+    <rect x="121" y="38" width="14" height="178" />
+    <rect x="135" y="133" width="46" height="14" />
+    <rect x="168" y="127" width="26" height="26" transform="rotate(45 181 140)" />
+  </g>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 256" x="1095.33" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+  <g fill="#14130f">
+    <rect x="61" y="38" width="14" height="178" />
+    <rect x="75" y="133" width="46" height="14" />
+    <rect x="108" y="127" width="26" height="26" transform="rotate(45 121 140)" />
+  </g>
+  <text x="200" y="168" font-family="Instrument Serif, Times New Roman, serif" font-style="italic"
+        font-size="140" letter-spacing="-2" fill="#14130f">Meridian</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept C: "The Fix" — a single signal arrives and resolves onto the meridian -->
+  <g fill="#14130f">
+    <rect x="121" y="38" width="14" height="178" />
+    <rect x="135" y="133" width="46" height="14" />
+    <rect x="168" y="127" width="26" height="26" transform="rotate(45 181 140)" />
+  </g>
+</svg>
+</g><text x="1127.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1185.33" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept C: "The Fix" — a single signal arrives and resolves onto the meridian -->
+  <g fill="#14130f">
+    <rect x="121" y="38" width="14" height="178" />
+    <rect x="135" y="133" width="46" height="14" />
+    <rect x="168" y="127" width="26" height="26" transform="rotate(45 181 140)" />
+  </g>
+</svg>
+</g><text x="1201.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1243.33" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <!-- Concept C: "The Fix" — a single signal arrives and resolves onto the meridian -->
+  <g fill="#14130f">
+    <rect x="121" y="38" width="14" height="178" />
+    <rect x="135" y="133" width="46" height="14" />
+    <rect x="168" y="127" width="26" height="26" transform="rotate(45 181 140)" />
+  </g>
+</svg>
+</g><text x="1251.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · The Fix</text><text x="1095.3333333333335" y="814" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">A single signal arrives and resolves onto</text><text x="1095.3333333333335" y="840" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">the line.</text></svg>

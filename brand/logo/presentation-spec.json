@@ -1,0 +1,49 @@
+{
+  "brand": "Meridian",
+  "tagline": "Know what is happening. Know what is at risk. Know what to do next.",
+  "brief": "Operational intelligence for ready-made garment manufacturing — a command-centre product that pulls buyer orders, factory production, materials, messages and shipments into one live operational picture, and surfaces risk before it becomes a missed shipment.",
+  "adjectives": ["precise", "authoritative", "calm under pressure", "warm, not cold-tech", "editorial", "instrument-grade"],
+  "criteria": "Success: reads as a serious enterprise system of record, not a generic dashboard-tech cliché; holds up as a 16px favicon and on a building; extends the vertical 'meridian line' device already built into the product's own hero animation.",
+  "industry": "saas",
+  "brand_color": "#e07a2b",
+  "tile_color": "#0f0e0c",
+  "greyscale": false,
+  "final": true,
+  "designer": "astra-builds",
+  "concepts": [
+    {
+      "name": "Meridian M — primary mark",
+      "symbol": "concepts/concept-b-symbol.svg",
+      "lockup": "final/b-horizontal.svg",
+      "stacked": "final/b-stacked.svg",
+      "symbol_on_dark": "exports/meridian-mark-white.svg",
+      "symbol_on_tile": "exports/meridian-mark-white.svg",
+      "lockup_on_dark": "exports/b-horizontal-white.svg",
+      "stacked_on_dark": "exports/b-stacked-white.svg",
+      "idea": "The initial, sliced clean by its own reference line.",
+      "rationale": [
+        "A true monogram: confident enough for a favicon, an app icon, or a building",
+        "The cut is a real vector hole (fill-rule evenodd), not a painted overlay — it survives on any background",
+        "Still carries the product's own 'one line of truth' idea, just distilled into a letterform",
+        "Holds up down to a 16px favicon; ships with a bolder small-size cut for that scale"
+      ]
+    },
+    {
+      "name": "The Settling Line — secondary mark",
+      "symbol": "concepts/concept-a-symbol.svg",
+      "lockup": "final/a-horizontal.svg",
+      "stacked": "final/a-stacked.svg",
+      "symbol_on_dark": "exports/meridian-signal-white.svg",
+      "symbol_on_tile": "exports/meridian-signal-white.svg",
+      "lockup_on_dark": "exports/a-horizontal-white.svg",
+      "stacked_on_dark": "exports/a-stacked-white.svg",
+      "idea": "Scattered signals, drawn one by one, onto a single vertical line.",
+      "rationale": [
+        "The most literal distillation of the hero animation: chaos resolving onto the meridian",
+        "A quiet companion mark for loaders, dividers, section markers and editorial moments",
+        "Deliberately not a standalone app icon — it supports the M, it doesn't compete with it"
+      ]
+    }
+  ],
+  "recommendation": "Meridian M is the primary mark — on the favicon, the app icon, the login screen, the building. The Settling Line travels with it as a secondary signature: a loading state, a section break, a quiet flourish wherever the primary mark would be too heavy."
+}

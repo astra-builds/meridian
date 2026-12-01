@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 256">
+  <path d="M 4,204 L 4,64 L 76,146 L 148,64 L 148,204"
+        fill="none" stroke="#14130f" stroke-width="26" stroke-linecap="square" stroke-linejoin="miter" />
+  <rect x="34" y="111" width="84" height="13" fill="#ffffff" />
+  <text x="200" y="168" font-family="Instrument Serif, Times New Roman, serif" font-style="italic"
+        font-size="140" letter-spacing="-2" fill="#14130f">Meridian</text>
+</svg>
