@@ -8,6 +8,19 @@ export const CCTheme = createContext<CCMode>("dark");
 /* foreground as "r,g,b" for rgba() literals that can't use utility classes */
 export const useFgRGB = () => (useContext(CCTheme) === "light" ? "29,27,23" : "241,236,225");
 
+/* Light-mode-only status colors. The default STATUS_COLOR.warn (#f09a4d) is
+   literally identical to the brand's --color-ember accent, so on a light
+   background a "warning" status and a brand highlight read as the same
+   color — this gives light mode its own, distinct set: warn moves to a
+   deep ochre (clearly apart from both --color-amber and --color-ember),
+   and ok/risk are deepened for contrast on the cooler bone background.
+   Dark mode (and the story, which never provides CCTheme) is untouched. */
+const STATUS_COLOR_LIGHT: Record<Status, string> = { ok: "#3f6f45", warn: "#92620f", risk: "#d2432d" };
+export const useStatusColor = () => {
+  const light = useContext(CCTheme) === "light";
+  return (s: Status) => (light ? STATUS_COLOR_LIGHT[s] : STATUS_COLOR[s]);
+};
+
 export function useTick(ms: number) {
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -18,9 +31,10 @@ export function useTick(ms: number) {
 }
 
 export function Chip({ s, small }: { s: Status; small?: boolean }) {
+  const color = useStatusColor();
   return (
-    <span className={`mono inline-flex items-center gap-1.5 whitespace-nowrap ${small ? "!text-[9px]" : ""}`} style={{ color: STATUS_COLOR[s] }}>
-      <i className={`inline-block h-1.5 w-1.5 rounded-full ${s === "risk" ? "pulse-dot" : ""}`} style={{ background: STATUS_COLOR[s] }} />
+    <span className={`mono inline-flex items-center gap-1.5 whitespace-nowrap ${small ? "!text-[9px]" : ""}`} style={{ color: color(s) }}>
+      <i className={`inline-block h-1.5 w-1.5 rounded-full ${s === "risk" ? "pulse-dot" : ""}`} style={{ background: color(s) }} />
       {STATUS_LABEL[s]}
     </span>
   );
@@ -28,7 +42,7 @@ export function Chip({ s, small }: { s: Status; small?: boolean }) {
 
 export function Panel({ title, kicker, children, className = "", right }: { title: string; kicker?: string; children: ReactNode; className?: string; right?: ReactNode }) {
   return (
-    <section className={`flex h-full flex-col overflow-hidden border hair-dark bg-coal text-ivory ${className}`}>
+    <section className={`cc-edge flex h-full flex-col overflow-hidden border hair-dark bg-coal text-ivory ${className}`}>
       <header className="flex items-center justify-between border-b hair-dark px-4 py-2.5">
         <div className="flex items-baseline gap-3">
           <h3 className="mono !text-[10.5px] text-ivory/90">{title}</h3>
@@ -45,6 +59,7 @@ export const fmt = (n: number) => n.toLocaleString("en-US");
 
 /* ---------------- Orders ---------------- */
 export function OrdersPanel({ selected, onSelect, compact, orders }: { selected?: string; onSelect?: (id: string) => void; compact?: boolean; orders?: typeof ORDERS }) {
+  const color = useStatusColor();
   const rows = (orders ?? ORDERS).slice(0, compact ? 6 : 99);
   return (
     <Panel title="Active orders" kicker="214 in flight" right={<span className="mono !text-[9.5px] text-ivory/40">17 need attention</span>}>
@@ -71,7 +86,7 @@ export function OrdersPanel({ selected, onSelect, compact, orders }: { selected?
             </span>
             <span className="text-right font-mono text-[11px] text-ivory/60 max-[520px]:hidden">{fmt(o.qty)}</span>
             <span className="h-[3px] bg-ivory/10 max-[520px]:hidden">
-              <i className="block h-full" style={{ width: `${o.progress}%`, background: STATUS_COLOR[o.status] }} />
+              <i className="block h-full" style={{ width: `${o.progress}%`, background: color(o.status) }} />
             </span>
             <Chip s={o.status} small />
           </button>
@@ -114,6 +129,7 @@ const NET_EDGES: [number, number, number, number, Status][] = [
 export function NetworkPanel({ interactive }: { interactive?: boolean }) {
   const [hov, setHov] = useState<string | null>(null);
   const fg = useFgRGB();
+  const color = useStatusColor();
   const nodeFill = useContext(CCTheme) === "light" ? "#e5dfd0" : "#0f0e0c";
   const edgeOk = `rgba(${fg},0.22)`;
   const X = { s: 70, f: 300, b: 530 };
@@ -139,10 +155,10 @@ export function NetworkPanel({ interactive }: { interactive?: boolean }) {
     <Panel title="Network" kicker="4 factories · 11 suppliers · 9 buyers">
       <svg viewBox="0 0 600 350" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
         {edgesSF.map(([s, f, st], i) => (
-          <path key={"a" + i} d={curve(X.s, NET.suppliers[s].y, X.f, NET.factories[f].y)} fill="none" stroke={st === "ok" ? edgeOk : STATUS_COLOR[st]} strokeWidth={st === "risk" ? 1.6 : 1} className={st === "risk" ? "flow" : ""} />
+          <path key={"a" + i} d={curve(X.s, NET.suppliers[s].y, X.f, NET.factories[f].y)} fill="none" stroke={st === "ok" ? edgeOk : color(st)} strokeWidth={st === "risk" ? 1.6 : 1} className={st === "risk" ? "flow" : ""} />
         ))}
         {edgesFB.map(([f, b, st], i) => (
-          <path key={"b" + i} d={curve(X.f, NET.factories[f].y, X.b, NET.buyers[b].y)} fill="none" stroke={st === "ok" ? edgeOk : STATUS_COLOR[st]} strokeWidth={st === "risk" ? 1.6 : 1} className={st === "risk" ? "flow" : ""} />
+          <path key={"b" + i} d={curve(X.f, NET.factories[f].y, X.b, NET.buyers[b].y)} fill="none" stroke={st === "ok" ? edgeOk : color(st)} strokeWidth={st === "risk" ? 1.6 : 1} className={st === "risk" ? "flow" : ""} />
         ))}
         {NET.suppliers.map((n) => (
           <g key={n.id} onMouseEnter={() => interactive && setHov(n.id)} onMouseLeave={() => setHov(null)}>
@@ -154,10 +170,10 @@ export function NetworkPanel({ interactive }: { interactive?: boolean }) {
         ))}
         {NET.factories.map((n) => (
           <g key={n.id} onMouseEnter={() => interactive && setHov(n.id)} onMouseLeave={() => setHov(null)}>
-            <circle cx={X.f} cy={n.y} r="9" fill={nodeFill} stroke={STATUS_COLOR[n.s]} strokeWidth="1.6" />
-            <circle cx={X.f} cy={n.y} r="3" fill={STATUS_COLOR[n.s]} />
+            <circle cx={X.f} cy={n.y} r="9" fill={nodeFill} stroke={color(n.s)} strokeWidth="1.6" />
+            <circle cx={X.f} cy={n.y} r="3" fill={color(n.s)} />
             {n.s === "risk" && (
-              <circle cx={X.f} cy={n.y} r="14" fill="none" stroke={STATUS_COLOR.risk} strokeWidth="1">
+              <circle cx={X.f} cy={n.y} r="14" fill="none" stroke={color("risk")} strokeWidth="1">
                 <animate attributeName="r" values="10;22" dur="2s" repeatCount="indefinite" />
                 <animate attributeName="opacity" values="0.9;0" dur="2s" repeatCount="indefinite" />
               </circle>
@@ -187,6 +203,7 @@ export function NetworkPanel({ interactive }: { interactive?: boolean }) {
 export function ProductionPanel() {
   const tick = useTick(1400);
   const fg = useFgRGB();
+  const color = useStatusColor();
   const out = 41280 + tick * 37;
   return (
     <Panel title="Production" kicker="Today · live" right={<span className="font-mono text-[11px] text-ivory/80">{fmt(out)} <span className="text-ivory/40">pcs</span></span>}>
@@ -197,10 +214,10 @@ export function ProductionPanel() {
             <div key={l.id} className="grid grid-cols-[1.6rem_1fr_3.2rem_4rem] items-center gap-2">
               <span className="mono !text-[10px] text-ivory/55">{l.id}</span>
               <div className="relative h-[7px] bg-ivory/10">
-                <i className="absolute inset-y-0 left-0 transition-all duration-1000" style={{ width: `${Math.min(100, pace) * 0.85}%`, background: STATUS_COLOR[l.status] }} />
+                <i className="absolute inset-y-0 left-0 transition-all duration-1000" style={{ width: `${Math.min(100, pace) * 0.85}%`, background: color(l.status) }} />
                 <b className="absolute -inset-y-1 w-px bg-ivory/70" style={{ left: "85%" }} />
               </div>
-              <span className="text-right font-mono text-[11px]" style={{ color: l.status === "ok" ? `rgba(${fg},0.75)` : STATUS_COLOR[l.status] }}>
+              <span className="text-right font-mono text-[11px]" style={{ color: l.status === "ok" ? `rgba(${fg},0.75)` : color(l.status) }}>
                 {pace}%
               </span>
               <span className="mono truncate !text-[9px] text-ivory/35">{l.order}</span>
@@ -216,6 +233,7 @@ export function ProductionPanel() {
 /* ---------------- Materials ---------------- */
 export function MaterialsPanel() {
   const fg = useFgRGB();
+  const color = useStatusColor();
   return (
     <Panel title="Materials" kicker="vs. requirement">
       <div className="flex h-full flex-col justify-between gap-2">
@@ -223,12 +241,12 @@ export function MaterialsPanel() {
           <div key={m.name}>
             <div className="flex items-baseline justify-between gap-2">
               <span className="truncate text-[12px] text-ivory/85">{m.name}</span>
-              <span className="font-mono text-[10.5px]" style={{ color: m.status === "ok" ? `rgba(${fg},0.45)` : STATUS_COLOR[m.status] }}>
+              <span className="font-mono text-[10.5px]" style={{ color: m.status === "ok" ? `rgba(${fg},0.45)` : color(m.status) }}>
                 {m.note}
               </span>
             </div>
             <div className="mt-1.5 h-[3px] bg-ivory/10">
-              <i className="block h-full" style={{ width: `${m.have}%`, background: STATUS_COLOR[m.status] }} />
+              <i className="block h-full" style={{ width: `${m.have}%`, background: color(m.status) }} />
             </div>
             <div className="mono mt-1 flex justify-between !text-[9px] text-ivory/35">
               <span>{m.order}</span>
@@ -243,6 +261,7 @@ export function MaterialsPanel() {
 
 /* ---------------- Shipments ---------------- */
 export function ShipmentsPanel() {
+  const color = useStatusColor();
   return (
     <Panel title="Shipments" kicker="Next 4 departures">
       <div className="flex h-full flex-col justify-between gap-2">
@@ -258,7 +277,7 @@ export function ShipmentsPanel() {
               <span className="font-mono text-[10.5px] text-ivory/50">ETD {s.etd}</span>
             </div>
             {s.etd !== s.proj && (
-              <p className="mono mt-1 !text-[9px]" style={{ color: STATUS_COLOR[s.status] }}>
+              <p className="mono mt-1 !text-[9px]" style={{ color: color(s.status) }}>
                 Projected {s.proj}
               </p>
             )}
@@ -271,11 +290,12 @@ export function ShipmentsPanel() {
 
 /* ---------------- Exceptions ---------------- */
 export function ExceptionsPanel({ onOpen }: { onOpen?: (po: string) => void }) {
+  const color = useStatusColor();
   return (
     <Panel title="Exceptions" kicker="Needs a decision" right={<span className="mono !text-[9.5px] text-risk">3 open</span>}>
       <div className="flex h-full flex-col justify-between gap-2.5">
         {EXCEPTIONS.map((e) => (
-          <button key={e.id} onClick={() => onOpen?.(e.po)} disabled={!onOpen} className={`block w-full border-l-2 pl-3 text-left ${onOpen ? "transition-colors hover:bg-ivory/[0.04]" : "cursor-default"}`} style={{ borderColor: STATUS_COLOR[e.status] }}>
+          <button key={e.id} onClick={() => onOpen?.(e.po)} disabled={!onOpen} className={`block w-full border-l-2 pl-3 text-left ${onOpen ? "transition-colors hover:bg-ivory/[0.04]" : "cursor-default"}`} style={{ borderColor: color(e.status) }}>
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12.5px] text-ivory">{e.title}</span>
               <span className="font-mono text-[10px] text-ivory/45">{e.po}</span>
@@ -291,6 +311,7 @@ export function ExceptionsPanel({ onOpen }: { onOpen?: (po: string) => void }) {
 /* ---------------- Changes feed ---------------- */
 export function ChangesPanel() {
   const tick = useTick(3600);
+  const color = useStatusColor();
   const items = [
     ...Array.from({ length: Math.min(tick, 5) }, (_, i) => ({
       t: `09:${String(42 + i).padStart(2, "0")}`,
@@ -307,7 +328,7 @@ export function ChangesPanel() {
           <div key={c.t + c.text + i} className="flex gap-3 text-[11.5px] leading-snug" style={{ opacity: 1 - i * 0.1 }}>
             <span className="font-mono text-[10px] text-ivory/40">{c.t}</span>
             <span className="text-ivory/75">
-              {c.text} <span className="font-mono text-[10px]" style={{ color: c.po === "LIVE" ? "#f09a4d" : STATUS_COLOR[c.status] }}>{c.po}</span>
+              {c.text} <span className="font-mono text-[10px]" style={{ color: c.po === "LIVE" ? "#f09a4d" : color(c.status) }}>{c.po}</span>
             </span>
           </div>
         ))}
