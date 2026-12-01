@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Concept C: "The Fix" — a single signal arrives and resolves onto the meridian -->
+  <g fill="#14130f">
+    <rect x="121" y="38" width="14" height="178" />
+    <rect x="135" y="133" width="46" height="14" />
+    <rect x="168" y="127" width="26" height="26" transform="rotate(45 181 140)" />
+  </g>
+</svg>
