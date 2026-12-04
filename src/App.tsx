@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 import Hero from "./components/Hero";
 import Nav from "./components/Nav";
 import Fragmentation from "./components/Fragmentation";
@@ -15,14 +15,28 @@ import CommandCenter from "./components/CommandCenter";
 
 type Phase = "story" | "entering" | "command";
 
+/* #command opens the Command Center directly: a fast path for the presenter
+   and a link that survives a reload. */
+const wantsCommand = () => typeof window !== "undefined" && window.location.hash === "#command";
+
 export default function App() {
-  const [phase, setPhase] = useState<Phase>("story");
+  const [phase, setPhase] = useState<Phase>(() => (wantsCommand() ? "command" : "story"));
   const [origin, setOrigin] = useState({ x: 0, y: 0, scrollY: 0 });
 
   const enter = useCallback((x: number, y: number) => {
     setOrigin({ x, y, scrollY: window.scrollY });
     setPhase("entering");
   }, []);
+
+  useEffect(() => {
+    const onHash = () => setPhase(wantsCommand() ? "command" : "story");
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => {
+    if (phase === "command" && !wantsCommand()) history.replaceState(null, "", "#command");
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "entering") return;
@@ -35,6 +49,7 @@ export default function App() {
   }, [phase]);
 
   const exit = () => {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
     setPhase("story");
     requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight)));
   };
@@ -43,9 +58,12 @@ export default function App() {
   const showStory = phase !== "command";
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       {showStory && (
         <>
+          <a href="#command" className="skip-link mono">
+            Skip to the Command Center
+          </a>
           <Nav onEnter={enter} />
           <motion.main
             className="grain relative"
@@ -89,6 +107,6 @@ export default function App() {
           )}
         </>
       )}
-    </>
+    </MotionConfig>
   );
 }

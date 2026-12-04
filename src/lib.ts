@@ -22,7 +22,6 @@ export function useViewport() {
   return v;
 }
 
-export const ease = [0.2, 0.7, 0.2, 1] as const;
 
 /** Catmull-Rom → cubic Bézier path through points */
 export function smoothPath(pts: [number, number][]) {
@@ -40,8 +39,4 @@ export function smoothPath(pts: [number, number][]) {
     d += ` C${c1x},${c1y} ${c2x},${c2y} ${p2[0]},${p2[1]}`;
   }
   return d;
-}
-
-export function clamp(x: number, a = 0, b = 1) {
-  return Math.min(b, Math.max(a, x));
 }

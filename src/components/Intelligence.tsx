@@ -5,29 +5,29 @@ const LAYERS = [
   {
     name: "Rules",
     verb: "Calculates",
-    q: "Does PO-2048 need more fabric than is on hand?",
-    a: "3,200 m short. Arithmetic is exact and instant, so no model is involved. Same inputs, same answer, every time.",
+    q: "Does PO-2048 have enough fabric to keep cutting?",
+    a: "No: 4,000 m still to arrive. Code does this arithmetic, so no model is involved. Same inputs, same answer, every time.",
     does: ["Quantities and balances", "Dates and deadlines", "Capacity and pace"],
   },
   {
     name: "Decision models",
     verb: "Weighs",
-    q: "Which of 214 orders are most likely to slip this week?",
-    a: "Ranked from learned patterns in pace, supplier history and approvals. Models classify, prioritize and detect what a person would take hours to see.",
-    does: ["Classify what changed", "Prioritize by consequence", "Detect patterns early"],
+    q: "Which order is this message about?",
+    a: "A small model picks a category and one PO from the candidates code has already narrowed. If it refuses or is unsure, the rules-only fallback takes over.",
+    does: ["Classify each message", "Match it to an order", "Fall back when unsure"],
   },
   {
     name: "Generative AI",
     verb: "Explains",
     q: "Explain why PO-2048 is at risk, for tomorrow’s buyer call.",
-    a: "Drafts a plain-language account from verified facts and model output. It explains, summarizes and communicates. It does not do the arithmetic.",
+    a: "Drafts a plain-language account from confirmed facts. It explains and summarises. It does not do the arithmetic, and the whole loop still runs with it switched off.",
     does: ["Summaries and briefings", "Draft messages", "Plain-language answers"],
   },
   {
     name: "Human",
     verb: "Decides",
-    q: "Air-freight 40% of PO-2048? $18,400.",
-    a: "Consequential actions wait for a person. Meridian prepares the case, with options, cost and consequence. People approve it.",
+    q: "Overtime on Lines 5 to 8 for PO-2048? About $1,600.",
+    a: "Consequential actions wait for a person. Meridian prepares the options with their cost and effect. A person approves one.",
     does: ["Approve or decline", "Own the trade-off", "Stay accountable"],
   },
 ];
@@ -37,7 +37,7 @@ function Glyph({ i, on }: { i: number; on: boolean }) {
   const dim = "rgba(241,236,225,0.35)";
   if (i === 0) {
     return (
-      <svg viewBox="0 0 200 110" className="h-full w-full">
+      <svg viewBox="0 0 200 120" className="h-full w-full">
         {Array.from({ length: 5 }).map((_, r) =>
           Array.from({ length: 9 }).map((__, c) => {
             const hot = r === 2;
@@ -57,8 +57,8 @@ function Glyph({ i, on }: { i: number; on: boolean }) {
             );
           })
         )}
-        <text x="100" y="106" textAnchor="middle" fill={on ? amber : dim} style={{ fontSize: 9, fontFamily: "var(--font-mono)" }}>
-          needed − on hand = 3,200
+        <text x="100" y="116" textAnchor="middle" fill={on ? amber : dim} style={{ fontSize: 10, fontFamily: "var(--font-mono)" }}>
+          needed − on hand = 4,000 m
         </text>
       </svg>
     );
@@ -70,7 +70,7 @@ function Glyph({ i, on }: { i: number; on: boolean }) {
       return { x: 100 + Math.cos(a) * r * 1.25, y: 50 + Math.sin(a) * r * 0.62, hot: k % 9 === 0 };
     });
     return (
-      <svg viewBox="0 0 200 110" className="h-full w-full">
+      <svg viewBox="0 0 200 120" className="h-full w-full">
         {pts.map((p, k) => (
           <motion.circle key={k} r={p.hot ? 3.2 : 1.8} animate={{ cx: p.x, cy: p.y, fill: p.hot && on ? amber : on ? "rgba(241,236,225,0.7)" : dim }} transition={{ duration: 0.6, delay: k * 0.008 }} />
         ))}
@@ -81,7 +81,7 @@ function Glyph({ i, on }: { i: number; on: boolean }) {
   if (i === 2) {
     const w = [150, 170, 120, 160, 90];
     return (
-      <svg viewBox="0 0 200 110" className="h-full w-full">
+      <svg viewBox="0 0 200 120" className="h-full w-full">
         {w.map((x, k) => (
           <motion.rect key={k} x="14" y={12 + k * 18} height="3" fill={on ? (k === 4 ? amber : "rgba(241,236,225,0.8)") : dim} initial={false} animate={{ width: on ? x : x * 0.55 }} transition={{ duration: 0.9, delay: on ? k * 0.18 : 0, ease: [0.2, 0.7, 0.2, 1] }} />
         ))}
@@ -113,14 +113,14 @@ export default function Intelligence() {
       <div className="weave-dark pointer-events-none absolute inset-0 opacity-60" />
       <div className="relative mx-auto max-w-[1280px]">
         <p className="mono text-ivory/50">
-          <span className="text-amber">06</span> — Intelligence
+          <span className="text-amber">06</span> · Intelligence
         </p>
         <div className="mt-8 grid gap-8 lg:grid-cols-[1.6fr_1fr] lg:items-end">
           <h2 className="display text-[clamp(2.6rem,7.4vw,6.8rem)]">
             The simplest intelligence <em className="text-amber">that is right.</em>
           </h2>
           <p className="max-w-sm text-[1.05rem] leading-relaxed text-ivory/65">
-            Different problems deserve different tools. Meridian routes each question to the layer that can answer it properly, and stops where judgment begins.
+            Each question goes to the simplest layer that can answer it: code first, then a small model, then a language model. People make the decisions.
           </p>
         </div>
 
@@ -150,13 +150,13 @@ export default function Intelligence() {
                     <span className="mono" style={{ color: on ? "#f09a4d" : "rgba(241,236,225,0.45)" }}>
                       0{i + 1} · {l.verb}
                     </span>
-                    {feeds && <span className="mono !text-[9px] text-ivory/40">feeds ↓</span>}
+                    {feeds && <span className="mono !text-[11px] text-ivory/55">feeds ↓</span>}
                   </div>
                   <h3 className={`display mt-5 text-[clamp(2rem,3.2vw,3rem)] transition-opacity duration-500 ${on || feeds ? "opacity-100" : "opacity-60"}`}>{l.name}</h3>
                   <div className="my-5 h-24 lg:h-28">
                     <Glyph i={i} on={on || feeds} />
                   </div>
-                  <ul className="mono space-y-1.5 !text-[10px] text-ivory/55">
+                  <ul className="mono space-y-1.5 !text-[11px] text-ivory/65">
                     {l.does.map((d) => (
                       <li key={d} className="flex gap-2">
                         <span className="text-amber">+</span> {d}
@@ -180,9 +180,9 @@ export default function Intelligence() {
 
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           {[
-            ["Deterministic work stays deterministic.", "Totals, dates and balances are calculated, never guessed."],
-            ["Models see patterns, not people.", "They rank and flag. They do not act."],
-            ["Humans keep the final say.", "Every consequential action asks first."],
+            ["Arithmetic stays in code.", "Totals, dates and balances are computed, so the same inputs give the same answer."],
+            ["Models answer narrow questions.", "They never change data on their own."],
+            ["People keep the final say.", "Every consequential action waits for approval."],
           ].map(([a, b]) => (
             <div key={a} className="border-t border-amber/60 pt-4">
               <p className="text-[1rem] font-medium">{a}</p>

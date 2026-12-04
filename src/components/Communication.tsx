@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useInView } from "framer-motion";
+import { PO } from "../data";
 
 type Part = { t: string; e?: "issue" | "timing" };
 type Row = { label: string; value: string; sub: string };
@@ -23,44 +24,44 @@ const MSGS: Msg[] = [
     channel: "WhatsApp",
     time: "09:41",
     thread: "PO-2048",
-    parts: [{ t: "The " }, { t: "remaining fabric", e: "issue" }, { t: " will " }, { t: "arrive Wednesday", e: "timing" }, { t: "." }],
+    parts: [{ t: "Sir, " }, { t: "remaining fabric", e: "issue" }, { t: " " }, { t: "Thursday", e: "timing" }, { t: "." }],
     rows: {
-      po: { label: "Order", value: "PO-2048", sub: "Northgate Apparel · 50,000 pcs" },
-      issue: { label: "Material shortage", value: "Shell fabric · 3,200 m", sub: "Balance not yet shipped" },
-      timing: { label: "ETA change", value: "Mon 12 → Wed 14", sub: "+2 days vs. confirmed" },
-      risk: { label: "Shipment risk", value: "High · +4 days", sub: "Ex-factory 14 Mar → 18 Mar" },
+      po: { label: "Order", value: PO.id, sub: `${PO.buyer} · 18,000 pcs` },
+      issue: { label: "Material delay", value: `Shell fabric · ${PO.fabricShort}`, sub: "Balance not yet shipped" },
+      timing: { label: "ETA change", value: `${PO.etaWas.slice(0, 6)} → ${PO.etaNow}`, sub: `“Thursday” read as ${PO.etaNow}` },
+      risk: { label: "Projected slip", value: `+${PO.slip} days · Estimated`, sub: `Ex-factory ${PO.exf} → ${PO.exfProj}` },
     },
-    route: "Merchandiser",
+    route: "Merchandiser confirms",
   },
   {
     tab: "Supplier · Laundry",
     from: "Imran",
     org: "Pearl Laundry",
-    channel: "Email",
-    time: "11:08",
+    channel: "WhatsApp",
+    time: "08:55",
     thread: "PO-2066",
     parts: [{ t: "Our " }, { t: "dryer is down", e: "issue" }, { t: ". Back in " }, { t: "two days, maybe three", e: "timing" }, { t: "." }],
     rows: {
       po: { label: "Order", value: "PO-2066", sub: "Halden & Co · 12,600 pcs" },
       issue: { label: "Capacity loss", value: "Washing · dryer 2 offline", sub: "≈ 3,800 pcs / day" },
-      timing: { label: "Delay", value: "2–3 days", sub: "Estimate, unconfirmed" },
-      risk: { label: "Schedule risk", value: "Medium · week 12", sub: "1 day of buffer remaining" },
+      timing: { label: "Delay", value: "2 to 3 days", sub: "Supplier’s estimate" },
+      risk: { label: "Washing buffer", value: "1 day or less", sub: "Was 3 days before the outage" },
     },
-    route: "Factory supervisor",
+    route: "Merchandiser confirms",
   },
   {
     tab: "Buyer · Fit",
     from: "Anika",
     org: "Halden & Co",
     channel: "Email",
-    time: "08:27",
+    time: "Sun 07:40",
     thread: "PO-2051",
     parts: [{ t: "Please " }, { t: "confirm the fit change", e: "issue" }, { t: " is in " }, { t: "the next sample", e: "timing" }, { t: "." }],
     rows: {
       po: { label: "Order", value: "PO-2051", sub: "Halden & Co · 32,400 pcs" },
       issue: { label: "Buyer request", value: "Fit change · sample 3", sub: "Needs written confirmation" },
-      timing: { label: "Approval pending", value: "Waiting 26 h", sub: "Reply expected today" },
-      risk: { label: "Sewing gate", value: "3 lines on hold Mon", sub: "Starts only after approval" },
+      timing: { label: "Waiting", value: "26 h", sub: "No reply sent yet" },
+      risk: { label: "Sewing start", value: "3 lines wait", sub: "Starts after the fit confirmation" },
     },
     route: "Merchandiser",
   },
@@ -167,14 +168,14 @@ export default function Communication() {
       <div className="weave-light pointer-events-none absolute inset-0 opacity-70" />
       <div className="relative mx-auto max-w-[1280px]">
         <p className="mono text-ink/50">
-          <span className="text-amber">05</span> — Communication becomes operational data
+          <span className="text-amber">05</span> · Communication becomes operational data
         </p>
         <div className="mt-8 grid gap-8 lg:grid-cols-[1.6fr_1fr] lg:items-end">
           <h2 className="display text-[clamp(2.6rem,7.4vw,6.8rem)]">
-            Every message is an <em className="text-amber">operational event</em> in disguise.
+            A supplier’s message often means <em className="text-amber">a date has moved.</em>
           </h2>
           <p className="max-w-sm text-[1.05rem] leading-relaxed text-ink/70">
-            Suppliers and buyers already tell you what is changing. Meridian reads it, matches it to the right order, and gives it structure.
+            Suppliers and buyers already tell you what is changing. Meridian reads the message, finds the order it refers to and proposes an update for a person to confirm.
           </p>
         </div>
 
@@ -274,9 +275,9 @@ export default function Communication() {
               <div className="flex items-center justify-between border-b hair-dark px-5 py-3">
                 <span className="mono flex items-center gap-2 text-ivory/80">
                   <span className={`h-1.5 w-1.5 rounded-full bg-amber ${stage >= 2 && stage < 6 ? "pulse-dot" : ""}`} />
-                  Operational event
+                  Proposal
                 </span>
-                <span className="mono text-ivory/40">{stage >= 6 ? "Structured" : stage >= 2 ? "Structuring…" : "Waiting"}</span>
+                <span className="mono text-ivory/40">{stage >= 6 ? "Proposal ready" : stage >= 2 ? "Reading…" : "Waiting"}</span>
               </div>
               <div>
                 {KEYS.map((k) => {
@@ -316,7 +317,7 @@ export default function Communication() {
                       1 message → 4 facts · routed to {msg.route}
                     </motion.span>
                   ) : (
-                    <span key="w">Awaiting extraction</span>
+                    <span key="w">Waiting to read</span>
                   )}
                 </AnimatePresence>
                 <span className="text-amber">{stage >= 6 ? "Ready for review" : ""}</span>
