@@ -39,13 +39,15 @@ npm run dev
 
 We list every AI tool used for this submission, as rule 7.2 asks.
 
-- **Code and copy:** Claude Code (Anthropic) helped edit this mockup, its interface text and the pitch deck.
+- **Code and copy:** Claude Code (Anthropic) helped edit this mockup and its interface text. It also wrote the pitch deck, the video script, and the code that renders the video and its soundtrack.
 - **Pitch video voiceover:** generated with Kokoro-82M, an open-weight text-to-speech model (Apache 2.0), run locally through kokoro-js. The video carries an on-screen note that the voice is AI-generated.
+- **Subtitle timing:** Whisper base.en, an open-weight speech recognition model (MIT), run locally through Transformers.js. It found when each word is spoken, so the subtitles and animations follow the voice.
 - **Images and video:** we used no AI image or video generators. The product shots are captures of this mockup, and the motion graphics are rendered from code.
+- **Music and sound effects:** synthesised in code with NumPy and SciPy. No AI music model and no recorded samples were used.
 
 ## Open-source tools
 
-React, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). For the pitch video we also used Playwright, FFmpeg and kokoro-js.
+React, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
 
 ## Licence
 
