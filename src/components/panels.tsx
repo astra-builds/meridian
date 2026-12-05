@@ -1,5 +1,5 @@
 import { ReactNode, createContext, useContext, useEffect, useState } from "react";
-import { CHANGES, Change, EXCEPTIONS, Exception, LINES, MATERIALS, ORDERS, Order, SHIPMENTS, STAGES, STATUS_COLOR, STATUS_LABEL, Shipment, Status } from "../data";
+import { CHANGES, Change, EXCEPTIONS, Exception, LINES, MATERIALS, ORDERS, Order, SHIPMENTS, STAGES, STATUS_COLOR, STATUS_LABEL, Shipment, Status, daysUntil, shortDay } from "../data";
 
 /* Command Center theme. Defaults to "dark" so the story, which renders these
    panels without a provider, is never affected. */
@@ -65,41 +65,109 @@ export function StageBars({ stages, color, tall }: { stages: Order["stages"]; co
 }
 
 /* ---------------- Orders ---------------- */
-export function OrdersPanel({ selected, onSelect, compact, orders = ORDERS }: { selected?: string; onSelect?: (id: string) => void; compact?: boolean; orders?: Order[] }) {
+/* Columns drop out as the panel narrows (container queries), so the table
+   reads the same in the 5/12 Orders column and the wide Overview. The
+   ex-factory column is the one a merchandiser scans first: the promised date,
+   then days left, or the projected slip in the status colour. */
+const COLS = "grid-cols-[4.6rem_minmax(0,1fr)_5.4rem_5.6rem] @lg:grid-cols-[4.6rem_minmax(0,1fr)_5.4rem_4.6rem_5.6rem] @3xl:grid-cols-[4.6rem_minmax(0,1fr)_4.2rem_5.4rem_6rem_5.6rem]";
+type Filter = "all" | Status;
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "risk", label: "At risk" },
+  { id: "warn", label: "Watch" },
+  { id: "ok", label: "On track" },
+];
+
+function ExfCell({ o }: { o: Order }) {
   const color = useStatusColor();
-  const rows = orders.slice(0, compact ? 6 : 99);
+  const left = daysUntil(o.exf);
+  const label = o.slip ? `Ex-factory ${o.exf}, projected ${o.slip} days late (estimated)` : `Ex-factory ${o.exf}, ${left} days left`;
+  return (
+    <span className="whitespace-nowrap font-mono text-[12px]" title={label}>
+      <span className="sr-only">{label}</span>
+      <span aria-hidden className="text-ivory/80">{shortDay(o.exf)}</span>{" "}
+      {o.slip ? (
+        <span aria-hidden style={{ color: color(o.status) }}>+{o.slip}d</span>
+      ) : (
+        <span aria-hidden className="text-ivory/50">{left}d</span>
+      )}
+    </span>
+  );
+}
+
+export function OrdersPanel({ selected, onSelect, compact, tools, orders = ORDERS }: { selected?: string; onSelect?: (id: string) => void; compact?: boolean; tools?: boolean; orders?: Order[] }) {
+  const color = useStatusColor();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const shown = tools ? orders.filter((o) => (filter === "all" || o.status === filter) && (!needle || `${o.id} ${o.buyer} ${o.style} ${o.factory}`.toLowerCase().includes(needle))) : orders;
+  const rows = shown.slice(0, compact ? 6 : 99);
   const attention = orders.filter((o) => o.status !== "ok").length;
+  const count = (f: Filter) => (f === "all" ? orders.length : orders.filter((o) => o.status === f).length);
   return (
     <Panel title="Orders" kicker={`${orders.length} in flight`} right={<span className="mono whitespace-nowrap !text-[11px] text-ivory/60">{attention} need attention</span>}>
-      <div className="w-full text-[13px]">
-        <div className="mono grid grid-cols-[5rem_1fr_4.2rem_6.5rem_6.4rem] gap-2 border-b hair-dark pb-2 !text-[11px] text-ivory/55 max-[560px]:grid-cols-[5rem_1fr_6.4rem]">
+      {tools && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="mono flex flex-wrap gap-1" role="group" aria-label="Filter orders by status">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id}
+                onClick={() => setFilter(f.id)}
+                aria-pressed={filter === f.id}
+                className={`flex items-center gap-1.5 border px-2.5 py-1.5 !text-[11px] transition-colors ${filter === f.id ? "border-ivory bg-ivory text-ink" : "hair-dark text-ivory/65 hover:text-ivory"}`}
+              >
+                {f.id !== "all" && <i aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: color(f.id) }} />}
+                {f.label} <span className="opacity-60">{count(f.id)}</span>
+              </button>
+            ))}
+          </div>
+          <label className="relative ml-auto min-w-[9rem] flex-1 sm:max-w-[15rem]">
+            <span className="sr-only">Search orders</span>
+            <svg aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ivory/45" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="PO, buyer, style"
+              className="w-full border hair-dark bg-transparent py-1.5 pl-8 pr-2 text-[13px] text-ivory placeholder:text-ivory/40 focus:border-amber focus:outline-none"
+            />
+          </label>
+        </div>
+      )}
+      <div className="@container w-full text-[13px]">
+        <div className={`mono grid ${COLS} gap-2 border-b hair-dark pb-2 !text-[11px] text-ivory/55`}>
           <span>PO</span>
           <span>Buyer · Style</span>
-          <span className="text-right max-[560px]:hidden">Qty</span>
-          <span className="max-[560px]:hidden">Stages</span>
+          <span className="hidden text-right @3xl:block">Qty</span>
+          <span>Ex-factory</span>
+          <span className="hidden @lg:block">Stages</span>
           <span>Status</span>
         </div>
+        {rows.length === 0 && <p className="py-6 text-center text-[13px] text-ivory/55">No orders match. Try another filter.</p>}
         {rows.map((o) => (
           <button
             key={o.id}
             onClick={() => onSelect?.(o.id)}
             disabled={!onSelect}
             aria-current={selected === o.id ? "true" : undefined}
-            className={`grid w-full grid-cols-[5rem_1fr_4.2rem_6.5rem_6.4rem] items-center gap-2 border-b hair-dark py-2 text-left transition-colors max-[560px]:grid-cols-[5rem_1fr_6.4rem] ${
-              onSelect ? "hover:bg-ivory/[0.04]" : "cursor-default"
-            } ${selected === o.id ? "bg-ivory/[0.07]" : ""}`}
+            className={`grid w-full ${COLS} items-center gap-2 border-b hair-dark py-2 text-left transition-colors ${onSelect ? "hover:bg-ivory/[0.04]" : "cursor-default"} ${selected === o.id ? "bg-ivory/[0.07]" : ""}`}
           >
             <span className="font-mono text-[12px] text-ivory">{o.id}</span>
             <span className="truncate text-ivory/75">
               {o.buyer} <span className="text-ivory/55">· {o.style}</span>
             </span>
-            <span className="text-right font-mono text-[12px] text-ivory/65 max-[560px]:hidden">{fmt(o.qty)}</span>
-            <span className="max-[560px]:hidden">
+            <span className="hidden text-right font-mono text-[12px] text-ivory/65 @3xl:block">{fmt(o.qty)}</span>
+            <ExfCell o={o} />
+            <span className="hidden @lg:block">
               <StageBars stages={o.stages} color={color(o.status)} />
             </span>
             <Chip s={o.status} small />
           </button>
         ))}
+        {tools && <p className="mono mt-3 !text-[10.5px] normal-case tracking-normal text-ivory/50">Ex-factory: promised date, then days left. +Nd: projected days late, Estimated.</p>}
       </div>
     </Panel>
   );

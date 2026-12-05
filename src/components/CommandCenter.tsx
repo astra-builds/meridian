@@ -1,6 +1,6 @@
 import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CLOCK, Exception, Message, OPTIONS, Option, Order, PO, REASONS, STAGES, Status, clockAt } from "../data";
+import { CLOCK, EXCEPTIONS, Exception, MESSAGES, Message, OPTIONS, Option, Order, PO, REASONS, STAGES, Status, clockAt } from "../data";
 import { BUYER_SCOPE, Decision, PERSONAS, Persona, SUPERVISOR_SCOPE, Scope, View, World, byUrgency, optionOf, visibleTo } from "../scenario";
 import { Mark } from "./Nav";
 import { CCMode, CCTheme, Chip, ChangesPanel, ExceptionsPanel, MaterialsPanel, NetworkPanel, OrdersPanel, Panel, ProductionPanel, ShipmentsPanel, fmt, useStatusColor, useTick } from "./panels";
@@ -205,7 +205,7 @@ export default function CommandCenter({ onExit }: { onExit: () => void }) {
             />
             <AnimatePresence mode="wait">
               <motion.div key={shown + role} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}>
-                {shown === "overview" && <Overview role={role} scope={scope} orders={orders} sel={current?.id} onOpen={openOrder} goInbox={() => setView("inbox")} />}
+                {shown === "overview" && <Overview role={role} scope={scope} world={world} orders={orders} sel={current?.id} onOpen={openOrder} goInbox={() => setView("inbox")} />}
                 {shown === "orders" && <OrdersView role={role} scope={scope} orders={orders} current={current} setSel={setSel} world={world} h={handlers} />}
                 {shown === "network" && (
                   <div className="grid gap-3 lg:grid-cols-12 lg:[grid-auto-rows:minmax(320px,auto)]">
@@ -305,6 +305,125 @@ function CtaMark() {
   );
 }
 
+/* ------------------------------ Needs you today ----------------------------- */
+/* The merchandiser's first question is "what is waiting on me?". This answers it
+   as a short to-do list built from the same messages, exceptions and decisions
+   the rest of the Command Center reads, so ticking one off here and doing it
+   elsewhere are the same thing. */
+type Task = { key: string; po: string; ask: string; detail: string; due: string; status: Status; state: "todo" | "waiting" | "done"; note?: string; cta: string; go: () => void };
+const STATE_RANK = { todo: 0, waiting: 1, done: 2 } as const;
+const SEV_RANK: Record<Status, number> = { risk: 0, warn: 1, ok: 2 };
+
+function todayTasks(role: Persona, world: World, goInbox: () => void, onOpen: (po: string) => void): Task[] {
+  const tasks: Task[] = [];
+  for (const m of MESSAGES) {
+    if (m.confirmedAt) continue;
+    const at = world.confirmed[m.id];
+    const [who, org] = m.from.split(" · ");
+    tasks.push({
+      key: m.id,
+      po: m.po,
+      ask: `Confirm the update from ${org ?? who}`,
+      detail: `${who}: “${m.text}” Meridian has drafted the change to ${m.po}.`,
+      due: `New · ${m.t}`,
+      status: "warn",
+      state: at ? "done" : "todo",
+      note: at ? `Confirmed ${at}` : undefined,
+      cta: "Review",
+      go: goInbox,
+    });
+  }
+  for (const e of EXCEPTIONS) {
+    if (e.id === "x1" && !world.confirmed.m1) continue;
+    const d = world.decisions[e.po];
+    const opt = optionOf(e.po, d);
+    const t: Task = { key: e.id, po: e.po, ask: e.ask, detail: e.detail, due: e.due, status: e.status, state: "todo", cta: "Decide", go: () => onOpen(e.po) };
+    if (d?.state === "pending_approval" && opt) {
+      if (role === "manager") Object.assign(t, { ask: `Approve: ${opt.t.toLowerCase()}`, detail: `${opt.effect} Cost ${opt.cost}.`, due: `Sent ${d.at}`, cta: "Review" });
+      else Object.assign(t, { state: "waiting", note: `With the manager since ${d.at}`, cta: "Open" });
+    } else if (d) {
+      Object.assign(t, { state: "done", note: `${opt?.t ?? "Done"} · ${d.approvedAt ?? d.at}`, cta: "Open" });
+    }
+    tasks.push(t);
+  }
+  return tasks.sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || SEV_RANK[a.status] - SEV_RANK[b.status]);
+}
+
+function Today({ role, world, goInbox, onOpen }: { role: Persona; world: World; goInbox: () => void; onOpen: (po: string) => void }) {
+  const color = useStatusColor();
+  if (role !== "merch" && role !== "manager") return null;
+  const tasks = todayTasks(role, world, goInbox, onOpen);
+  const done = tasks.filter((t) => t.state === "done").length;
+  const open = tasks.filter((t) => t.state === "todo").length;
+  return (
+    <section aria-labelledby="today-h" className="cc-edge border hair-dark bg-coal">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b hair-dark px-4 py-3">
+        <div className="flex items-baseline gap-3">
+          <h2 id="today-h" className="display text-[1.55rem] leading-none">
+            {open ? (
+              <>
+                {open} {open === 1 ? "thing needs" : "things need"} you <em className="text-amber">today</em>
+              </>
+            ) : (
+              <>You're clear for now</>
+            )}
+          </h2>
+          <span className="mono hidden !text-[11px] text-ivory/55 sm:inline">Most urgent first</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="mono !text-[11px] text-ivory/60">
+            {done} of {tasks.length} done
+          </span>
+          <span aria-hidden className="h-[4px] w-28 bg-ivory/10">
+            <motion.i className="block h-full" style={{ background: color("ok") }} initial={false} animate={{ width: `${tasks.length ? (done / tasks.length) * 100 : 100}%` }} transition={{ duration: 0.6, ease: [0.6, 0, 0.2, 1] }} />
+          </span>
+        </div>
+      </header>
+      <ol>
+        <AnimatePresence initial={false}>
+          {tasks.map((t, i) => {
+            const quiet = t.state !== "todo";
+            return (
+              <motion.li key={t.key} layout transition={{ type: "spring", stiffness: 260, damping: 30 }} className="border-b hair-dark last:border-b-0">
+                <button
+                  onClick={t.go}
+                  className={`group grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3 text-left transition-colors hover:bg-ivory/[0.04] md:grid-cols-[2rem_minmax(0,1fr)_11rem_6.5rem] ${quiet ? "opacity-60" : ""}`}
+                >
+                  <span className="relative flex h-6 w-6 items-center justify-center self-start border md:self-center" style={{ borderColor: t.state === "done" ? color("ok") : color(t.status) }}>
+                    {t.state === "done" ? (
+                      <svg aria-hidden width="12" height="12" viewBox="0 0 12 12" fill="none" stroke={color("ok")} strokeWidth="1.8">
+                        <path d="M2 6.5l2.6 2.5L10 3.5" />
+                      </svg>
+                    ) : (
+                      <span className="font-mono text-[11px]" style={{ color: color(t.status) }}>
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                    )}
+                    {t.state === "todo" && i === 0 && <i aria-hidden className="pulse-dot absolute -right-1 -top-1 h-2 w-2 rounded-full" style={{ background: color(t.status) }} />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={`block text-[15px] leading-snug ${t.state === "done" ? "text-ivory/70 line-through decoration-ivory/30" : "text-ivory"}`}>
+                      {t.ask}
+                      <span className="ml-2 whitespace-nowrap font-mono text-[11px] text-ivory/55">{t.po}</span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-[13px] text-ivory/60">{t.note ?? t.detail}</span>
+                  </span>
+                  <span className="mono hidden !text-[11px] md:block" style={{ color: quiet ? undefined : color(t.status) }}>
+                    {t.state === "waiting" ? "Waiting on manager" : t.state === "done" ? "Done" : t.due}
+                  </span>
+                  <span className={`mono flex items-center justify-end gap-2 !text-[11px] ${quiet ? "text-ivory/60" : "text-amber"}`}>
+                    {t.cta} <CtaMark />
+                  </span>
+                </button>
+              </motion.li>
+            );
+          })}
+        </AnimatePresence>
+      </ol>
+    </section>
+  );
+}
+
 /* -------------------------------- Overview -------------------------------- */
 function Kpi({ label, value, sub, tone, i }: { label: string; value: string; sub: string; tone?: Status; i: number }) {
   const color = useStatusColor();
@@ -319,7 +438,7 @@ function Kpi({ label, value, sub, tone, i }: { label: string; value: string; sub
   );
 }
 
-function Overview({ role, scope, orders, sel, onOpen, goInbox }: { role: Persona; scope: Scope; orders: Order[]; sel?: string; onOpen: (id: string) => void; goInbox: () => void }) {
+function Overview({ role, scope, world, orders, sel, onOpen, goInbox }: { role: Persona; scope: Scope; world: World; orders: Order[]; sel?: string; onOpen: (id: string) => void; goInbox: () => void }) {
   const risk = orders.filter((o) => o.status === "risk").length;
   const watch = orders.filter((o) => o.status === "warn").length;
   const late = orders.filter((o) => o.slip).length;
@@ -346,22 +465,7 @@ function Overview({ role, scope, orders, sel, onOpen, goInbox }: { role: Persona
 
   return (
     <div className="space-y-3">
-      {scope.pendingProposals > 0 && (
-        <motion.button
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          onClick={goInbox}
-          className="group flex w-full items-center justify-between gap-4 border border-amber/70 bg-amber/10 px-4 py-3 text-left transition-colors hover:bg-amber/20"
-        >
-          <span className="flex items-center gap-3 text-[14px]">
-            <i aria-hidden className="h-2 w-2 rounded-full bg-amber pulse-dot" />
-            New message from {PO.supplier} about {PO.id}. Meridian has a proposal ready to confirm.
-          </span>
-          <span className="mono flex items-center gap-2 text-amber">
-            Open inbox <CtaMark />
-          </span>
-        </motion.button>
-      )}
+      <Today role={role} world={world} goInbox={goInbox} onOpen={onOpen} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi i={0} label="Orders in flight" value={String(orders.length)} sub={label} />
         <Kpi i={1} label="At risk" value={String(risk)} sub={`Watch ${watch}`} tone={risk ? "risk" : "ok"} />
@@ -425,7 +529,7 @@ function OrdersView({ role, scope, orders, current, setSel, world, h }: { role: 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <div className="min-h-[280px]">
-        <OrdersPanel orders={orders} selected={current.id} onSelect={setSel} />
+        <OrdersPanel tools orders={orders} selected={current.id} onSelect={setSel} />
       </div>
       <AnimatePresence mode="wait">
         <motion.section key={current.id} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="border hair-dark bg-coal">

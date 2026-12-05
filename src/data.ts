@@ -20,6 +20,18 @@ export const day = (d: number, m = 12, y = 2026) => {
 
 /** Demo clock: Mon 14 Dec 2026, 09:41, Dhaka. */
 export const CLOCK = { date: day(14), time: "09:41", city: "Dhaka", minutes: 9 * 60 + 41 };
+const CLOCK_UTC = Date.UTC(2026, 11, 14);
+
+/** Whole days from the demo date to a date written by day(): "Sat 19 Dec" → 5.
+    The sample runs from December 2026 into early 2027, so January and later
+    months belong to 2027. */
+export const daysUntil = (s: string) => {
+  const [, d, m] = s.split(" ");
+  const mi = MO.indexOf(m);
+  return Math.round((Date.UTC(mi < 11 ? 2027 : 2026, mi, Number(d)) - CLOCK_UTC) / 86400000);
+};
+/** "Sat 19 Dec" → "19 Dec" */
+export const shortDay = (s: string) => s.replace(/^\w+ /, "");
 export const clockAt = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 /* -------------------------- The story order -------------------------- */
@@ -195,11 +207,12 @@ export const SHIPMENTS: Shipment[] = [
   { po: "PO-2066", route: "CGP → HAM", exf: day(29), cutoff: day(30), etd: day(2, 1, 2027), status: "warn", note: "Washing buffer at 1 day or less" },
 ];
 
-export type Exception = { id: string; po: string; title: string; detail: string; status: Status; owner: string };
+/* ask: the next step in plain words, for the "Needs you today" list. due: why it can't wait. */
+export type Exception = { id: string; po: string; title: string; detail: string; status: Status; owner: string; ask: string; due: string };
 export const EXCEPTIONS: Exception[] = [
-  { id: "x1", po: "PO-2048", title: "Fabric arrives two days late", detail: `Alba Fabrics moved the last ${PO.fabricShort} to ${PO.etaNow}. Cutting stops ${PO.cuttingStops}.`, status: "risk", owner: "Merchandiser" },
-  { id: "x2", po: "PO-2051", title: "Buyer comment waiting 26 h", detail: "Anika asked to confirm the fit change in sample 3. Sewing on 3 lines waits for the reply.", status: "warn", owner: "Merchandiser" },
-  { id: "x3", po: "PO-2066", title: "Washing capacity short", detail: "Pearl Laundry's dryer is down for 2 to 3 days. Washing buffer drops to 1 day or less.", status: "warn", owner: "Factory" },
+  { id: "x1", po: "PO-2048", title: "Fabric arrives two days late", detail: `Alba Fabrics moved the last ${PO.fabricShort} to ${PO.etaNow}. Cutting stops ${PO.cuttingStops}.`, status: "risk", owner: "Merchandiser", ask: "Choose a recovery plan", due: `Cutting stops ${PO.cuttingStops}` },
+  { id: "x2", po: "PO-2051", title: "Buyer comment waiting 26 h", detail: "Anika asked to confirm the fit change in sample 3. Sewing on 3 lines waits for the reply.", status: "warn", owner: "Merchandiser", ask: "Reply to Anika at Halden & Co", due: "Waiting 26 h" },
+  { id: "x3", po: "PO-2066", title: "Washing capacity short", detail: "Pearl Laundry's dryer is down for 2 to 3 days. Washing buffer drops to 1 day or less.", status: "warn", owner: "Factory", ask: "Find washing capacity", due: "Buffer down to 1 day" },
 ];
 
 export type Change = { t: string; text: string; po: string; status: Status };
