@@ -51,24 +51,24 @@ React, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter
 
 ## Photo credits
 
-The website, pitch video and pitch deck use real photographs from Wikimedia Commons. We cropped and colour-graded each one; nothing else was changed. The people pictured are not connected to Meridian. Each adapted photo keeps the licence of its original. The team portraits in the pitch video are our own photos.
+The website, pitch video and pitch deck use real photographs from Wikimedia Commons. We cropped and colour-graded each one; nothing else was changed. The people pictured are not connected to Meridian. Each adapted photo keeps the licence of its original. The team portraits in the pitch video and deck are our own photos.
 
 | Photo | Author | Licence | Used in |
 |---|---|---|---|
 | [Remi Holdings LEED certified factories in Bangladesh](https://commons.wikimedia.org/wiki/File:Remi_Holdings_LEED_certified_factories_in_Bangladesh.jpg) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website and its link preview, video, deck |
-| [Automatic Cutting Machine](https://commons.wikimedia.org/wiki/File:Automatic_Cutting_Machine.JPG) | Fahad Faisal | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | Website, video |
+| [Automatic Cutting Machine](https://commons.wikimedia.org/wiki/File:Automatic_Cutting_Machine.JPG) | Fahad Faisal | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | Website, video, deck |
 | [RMG Bangladesh](https://commons.wikimedia.org/wiki/File:RMG_Bangladesh.jpg) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website, video, deck |
-| [Blazer production in Bangladesh](https://commons.wikimedia.org/wiki/File:Blazer_production_in_Bangladesh.JPG) | Fahad Faisal | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | Video |
-| [T-Shirt Iron Section](https://commons.wikimedia.org/wiki/File:T-Shirt_Iron_Section.JPG) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website, video |
+| [Blazer production in Bangladesh](https://commons.wikimedia.org/wiki/File:Blazer_production_in_Bangladesh.JPG) | Fahad Faisal | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | Video, deck |
+| [T-Shirt Iron Section](https://commons.wikimedia.org/wiki/File:T-Shirt_Iron_Section.JPG) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website, video, deck |
 | [T-Shirt Quality Checking in a RMG factory of Bangladesh](https://commons.wikimedia.org/wiki/File:T-Shirt_Quality_Checking_in_a_RMG_factory_of_Bangladesh.JPG) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website, video |
 | [Working conditions of Garment workers in Bangladesh](https://commons.wikimedia.org/wiki/File:Working_conditions_of_Garment_workers_in_Bangladesh.jpg) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Video, deck |
 | [Garment factory in Bangladesh Women working](https://commons.wikimedia.org/wiki/File:Garment_factory_in_Bangladesh_Women_working.jpg) | Tareq Salahuddin | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | Video, deck |
 | [Rolls of fabric of multiple colors](https://commons.wikimedia.org/wiki/File:Rolls_of_fabric_of_multiple_colors_(181099191).jpg) | Daniel Aufgang | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Video, deck |
 | [Clothing store interior Son Moro Cala Millor](https://commons.wikimedia.org/wiki/File:Clothing_store_interior_Son_Moro_Cala_Millor.jpg) | Steffen Mokosch | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Video, deck |
 | [Stacking Intermodal container in Port of Chittagong (04)](https://commons.wikimedia.org/wiki/File:Stacking_Intermodal_container_in_Port_of_Chittagong_(04).jpg) | Roy Upam | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Video, deck |
-| [Dawn at Dhaka City](https://commons.wikimedia.org/wiki/File:Dawn_at_Dhaka_City.jpg) | S.M.M. Musabbir Uddin | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Video |
-| [B-HUP Boeing 747-467F(ER) Cathay Pacific Cargo Head On](https://commons.wikimedia.org/wiki/File:B-HUP_Boeing_747-467F(ER)_Cathay_Pacific_Cargo_Head_On_(8305284839).jpg) | Faisal Akram | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) | Video |
-| [A standard garments factory in Chattogram, Bangladesh](https://commons.wikimedia.org/wiki/File:A_standard_garments_factory_in_Chattogram,_Bangladesh.jpg) | সানন্দ বিশ্বাস | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Video |
+| [Dawn at Dhaka City](https://commons.wikimedia.org/wiki/File:Dawn_at_Dhaka_City.jpg) | S.M.M. Musabbir Uddin | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Video, deck |
+| [B-HUP Boeing 747-467F(ER) Cathay Pacific Cargo Head On](https://commons.wikimedia.org/wiki/File:B-HUP_Boeing_747-467F(ER)_Cathay_Pacific_Cargo_Head_On_(8305284839).jpg) | Faisal Akram | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) | Video, deck |
+| [A standard garments factory in Chattogram, Bangladesh](https://commons.wikimedia.org/wiki/File:A_standard_garments_factory_in_Chattogram,_Bangladesh.jpg) | সানন্দ বিশ্বাস | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Video, deck |
 
 The industry figures on the website come from Export Promotion Bureau data via The Financial Express (Jul 2025), the BGMEA active-factory count via bdnews24 (Feb 2026) and BGMEA worker data via Fibre2Fashion (Jun 2024). They are cited on the page.
 
