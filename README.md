@@ -42,7 +42,7 @@ We list every AI tool used for this submission, as rule 7.2 asks.
 - **Code and copy:** Claude Code (Anthropic) helped edit this mockup and its interface text. It also wrote the pitch deck, the video script, and the code that renders the video and its soundtrack.
 - **Pitch video voiceover:** generated with Kokoro-82M, an open-weight text-to-speech model (Apache 2.0), run locally through kokoro-js.
 - **Subtitle timing:** Whisper base.en, an open-weight speech recognition model (MIT), run locally through Transformers.js. It found when each word is spoken, so the subtitles and animations follow the voice.
-- **Images and video:** we used no AI image or video generators. The photographs are real photos from Wikimedia Commons (see Photo credits), the product shots are captures of this mockup, and the motion graphics are rendered from code.
+- **Images and video:** we used no AI image or video generators. The photographs are real photos from Wikimedia Commons (see Photo credits), the team portraits are our own photos, the product shots are captures of this mockup, and the motion graphics are rendered from code.
 - **Music and sound effects:** synthesised in code with NumPy and SciPy. No AI music model and no recorded samples were used.
 
 ## Open-source tools
@@ -51,17 +51,18 @@ React, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter
 
 ## Photo credits
 
-The website, pitch video and pitch deck use real photographs from Wikimedia Commons. We cropped and colour-graded each one; nothing else was changed. The people pictured are not connected to Meridian. Each adapted photo keeps the licence of its original.
+The website, pitch video and pitch deck use real photographs from Wikimedia Commons. We cropped and colour-graded each one; nothing else was changed. The people pictured are not connected to Meridian. Each adapted photo keeps the licence of its original. The team portraits in the pitch video are our own photos.
 
 | Photo | Author | Licence | Used in |
 |---|---|---|---|
 | [Remi Holdings LEED certified factories in Bangladesh](https://commons.wikimedia.org/wiki/File:Remi_Holdings_LEED_certified_factories_in_Bangladesh.jpg) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website and its link preview, video, deck |
-| [Automatic Cutting Machine](https://commons.wikimedia.org/wiki/File:Automatic_Cutting_Machine.JPG) | Fahad Faisal | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | Website |
+| [Automatic Cutting Machine](https://commons.wikimedia.org/wiki/File:Automatic_Cutting_Machine.JPG) | Fahad Faisal | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | Website, video |
 | [RMG Bangladesh](https://commons.wikimedia.org/wiki/File:RMG_Bangladesh.jpg) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website, video, deck |
-| [T-Shirt Iron Section](https://commons.wikimedia.org/wiki/File:T-Shirt_Iron_Section.JPG) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website |
-| [T-Shirt Quality Checking in a RMG factory of Bangladesh](https://commons.wikimedia.org/wiki/File:T-Shirt_Quality_Checking_in_a_RMG_factory_of_Bangladesh.JPG) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website |
-| [Working conditions of Garment workers in Bangladesh](https://commons.wikimedia.org/wiki/File:Working_conditions_of_Garment_workers_in_Bangladesh.jpg) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Deck |
-| [Garment factory in Bangladesh Women working](https://commons.wikimedia.org/wiki/File:Garment_factory_in_Bangladesh_Women_working.jpg) | Tareq Salahuddin | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | Deck |
+| [Blazer production in Bangladesh](https://commons.wikimedia.org/wiki/File:Blazer_production_in_Bangladesh.JPG) | Fahad Faisal | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | Video |
+| [T-Shirt Iron Section](https://commons.wikimedia.org/wiki/File:T-Shirt_Iron_Section.JPG) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website, video |
+| [T-Shirt Quality Checking in a RMG factory of Bangladesh](https://commons.wikimedia.org/wiki/File:T-Shirt_Quality_Checking_in_a_RMG_factory_of_Bangladesh.JPG) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Website, video |
+| [Working conditions of Garment workers in Bangladesh](https://commons.wikimedia.org/wiki/File:Working_conditions_of_Garment_workers_in_Bangladesh.jpg) | Fahad Faisal | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Video, deck |
+| [Garment factory in Bangladesh Women working](https://commons.wikimedia.org/wiki/File:Garment_factory_in_Bangladesh_Women_working.jpg) | Tareq Salahuddin | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | Video, deck |
 | [Rolls of fabric of multiple colors](https://commons.wikimedia.org/wiki/File:Rolls_of_fabric_of_multiple_colors_(181099191).jpg) | Daniel Aufgang | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Video, deck |
 | [Clothing store interior Son Moro Cala Millor](https://commons.wikimedia.org/wiki/File:Clothing_store_interior_Son_Moro_Cala_Millor.jpg) | Steffen Mokosch | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Video, deck |
 | [Stacking Intermodal container in Port of Chittagong (04)](https://commons.wikimedia.org/wiki/File:Stacking_Intermodal_container_in_Port_of_Chittagong_(04).jpg) | Roy Upam | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Video, deck |
