@@ -3,6 +3,7 @@ import { MotionConfig, motion } from "framer-motion";
 import Hero from "./components/Hero";
 import Nav from "./components/Nav";
 import Fragmentation from "./components/Fragmentation";
+import Floor from "./components/Floor";
 import Connection from "./components/Connection";
 import OperationalPicture from "./components/OperationalPicture";
 import Risk from "./components/Risk";
@@ -73,6 +74,7 @@ export default function App() {
             style={{ transformOrigin: `${origin.x}px ${origin.y + origin.scrollY}px` }}
           >
             <Hero />
+            <Floor />
             <Fragmentation />
             <Connection />
             <OperationalPicture onEnter={enter} />
