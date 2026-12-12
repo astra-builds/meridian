@@ -2,7 +2,7 @@
 
 Meridian is the operations coordination layer for garment manufacturing. It links each supplier message, floor report and date to the order it affects, shows which orders are at risk and why, and prepares mitigation options for a person to approve.
 
-This repository holds the frontend mockup we submit for Aethermind 2026, Round 1. It has two parts: a scrolling story that follows one order (PO-2048), and a clickable Command Center. Everything runs in the browser on sample data. Under the hackathon rules, backend, database, API and AI code start on 11 December 2026 at 12:00, so none of it is in this repository yet.
+This repository holds the frontend mockup we submit for Aethermind 2026, Round 1. It has two parts: a scrolling story that follows one order (PO-2048), and a clickable Command Center. The mockup runs in the browser on sample data. The working product (API, database, rules and AI) is being built in this repository during the build window that opened on 11 December 2026 at 12:00.
 
 Live mockup: https://meridian-bay-seven.vercel.app
 
@@ -26,7 +26,7 @@ npm install
 npm run dev
 ```
 
-`npm run check` runs the typecheck and the production build.
+`npm run dev` also starts the API. `npm run check` runs the typecheck, the tests and the production build.
 
 ## What is simulated
 
@@ -47,7 +47,7 @@ We list every AI tool used for this submission, as rule 7.2 asks.
 
 ## Open-source tools
 
-React, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
+React, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
 
 ## Photo credits
 
