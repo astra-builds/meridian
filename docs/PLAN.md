@@ -1,9 +1,45 @@
 # Meridian — Hackathon Implementation Plan
 
-> Written Wed 2 Dec 2026 · Current phase: **0** · Companion to `CLAUDE.md` (the contract) and `GLOSSARY.md` (the words).
+> Written Wed 2 Dec 2026, revised Sat 12 Dec · Current phase: **1** · Companion to `CLAUDE.md` (the contract) and `GLOSSARY.md` (the words).
 > Precedence: `CLAUDE.md` > this file > the Product & Architecture Playbook. The playbook is the long-term vision. For this hackathon, scope is set here.
 
 **The goal:** build the smallest coherent version of Meridian that makes the whole concept feel real. That means one story, told end to end, on real (seeded) data, with AI where it actually helps and a person approving anything consequential.
+
+---
+
+## 12 Dec revision (overrides anything below that disagrees)
+
+- **Dates** (Aethermind rulebook): build 11 Dec 12:00 → 20 Dec 23:59; Demo Day and code freeze **Mon 21 Dec 14:00**. Every "14 Dec" show date below is wrong. The demo clock is **Mon 21 Dec 09:41** and all seed dates move by +7 days.
+- **Slot:** 8 min demo, 5 min business, 5 min Q&A.
+- **Seed facts** come from `src/data.ts` (PO-2048: 18,000 pcs, 4,000 m shell fabric short, three colours with fabric tracked per colour).
+- **Persona:** `supervisor` is now `operator` ("Floor data"): the person who already compiles the daily sheet.
+- **AI headline:** a Bangla/Banglish supplier message → proposal (moved from STRETCH to MUST). Voice notes are roadmap.
+- **Projection:** a range with a likely date and editable assumptions, on working days (Fridays and 16 Dec off).
+- **Wrong data:** block, warn, preview, correct, reverse. Risks are always recomputed from raw records.
+- **Ask Meridian:** suggested questions first; free text only if everything else is green.
+- **Customer:** the factory pays, flat monthly fee tiered by lines, free pilot first.
+- **Deploy** is a MUST, by 13 Dec.
+
+### Schedule (replaces §9 and §11)
+
+| Date | Work | Done when |
+|---|---|---|
+| Sat 12 | Docs, server skeleton, schema | Commits pushed |
+| Sun 13 | Seed, clock, calendar, reset, read APIs, personas, deploy | Live URL serves DB data |
+| Mon 14 | Progress, coverage, projection range, risk rules and tests; screens on API | Risks come from rules |
+| Tue 15 | Floor data with block, warn, preview, correct | Report changes risk in a second window |
+| Wed 16 | Messages by rules, confirm/reverse, options, approval, buyer view | Loop connected |
+| Thu 17 | Fix and deploy | Whole demo runs twice with AI off |
+| Fri 18 | Decider, Bangla messages, explain/draft, cache, checks | AI live with fallbacks |
+| Sat 19 | Ask suggestions, states, phone layout | Feature freeze |
+| Sun 20 | Rehearse, backup video, README | Three clean runs |
+| Mon 21 | Setup and polish | Freeze 14:00 |
+
+**Roles:** one coder on backend, domain and AI; one on frontend; a backup coder on seed data, the Bangla message set, tests and breaking the app; the pitch member on 3–5 industry interviews (by 18 Dec), deck and prices.
+
+### Demo (8 min)
+
+Problem 0:45 · Command Center 1:00 · floor entry, including an 18,500 typo being caught 1:45 · Bangla message → proposal → confirm 1:45 · why, range, options 1:30 · approve, buyer view 1:00 · timeline, AI off 0:15.
 
 ---
 

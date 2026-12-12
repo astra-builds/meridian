@@ -9,7 +9,9 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Style** | The garment being made, e.g. "Utility jacket". | product, SKU |
 | **Stage** | One step of the fixed route: `cutting → sewing → finishing → packing`. | phase (reserved for build phases), step, status |
 | **Line** | A production line in a factory, e.g. Line 7 at Dhaka Unit 3. | workstation (not modelled) |
-| **Production report** | A supervisor's incremental daily entry for one order, stage, line and date: good, reject and rework quantities, downtime, note. Append-only. | update, log |
+| **Operator** | The person who already compiles the daily production sheet (line data operator or IE). UI label: *Floor data*. | supervisor (for the persona) |
+| **Working day** | A day the factory runs: not a Friday and not a listed holiday. | calendar day |
+| **Production report** | An incremental daily entry, made by the operator, for one order, stage, line and date: good, reject and rework quantities, downtime, note. Append-only. | update, log |
 | **Stage progress** | Accepted good quantity ÷ stage target. Shown per stage and **never averaged** into one order percentage. | overall progress |
 | **Material requirement** | What an order needs of one material, and its **need-by** date. | BOM line |
 | **Commitment** | A supplier's promise: quantity plus ETA. States: reported, confirmed, superseded. **Not stock.** | delivery, ETA (when you mean received) |
@@ -26,8 +28,8 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Projected slip** | Estimated days late against the ex-factory date. Computed by code and labelled *Estimated*, with its assumptions. | forecast, probability |
 | **Mitigation option** | A deterministic, pre-computed way to recover (overtime, split shipment, extension request), with its estimated effect. | recommendation (implies AI) |
 | **Action** | Something Meridian prepares for a person to approve: apply a mitigation, send a buyer update. States: `draft → pending_approval → approved → executed`, or `rejected`. | task, job |
-| **Persona** | A demo identity with a role (`manager`, `merchandiser`, `supervisor`, `buyer`) and a scope. Stands in for real auth. | user (for the demo identity), account |
+| **Persona** | A demo identity with a role (`manager`, `merchandiser`, `operator`, `buyer`) and a scope. Stands in for real auth. | user (for the demo identity), account |
 | **Scope** | The records a persona may see or change. Enforced in API queries. | permissions (fine in prose) |
-| **Demo clock** | The single source of "now" (`server/domain/clock.ts`), anchored at Mon 14 Dec 2026, 09:41. | `new Date()` in domain code |
+| **Demo clock** | The single source of "now" (`server/domain/clock.ts`), anchored at Mon 21 Dec 2026, 09:41. | `new Date()` in domain code |
 | **AI mode** | `live` · `cached` · `off`. The demo must work in all three. | — |
 | **Tier 0 / 1 / 2** | Code and rules / decision model (Decider) / generative LLM. People approve above all tiers. | "the AI" for Tier 0 work |
