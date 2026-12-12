@@ -108,6 +108,8 @@ export function buildSeed() {
     productionReports: [] as (typeof s.productionReports.$inferInsert)[],
     materialRequirements: [] as (typeof s.materialRequirements.$inferInsert)[],
     materialEvents: [] as (typeof s.materialEvents.$inferInsert)[],
+    orderColours: [] as (typeof s.orderColours.$inferInsert)[],
+    figures: [] as (typeof s.figures.$inferInsert)[],
     shipments: [] as (typeof s.shipments.$inferInsert)[],
     shipmentMilestones: [] as (typeof s.shipmentMilestones.$inferInsert)[],
     events: [] as (typeof s.events.$inferInsert)[],
@@ -149,20 +151,21 @@ export function buildSeed() {
     });
 
     const shipmentId = `shp-${id}`;
-    rows.shipments.push({ id: shipmentId, orderId: id, route: o.po === "PO-2057" ? "CGP → RTM" : o.po === "PO-2051" ? "CGP → FXT" : "CGP → HAM", vessel: `Sailing ${etd}`, bookingCutoff: cutoff, etd });
+    const nextEtd = nextWorkingDay(addDays(etd, 7));
+    rows.shipments.push({ id: shipmentId, orderId: id, route: o.po === "PO-2057" ? "CGP → RTM" : o.po === "PO-2051" ? "CGP → FXT" : "CGP → HAM", vessel: `Sailing ${etd}`, bookingCutoff: cutoff, etd, nextVessel: `Sailing ${nextEtd}`, nextBookingCutoff: nextWorkingDay(addDays(cutoff, 7)), nextEtd });
     ([["ex_factory", exFactory], ["booking_cutoff", cutoff], ["etd", etd]] as const).forEach(([kind, plannedAt]) => rows.shipmentMilestones.push({ id: `${shipmentId}-${kind}`, shipmentId, kind, plannedAt }));
   }
 
   /* Materials: what is needed, what has arrived, what is promised. */
-  const need = (po: string, key: string, item: string, colour: string | null, unit: string, required: number, needBy: string, supplierId: string, received: number, promise?: { qty: number; date: string }) => {
+  const need = (po: string, key: string, item: string, colour: string | null, unit: string, required: number | null, needBy: string, supplierId: string, received: number, promise?: { qty: number; date: string }) => {
     const id = `mat-${po}-${key}`;
     rows.materialRequirements.push({ id, orderId: po, item, colour, unit, requiredQty: required, needBy, supplierId });
     if (received) rows.materialEvents.push({ id: `${id}-in`, requirementId: id, kind: "receipt", qty: received, date: day(-9), state: "confirmed", sourceType: "store", actorId: "jahid", recordedAt: at(-9, "11:00") });
     if (promise) rows.materialEvents.push({ id: `${id}-eta`, requirementId: id, kind: "commitment", qty: promise.qty, date: promise.date, state: "confirmed", sourceType: "purchase_order", actorId: "nadia", recordedAt: at(-12, "15:00") });
   };
-  need("po-2048", "olive", "Shell fabric · twill", "Olive", "m", 14000, day(1), "alba", 10000, { qty: 4000, date: day(1) });
-  need("po-2048", "navy", "Shell fabric · twill", "Navy", "m", 9000, day(1), "alba", 9000);
-  need("po-2048", "black", "Shell fabric · twill", "Black", "m", 5600, day(1), "alba", 5600);
+  need("po-2048", "olive", "Shell fabric · twill", "Olive", "m", null, day(1), "alba", 10000, { qty: 4000, date: day(1) });
+  need("po-2048", "navy", "Shell fabric · twill", "Navy", "m", null, day(1), "alba", 9200);
+  need("po-2048", "black", "Shell fabric · twill", "Black", "m", null, day(1), "alba", 5600);
   need("po-2048", "interlining", "Interlining", null, "m", 9200, day(1), "kumo", 9200);
   need("po-2051", "rib", "Rib knit", "Navy", "kg", 7800, day(-5), "sahin", 7800);
   need("po-2063", "poplin", "Poplin", "White", "m", 36000, workDay(3), "alba", 30000, { qty: 6000, date: workDay(2) });
@@ -174,6 +177,19 @@ export function buildSeed() {
     const qty = Math.round(o.qty! * 1.5);
     need(id, "fabric", "Main fabric", null, "m", qty, workDay(started ? -8 : 6), "alba", started ? qty : 0, started ? undefined : { qty, date: workDay(4) });
   }
+
+  /* PO-2048 colours, and the illustrative figures its options are costed with.
+     The colour names match the fabric rows above. */
+  for (const [colour, pieces] of [["Olive", 8750], ["Navy", 5750], ["Black", 3500]] as const) {
+    rows.orderColours.push({ orderId: "po-2048", colour, qty: pieces });
+  }
+  const figure = (name: (typeof s.figures.$inferInsert)["name"], value: number, colour = "") =>
+    rows.figures.push({ id: `fig-po-2048-${name}${colour && `-${colour}`}`, orderId: "po-2048", name, colour, value, enteredBy: "nadia", enteredAt: at(-12, "15:00") });
+  figure("fob_per_piece", 12);
+  figure("kg_per_piece", 0.8);
+  figure("air_rate_per_kg", 4.5);
+  figure("sea_rate_per_kg", 0.5);
+  for (const colour of ["Olive", "Navy", "Black"]) figure("fabric_per_piece", 1.6, colour);
 
   /* The timeline starts with the records the story rests on. */
   const olive = "mat-po-2048-olive";
@@ -191,7 +207,7 @@ export function buildSeed() {
 export async function seedDb(db: Db) {
   const rows = buildSeed();
   if (rows.productionReports.some((r) => !isWorkingDay(r.reportDate))) throw new Error("seed has a report on a day off");
-  const tables = [s.actions, s.risks, s.events, s.shipmentMilestones, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.settings];
+  const tables = [s.actions, s.risks, s.events, s.figures, s.conditions, s.dispatchConfirmations, s.orderColours, s.shipmentMilestones, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.settings];
   const insert = <T extends Parameters<typeof db.insert>[0]>(table: T, values: T["$inferInsert"][]) =>
     Array.from({ length: Math.ceil(values.length / 50) }, (_, i) => db.insert(table).values(values.slice(i * 50, i * 50 + 50)));
   const [first, ...rest] = [
@@ -203,6 +219,8 @@ export async function seedDb(db: Db) {
     ...insert(s.personas, rows.personas),
     ...insert(s.orders, rows.orders),
     ...insert(s.orderStages, rows.orderStages),
+    ...insert(s.orderColours, rows.orderColours),
+    ...insert(s.figures, rows.figures),
     ...insert(s.productionReports, rows.productionReports),
     ...insert(s.materialRequirements, rows.materialRequirements),
     ...insert(s.materialEvents, rows.materialEvents),

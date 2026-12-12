@@ -4,6 +4,9 @@ import { sql } from "drizzle-orm";
 import { AnySQLiteColumn, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
   ACTION_STATUSES,
+  CONDITION_KINDS,
+  CONDITION_STATES,
+  FIGURE_NAMES,
   MATERIAL_EVENT_KINDS,
   MATERIAL_EVENT_STATES,
   RISK_RULES,
@@ -80,6 +83,7 @@ export const productionReports = sqliteTable(
     downtimeMin: integer("downtime_min").notNull().default(0),
     note: text("note"),
     unusualReason: text("unusual_reason"),
+    correctionReason: text("correction_reason"),
     reportedBy: text("reported_by").notNull().references(() => personas.id),
     reportedAt: text("reported_at").notNull(),
     correctsId: text("corrects_id").references((): AnySQLiteColumn => productionReports.id),
@@ -96,7 +100,8 @@ export const materialRequirements = sqliteTable("material_requirements", {
   item: text("item").notNull(),
   colour: text("colour"),
   unit: text("unit").notNull(),
-  requiredQty: real("required_qty").notNull(),
+  /* Null for fabric cut per colour: it is computed from pieces × fabric per piece. */
+  requiredQty: real("required_qty"),
   needBy: text("need_by").notNull(),
   supplierId: text("supplier_id").notNull().references(() => suppliers.id),
 });
@@ -113,6 +118,7 @@ export const materialEvents = sqliteTable("material_events", {
   sourceId: text("source_id"),
   actorId: text("actor_id").references(() => personas.id),
   recordedAt: text("recorded_at").notNull(),
+  note: text("note"),
   supersedesId: text("supersedes_id").references((): AnySQLiteColumn => materialEvents.id),
 });
 
@@ -125,6 +131,9 @@ export const shipments = sqliteTable(
     vessel: text("vessel").notNull(),
     bookingCutoff: text("booking_cutoff").notNull(),
     etd: text("etd").notNull(),
+    nextVessel: text("next_vessel"),
+    nextBookingCutoff: text("next_booking_cutoff"),
+    nextEtd: text("next_etd"),
   },
   (t) => [uniqueIndex("shipments_order").on(t.orderId)],
 );
@@ -136,6 +145,76 @@ export const shipmentMilestones = sqliteTable("shipment_milestones", {
   plannedAt: text("planned_at").notNull(),
   actualAt: text("actual_at"),
 });
+
+/* Pieces per colour, as written on the PO. */
+export const orderColours = sqliteTable(
+  "order_colours",
+  {
+    orderId: text("order_id").notNull().references(() => orders.id),
+    colour: text("colour").notNull(),
+    qty: integer("qty").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orderId, t.colour] })],
+);
+
+/* The three tables below are append-only. The first row of a chain has no
+   supersedes_id; each change points at the row it replaces. */
+
+/* A rate, price, weight or hours figure. colour is "" when it applies to the order. */
+export const figures = sqliteTable(
+  "figures",
+  {
+    id: id(),
+    orderId: text("order_id").notNull().references(() => orders.id),
+    name: text("name", { enum: FIGURE_NAMES }).notNull(),
+    colour: text("colour").notNull().default(""),
+    value: real("value").notNull(),
+    enteredBy: text("entered_by").notNull().references(() => personas.id),
+    enteredAt: text("entered_at").notNull(),
+    supersedesId: text("supersedes_id").references((): AnySQLiteColumn => figures.id),
+  },
+  (t) => [
+    uniqueIndex("figures_one_original").on(t.orderId, t.name, t.colour).where(sql`supersedes_id IS NULL`),
+    uniqueIndex("figures_superseded_once").on(t.supersedesId),
+  ],
+);
+
+/* What a split or later shipment depends on. No row means unknown. */
+export const conditions = sqliteTable(
+  "conditions",
+  {
+    id: id(),
+    orderId: text("order_id").notNull().references(() => orders.id),
+    kind: text("kind", { enum: CONDITION_KINDS }).notNull(),
+    state: text("state", { enum: CONDITION_STATES }).notNull(),
+    note: text("note"),
+    recordedBy: text("recorded_by").notNull().references(() => personas.id),
+    recordedAt: text("recorded_at").notNull(),
+    supersedesId: text("supersedes_id").references((): AnySQLiteColumn => conditions.id),
+  },
+  (t) => [
+    uniqueIndex("conditions_one_original").on(t.orderId, t.kind).where(sql`supersedes_id IS NULL`),
+    uniqueIndex("conditions_superseded_once").on(t.supersedesId),
+  ],
+);
+
+/* The floor's forecast of what can be dispatched by the cutoff, per colour. */
+export const dispatchConfirmations = sqliteTable(
+  "dispatch_confirmations",
+  {
+    id: id(),
+    orderId: text("order_id").notNull().references(() => orders.id),
+    colour: text("colour").notNull(),
+    qty: integer("qty").notNull(),
+    confirmedBy: text("confirmed_by").notNull().references(() => personas.id),
+    confirmedAt: text("confirmed_at").notNull(),
+    supersedesId: text("supersedes_id").references((): AnySQLiteColumn => dispatchConfirmations.id),
+  },
+  (t) => [
+    uniqueIndex("dispatch_one_original").on(t.orderId, t.colour).where(sql`supersedes_id IS NULL`),
+    uniqueIndex("dispatch_superseded_once").on(t.supersedesId),
+  ],
+);
 
 /* Append-only timeline, audit trail and evidence. */
 export const events = sqliteTable(

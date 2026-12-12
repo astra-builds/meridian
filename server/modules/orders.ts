@@ -6,7 +6,8 @@ import type { Db } from "../db/client.js";
 import * as s from "../db/schema.js";
 import { addDays } from "../domain/calendar.js";
 import { DEMO_TODAY, START_MINUTES, instant } from "../domain/clock.js";
-import { coverage } from "../domain/materials.js";
+import { current } from "../domain/history.js";
+import { coverage, requiredQty } from "../domain/materials.js";
 import { Persona, canSeeOrder } from "../domain/permissions.js";
 import { stageProgress } from "../domain/progress.js";
 
@@ -57,16 +58,24 @@ async function materials(db: Db, orders: Order[]) {
     .innerJoin(s.suppliers, eq(s.suppliers.id, s.materialRequirements.supplierId))
     .where(inArray(s.materialRequirements.orderId, orders.map((o) => o.id)));
   const events = await db.select().from(s.materialEvents).where(inArray(s.materialEvents.requirementId, rows.map((r) => r.req.id)));
-  return rows.map(({ req, supplier }) => ({
-    poNumber: orders.find((o) => o.id === req.orderId)!.poNumber,
-    item: req.item,
-    colour: req.colour,
-    unit: req.unit,
-    supplier,
-    needBy: req.needBy,
-    required: req.requiredQty,
-    ...coverage(req.requiredQty, req.needBy, events.filter((e) => e.requirementId === req.id)),
-  }));
+  const ids = orders.map((o) => o.id);
+  const colours = await db.select().from(s.orderColours).where(inArray(s.orderColours.orderId, ids));
+  const figures = current(await db.select().from(s.figures).where(inArray(s.figures.orderId, ids)));
+  return rows.map(({ req, supplier }) => {
+    const pieces = colours.find((c) => c.orderId === req.orderId && c.colour === req.colour)?.qty;
+    const perPiece = figures.find((f) => f.orderId === req.orderId && f.name === "fabric_per_piece" && f.colour === req.colour)?.value;
+    const required = requiredQty(req.requiredQty, pieces, perPiece);
+    return {
+      poNumber: orders.find((o) => o.id === req.orderId)!.poNumber,
+      item: req.item,
+      colour: req.colour,
+      unit: req.unit,
+      supplier,
+      needBy: req.needBy,
+      required,
+      ...coverage(required, req.needBy, events.filter((e) => e.requirementId === req.id)),
+    };
+  });
 }
 
 async function shipments(db: Db, orders: Order[]) {

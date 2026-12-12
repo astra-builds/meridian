@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { Db, migrateDb, openDb } from "./client.js";
-import { buyers, factories, lines, orders, personas, productionReports } from "./schema.js";
+import { buyers, factories, figures, lines, orders, personas, productionReports } from "./schema.js";
 
 const dir = mkdtempSync(join(tmpdir(), "meridian-"));
 let db: Db;
@@ -35,4 +35,14 @@ test("a correction is a new row and the original stays", async () => {
 test("a row can only be corrected once, so corrections form a single chain", async () => {
   await expect(report("r4", 1800, "r1")).rejects.toThrow();
   await report("r5", 1800, "r3");
+});
+
+test("an entered figure is never overwritten: one original, then a single chain of changes", async () => {
+  const figure = (id: string, value: number, supersedesId?: string) =>
+    db.insert(figures).values({ id, orderId: "o", name: "air_rate_per_kg", value, enteredBy: "p", enteredAt: "2026-12-21T10:00:00+06:00", supersedesId });
+  await figure("f1", 4.5);
+  await expect(figure("f2", 6)).rejects.toThrow();
+  await figure("f3", 6, "f1");
+  await expect(figure("f4", 7, "f1")).rejects.toThrow();
+  expect(await db.select().from(figures)).toHaveLength(2);
 });

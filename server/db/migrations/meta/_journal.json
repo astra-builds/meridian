@@ -15,6 +15,13 @@
       "when": 1797103655765,
       "tag": "0001_damp_leader",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797103723158,
+      "tag": "0002_third_spirit",
+      "breakpoints": true
     }
   ]
 }
