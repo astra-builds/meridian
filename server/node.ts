@@ -2,9 +2,10 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import api from "./index";
+import { setupDb } from "./db/setup";
+import { createApp } from "./index";
 
-const root = new Hono().route("/", api);
+const root = new Hono().route("/", createApp(await setupDb()));
 if (process.env.NODE_ENV === "production") {
   root.use("*", serveStatic({ root: "./dist" }));
   root.get("*", serveStatic({ path: "./dist/index.html" }));
