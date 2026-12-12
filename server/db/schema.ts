@@ -15,7 +15,7 @@ import {
   SEVERITIES,
   STAGE_KEYS,
   SUPPLIER_KINDS,
-} from "../../shared/enums";
+} from "../../shared/enums.js";
 
 const id = () => text("id").primaryKey();
 

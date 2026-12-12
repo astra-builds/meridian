@@ -2,11 +2,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { OrderDetail, Summary } from "../shared/dto";
-import { Db, migrateDb, openDb } from "./db/client";
-import { aiCalls } from "./db/schema";
-import { buildSeed, seedDb } from "./db/seed";
-import { createApp } from "./index";
+import { OrderDetail, Summary } from "../shared/dto.js";
+import { Db, migrateDb, openDb } from "./db/client.js";
+import { aiCalls } from "./db/schema.js";
+import { buildSeed, seedDb } from "./db/seed.js";
+import { createApp } from "./index.js";
 
 const dir = mkdtempSync(join(tmpdir(), "meridian-api-"));
 let db: Db;

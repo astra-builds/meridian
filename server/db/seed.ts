@@ -1,11 +1,11 @@
 /* One deterministic scenario. Every date derives from the demo clock. Risks are
    never seeded: they are computed from these records (invariant 12). The fabric
    delay message is not here either, because a person adds it in the demo. */
-import type { StageKey } from "../../shared/enums";
-import { addDays, addWorkingDays, isWorkingDay, nextWorkingDay } from "../domain/calendar";
-import { DEMO_TODAY, START_MINUTES, instant } from "../domain/clock";
-import type { Db } from "./client";
-import * as s from "./schema";
+import type { StageKey } from "../../shared/enums.js";
+import { addDays, addWorkingDays, isWorkingDay, nextWorkingDay } from "../domain/calendar.js";
+import { DEMO_TODAY, START_MINUTES, instant } from "../domain/clock.js";
+import type { Db } from "./client.js";
+import * as s from "./schema.js";
 
 const day = (offset: number) => addDays(DEMO_TODAY, offset);
 const workDay = (offset: number) => nextWorkingDay(day(offset));
@@ -198,28 +198,28 @@ export function buildSeed() {
 export async function seedDb(db: Db) {
   const rows = buildSeed();
   if (rows.productionReports.some((r) => !isWorkingDay(r.reportDate))) throw new Error("seed has a report on a day off");
-  await db.transaction(async (tx) => {
-    for (const table of [s.actions, s.risks, s.events, s.proposals, s.messages, s.shipmentMilestones, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.settings]) {
-      await tx.delete(table);
-    }
-    const insert = async <T extends Parameters<typeof tx.insert>[0]>(table: T, values: T["$inferInsert"][]) => {
-      for (let i = 0; i < values.length; i += 50) await tx.insert(table).values(values.slice(i, i + 50));
-    };
-    await insert(s.buyers, rows.buyers);
-    await insert(s.suppliers, rows.suppliers);
-    await insert(s.factories, rows.factories);
-    await insert(s.lines, rows.lines);
-    await insert(s.personas, rows.personas);
-    await insert(s.orders, rows.orders);
-    await insert(s.orderStages, rows.orderStages);
-    await insert(s.productionReports, rows.productionReports);
-    await insert(s.materialRequirements, rows.materialRequirements);
-    await insert(s.materialEvents, rows.materialEvents);
-    await insert(s.shipments, rows.shipments);
-    await insert(s.shipmentMilestones, rows.shipmentMilestones);
-    await insert(s.messages, rows.messages);
-    await insert(s.proposals, rows.proposals);
-    await insert(s.events, rows.events);
-    await insert(s.settings, rows.settings);
-  });
+  const tables = [s.actions, s.risks, s.events, s.proposals, s.messages, s.shipmentMilestones, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.settings];
+  const insert = <T extends Parameters<typeof db.insert>[0]>(table: T, values: T["$inferInsert"][]) =>
+    Array.from({ length: Math.ceil(values.length / 50) }, (_, i) => db.insert(table).values(values.slice(i * 50, i * 50 + 50)));
+  const [first, ...rest] = [
+    ...tables.map((table) => db.delete(table)),
+    ...insert(s.buyers, rows.buyers),
+    ...insert(s.suppliers, rows.suppliers),
+    ...insert(s.factories, rows.factories),
+    ...insert(s.lines, rows.lines),
+    ...insert(s.personas, rows.personas),
+    ...insert(s.orders, rows.orders),
+    ...insert(s.orderStages, rows.orderStages),
+    ...insert(s.productionReports, rows.productionReports),
+    ...insert(s.materialRequirements, rows.materialRequirements),
+    ...insert(s.materialEvents, rows.materialEvents),
+    ...insert(s.shipments, rows.shipments),
+    ...insert(s.shipmentMilestones, rows.shipmentMilestones),
+    ...insert(s.messages, rows.messages),
+    ...insert(s.proposals, rows.proposals),
+    ...insert(s.events, rows.events),
+    ...insert(s.settings, rows.settings),
+  ];
+  /* One batch is one transaction and one round trip to a remote database. */
+  await db.batch([first, ...rest]);
 }

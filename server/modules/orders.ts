@@ -1,15 +1,15 @@
 /* Reads. Everything starts from the orders a persona may see, and a buyer gets
    only progress and shipment: no suppliers, messages, notes or risks. */
 import { desc, eq, inArray } from "drizzle-orm";
-import type { OrderDetail, OrderRow, Summary } from "../../shared/dto";
-import type { Severity } from "../../shared/enums";
-import type { Db } from "../db/client";
-import * as s from "../db/schema";
-import { addDays } from "../domain/calendar";
-import { DEMO_TODAY, START_MINUTES, instant } from "../domain/clock";
-import { coverage } from "../domain/materials";
-import { Persona, canSeeOrder } from "../domain/permissions";
-import { stageProgress } from "../domain/progress";
+import type { OrderDetail, OrderRow, Summary } from "../../shared/dto.js";
+import type { Severity } from "../../shared/enums.js";
+import type { Db } from "../db/client.js";
+import * as s from "../db/schema.js";
+import { addDays } from "../domain/calendar.js";
+import { DEMO_TODAY, START_MINUTES, instant } from "../domain/clock.js";
+import { coverage } from "../domain/materials.js";
+import { Persona, canSeeOrder } from "../domain/permissions.js";
+import { stageProgress } from "../domain/progress.js";
 
 const RANK: Record<Severity, number> = { at_risk: 0, watch: 1, on_track: 2 };
 

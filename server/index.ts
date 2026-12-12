@@ -4,11 +4,11 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
-import type { Db } from "./db/client";
-import * as s from "./db/schema";
-import { seedDb } from "./db/seed";
-import type { Persona } from "./domain/permissions";
-import { listOrders, orderDetail, summary } from "./modules/orders";
+import type { Db } from "./db/client.js";
+import * as s from "./db/schema.js";
+import { seedDb } from "./db/seed.js";
+import type { Persona } from "./domain/permissions.js";
+import { listOrders, orderDetail, summary } from "./modules/orders.js";
 
 export function createApp(db: Db) {
   const app = new Hono<{ Variables: { persona: Persona } }>().basePath("/api");

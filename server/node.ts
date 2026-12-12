@@ -2,8 +2,8 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { setupDb } from "./db/setup";
-import { createApp } from "./index";
+import { setupDb } from "./db/setup.js";
+import { createApp } from "./index.js";
 
 const root = new Hono().route("/", createApp(await setupDb()));
 if (process.env.NODE_ENV === "production") {

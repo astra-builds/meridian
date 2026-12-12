@@ -1,4 +1,4 @@
-import { STAGE_KEYS, StageKey } from "../../shared/enums";
+import { STAGE_KEYS, StageKey } from "../../shared/enums.js";
 
 type Report = { id: string; stage: StageKey; good: number; correctsId: string | null };
 

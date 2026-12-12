@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { Db, migrateDb, openDb } from "./client";
-import { buyers, factories, lines, orders, personas, productionReports } from "./schema";
+import { Db, migrateDb, openDb } from "./client.js";
+import { buyers, factories, lines, orders, personas, productionReports } from "./schema.js";
 
 const dir = mkdtempSync(join(tmpdir(), "meridian-"));
 let db: Db;

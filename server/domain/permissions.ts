@@ -1,4 +1,4 @@
-import type { Role } from "../../shared/enums";
+import type { Role } from "../../shared/enums.js";
 
 export type Persona = { id: string; name: string; role: Role; buyerId: string | null; factoryId: string | null };
 

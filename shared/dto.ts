@@ -1,7 +1,7 @@
 /* The read contracts, shared by the API and the client. Optional fields are the
    ones some roles never receive. */
 import { z } from "zod";
-import { ROLES, SEVERITIES, STAGE_KEYS } from "./enums";
+import { ROLES, SEVERITIES, STAGE_KEYS } from "./enums.js";
 
 export const Persona = z.strictObject({ id: z.string(), name: z.string(), role: z.enum(ROLES) });
 export const Clock = z.strictObject({ date: z.string(), now: z.string() });
