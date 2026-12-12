@@ -143,7 +143,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 ## Working rules
 
 - Work on the current phase's list. Finish its Done line before taking items from the next phase.
-- After any change that touches a demo beat, run the scripted demo (PLAN §3) from a reset.
+- After any change that touches a demo beat, run the demo script in `docs/PLAN.md` from a reset.
 - The story page (`src/components/*`) gets copy, date and routing changes only.
 - Reach for the existing primitives (panels, `Chip`, `useStatusColor`, theme tokens) before writing new ones. Add a dependency only with a one-line reason in the commit message.
 - Before calling work done, typecheck (`npx tsc --noEmit`), test, and build.

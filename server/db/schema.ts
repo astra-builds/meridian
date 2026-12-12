@@ -1,4 +1,4 @@
-/* PLAN §4 data model. Dates are "YYYY-MM-DD", instants are ISO 8601 text,
+/* The data model. Dates are "YYYY-MM-DD", instants are ISO 8601 text,
    all taken from the demo clock, never from the database. */
 import { sql } from "drizzle-orm";
 import { AnySQLiteColumn, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
