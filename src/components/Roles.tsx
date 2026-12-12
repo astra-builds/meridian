@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-
 const ROLES = [
   { name: "Manager", q: "Where is the business exposed?", sees: "Exposure, delivery performance, capacity." },
   { name: "Merchandiser", q: "What is waiting on me?", sees: "Replies, supplier changes, shortages." },
-  { name: "Factory supervisor", q: "What needs attention on the floor?", sees: "Pace, loading, quality, cutting." },
+  { name: "Supervisor", q: "What needs attention on the floor?", sees: "Pace, loading, quality, cutting." },
   { name: "Buyer", q: "Will my order arrive when promised?", sees: "Dates, approvals, inspections." },
 ];
 
@@ -22,56 +22,57 @@ const LABELS: Record<string, string> = {
 };
 
 type Sz = "l" | "m" | "s";
-type Cell = [Sz, string, string, ("risk" | "warn")?];
+/* size, value, caption, tone, and an optional label when the role needs its own */
+type Cell = [Sz, string, string, ("risk" | "warn")?, string?];
 
 const VIEW: Record<string, Cell>[] = [
   {
-    risk: ["l", "17", "orders at risk · 3 critical", "risk"],
-    cost: ["m", "$412k", "exposed to late delivery"],
-    ship: ["m", "91%", "on time · down from 94%"],
-    capacity: ["m", "87%", "network utilisation"],
-    orders: ["s", "214", "in flight"],
-    pace: ["s", "96%", "avg. pace"],
-    approvals: ["s", "6", "waiting"],
+    risk: ["l", "1", "order at risk · 2 on watch", "risk"],
+    cost: ["m", "$12.6k", "possible late-delivery discount on PO-2048 · Estimated"],
+    ship: ["m", "1", "shipment projected to miss its cut-off", "risk"],
+    capacity: ["m", "87%", "Unit 3 loaded this week"],
+    orders: ["s", "20", "in flight"],
+    pace: ["s", "96%", "average output vs plan"],
+    approvals: ["s", "1", "decision waiting"],
     fabric: ["s", "2", "shortages"],
-    eta: ["s", "3", "ETAs moved"],
-    quality: ["s", "98.2", "pass rate"],
+    eta: ["s", "1", "ETA moved today"],
+    quality: ["s", "98.2%", "first-pass rate"],
   },
   {
-    approvals: ["l", "6", "buyer replies waiting · oldest 26 h", "warn"],
-    eta: ["m", "3", "supplier ETAs moved today", "warn"],
+    approvals: ["l", "1", "buyer reply waiting · 26 h", "warn"],
+    eta: ["m", "1", "supplier ETA moved today", "risk"],
     fabric: ["m", "2", "shortages · PO-2048, PO-2066", "risk"],
-    ship: ["m", "4", "bookings to confirm this week"],
-    orders: ["s", "38", "my orders"],
-    risk: ["s", "5", "at risk"],
+    ship: ["m", "2", "bookings to confirm this week"],
+    orders: ["s", "20", "my orders"],
+    risk: ["s", "1", "at risk"],
     pace: ["s", "74%", "Line 7"],
-    cost: ["s", "$412k", "exposure"],
-    capacity: ["s", "87%", "network"],
+    cost: ["s", "$12.6k", "exposure"],
+    capacity: ["s", "87%", "Unit 3"],
     quality: ["s", "1", "lot on hold"],
   },
   {
-    pace: ["l", "74%", "Line 7 · of plan · −11 pts", "risk"],
-    fabric: ["m", "Mon", "cutting stops on PO-2048", "risk"],
+    pace: ["l", "74%", "Line 7 · of plan, third day", "risk"],
+    fabric: ["m", "Tue", "cutting stops on PO-2048", "risk"],
     capacity: ["m", "91%", "Unit 3 loaded"],
     quality: ["m", "AQL 2.5", "1 lot on hold", "warn"],
-    orders: ["s", "3", "on the floor"],
+    orders: ["s", "6", "on the floor"],
     risk: ["s", "1", "at risk"],
-    eta: ["s", "Wed", "fabric ETA"],
-    approvals: ["s", "0", "waiting"],
-    ship: ["s", "14 Mar", "ex-factory"],
-    cost: ["s", "120 h", "overtime"],
+    eta: ["s", "Thu", "fabric ETA"],
+    approvals: ["s", "0", "waiting on you", undefined, "Requests"],
+    ship: ["s", "19 Dec", "next ex-factory"],
+    cost: ["s", "0 h", "booked this week", undefined, "Overtime"],
   },
   {
-    ship: ["l", "18 Mar", "PO-2048 projected · promised 14 Mar", "risk"],
-    orders: ["m", "6", "orders in production"],
+    ship: ["l", "24 Dec", "PO-2048 sails · ETD as booked"],
+    orders: ["m", "6", "orders with this factory group"],
     approvals: ["m", "2", "samples awaiting your approval", "warn"],
-    quality: ["m", "19 Mar", "pre-shipment inspection"],
-    risk: ["s", "1", "delayed"],
-    eta: ["s", "+2 d", "fabric slip"],
-    pace: ["s", "62%", "PO-2048 built"],
-    fabric: ["s", "Wed", "remaining fabric"],
-    cost: ["s", "Air", "option proposed"],
-    capacity: ["s", "OK", "factory capacity"],
+    quality: ["m", "AQL 2.5", "inspection level agreed"],
+    risk: ["s", "0", "new today", undefined, "Updates"],
+    eta: ["s", "All", "approved", undefined, "Lab dips"],
+    pace: ["s", "72%", "PO-2048 sewn", undefined, "Sewing"],
+    fabric: ["s", "OK", "trims in house", undefined, "Trims"],
+    cost: ["s", "FOB", "Chattogram", undefined, "Terms"],
+    capacity: ["s", "Unit 3", "Dhaka", undefined, "Factory"],
   },
 ];
 
@@ -136,7 +137,7 @@ export default function Roles() {
           <div className="flex flex-col lg:justify-between lg:py-4">
             <div>
               <p className="mono text-ink/50">
-                <span className="text-amber">07</span> — One operation, different people
+                <span className="text-amber">07</span> · One operation, different people
               </p>
               <h2 className="display mt-5 text-[clamp(1.8rem,3.6vw,3.4rem)] max-lg:hidden">
                 The same world, <em className="text-amber">seen differently.</em>
@@ -191,10 +192,10 @@ export default function Roles() {
                     className={`relative flex flex-col justify-between overflow-hidden border p-2 md:p-4 ${spanOf[sz]} ${
                       isL ? "border-ink bg-ink text-ivory" : sz === "m" ? "border-ink/30 bg-[#f8f5ee]" : "border-ink/12 bg-transparent"
                     }`}
-                    style={{ opacity: sz === "s" ? 0.62 : 1 }}
+                    style={{ opacity: sz === "s" ? 0.78 : 1 }}
                   >
-                    <motion.p layout="position" className={`mono !text-[9px] md:!text-[10px] ${isL ? "text-ivory/60" : "text-ink/50"}`}>
-                      {LABELS[k]}
+                    <motion.p layout="position" className={`mono !text-[10px] md:!text-[11px] ${isL ? "text-ivory/70" : "text-ink/65"}`}>
+                      {view[k][4] ?? LABELS[k]}
                     </motion.p>
                     {isL && <div className="max-md:hidden"><Bars seed={role * 3 + k.length} hot={tone === "risk"} /></div>}
                     <div>
@@ -205,7 +206,7 @@ export default function Roles() {
                       >
                         {value}
                       </motion.p>
-                      <motion.p layout="position" className={`mt-1 leading-tight ${isL ? "text-sm text-ivory/65" : "text-[9px] leading-none text-ink/55 md:text-xs"}`}>
+                      <motion.p layout="position" className={`mt-1 leading-tight ${isL ? "text-sm text-ivory/70" : "text-[10px] leading-none text-ink/65 md:text-xs"}`}>
                         {cap}
                       </motion.p>
                     </div>

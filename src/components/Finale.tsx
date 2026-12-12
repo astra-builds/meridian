@@ -2,8 +2,8 @@ import { useRef } from "react";
 import { motion, MotionValue, useScroll, useTransform } from "framer-motion";
 import { Mark } from "./Nav";
 
-const LINE_A = "The factory already has the data.".split(" ");
-const LINE_B = "Meridian gives it direction.".split(" ");
+const LINE_A = "Your factory already has the data.".split(" ");
+const LINE_B = "Meridian connects it to the orders it affects.".split(" ");
 
 function Word({ w, i, total, p, accent }: { w: string; i: number; total: number; p: MotionValue<number>; accent?: boolean }) {
   const a = 0.08 + (i / total) * 0.7;
@@ -62,9 +62,9 @@ export default function Finale({ onEnter }: { onEnter: (x: number, y: number) =>
           </motion.h2>
           <div className="relative mt-8 flex flex-col gap-3">
             {[
-              ["Know what is happening.", "01", "l"],
-              ["Know what is at risk.", "02", "r"],
-              ["Know what to do next.", "03", "l"],
+              ["Know what’s happening.", "01", "l"],
+              ["See what’s at risk.", "02", "r"],
+              ["Act on what’s next.", "03", "l"],
             ].map(([t, n, side], i) => (
               <motion.div
                 key={n}
@@ -111,7 +111,7 @@ export default function Finale({ onEnter }: { onEnter: (x: number, y: number) =>
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}
             transition={{ delay: 2.0, duration: 0.8 }}
-            aria-label="Explore Meridian — enter the Command Center"
+            aria-label="Explore Meridian: enter the Command Center"
           >
             <span ref={node} className="relative grid h-[88px] w-[88px] place-items-center">
               <span className="absolute inset-0 rounded-full border border-amber/50 transition-transform duration-700 group-hover:scale-125" />
@@ -129,7 +129,7 @@ export default function Finale({ onEnter }: { onEnter: (x: number, y: number) =>
           <span className="flex items-center gap-2">
             <Mark size={16} /> Meridian · Operational intelligence for ready-made garments
           </span>
-          <span>Prototype · All data illustrative · 2026</span>
+          <span>Prototype · Sample data · 2026</span>
         </footer>
       </div>
     </div>

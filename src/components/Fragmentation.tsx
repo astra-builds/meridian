@@ -71,8 +71,8 @@ const FRAGS: Frag[] = [
     rot: 1,
     body: (
       <div className="space-y-1.5 text-[11px] leading-snug text-ink/80">
-        <div className="w-fit max-w-[90%] bg-ink/[0.07] px-2 py-1">Sir remaining fabric Wednesday</div>
-        <div className="ml-auto w-fit max-w-[90%] bg-amber/25 px-2 py-1">Which Wednesday?</div>
+        <div className="w-fit max-w-[90%] bg-ink/[0.07] px-2 py-1">Sir remaining fabric Thursday</div>
+        <div className="ml-auto w-fit max-w-[90%] bg-amber/25 px-2 py-1">Which Thursday?</div>
       </div>
     ),
   },
@@ -112,7 +112,7 @@ const FRAGS: Frag[] = [
     body: (
       <Rows
         rows={[
-          ["Shell fabric", "-3,200 m", "text-risk"],
+          ["Shell fabric", "-4,000 m", "text-risk"],
           ["Interlining", "ok"],
           ["Trims", "in transit"],
         ]}
@@ -122,7 +122,7 @@ const FRAGS: Frag[] = [
   {
     id: "production",
     group: "production",
-    title: "Line 7 — Daily Output",
+    title: "Line 7 · Daily output",
     app: "Production board",
     d: [4, 66],
     m: [2, 63],
@@ -132,7 +132,7 @@ const FRAGS: Frag[] = [
         {[40, 55, 48, 62, 44, 36, 30].map((h, i) => (
           <div key={i} className="w-3 bg-ink/50" style={{ height: h * 0.55 }} />
         ))}
-        <span className="mono ml-2 !text-[9px] text-risk">82%</span>
+        <span className="mono ml-2 !text-[11px] text-risk">74%</span>
       </div>
     ),
   },
@@ -147,9 +147,9 @@ const FRAGS: Frag[] = [
     body: (
       <Rows
         rows={[
-          ["ETD", "14 MAR"],
+          ["ETD", "24 DEC"],
           ["Vessel", "TBC", "text-amber"],
-          ["Cut-off", "11 MAR"],
+          ["Cargo cut-off", "22 DEC"],
         ]}
       />
     ),
@@ -239,7 +239,7 @@ export default function Fragmentation() {
       <div className="weave-light sticky top-0 h-[100svh] overflow-hidden">
         <div className="absolute left-5 top-16 md:left-8 md:top-20">
           <p className="mono text-ink/50">
-            <span className="text-amber">01</span> — The fragmentation
+            <span className="text-amber">01</span> · The fragmentation
           </p>
         </div>
 
@@ -286,7 +286,7 @@ export default function Fragmentation() {
           <motion.div style={{ opacity: counterOpacity }} className="mono absolute -top-6 right-0 text-right text-ink/60 md:top-auto md:bottom-1">
             “Will PO-2048 ship on time?”
             <br />
-            <span className="text-ink">7 tools · 4 people · 3 hours</span>
+            <span className="text-ink">8 places · 4 people · 3 hours</span>
           </motion.div>
         </div>
       </div>

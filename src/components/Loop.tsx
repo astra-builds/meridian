@@ -1,11 +1,9 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useInView, useScroll, useTransform } from "framer-motion";
 
-const OPTIONS = [
-  { id: "air", t: "Air-freight 40%", cost: "$18,400", gain: "Recovers 3 days", rec: true },
-  { id: "split", t: "Split shipment", cost: "$4,100", gain: "Recovers 1 day", rec: false },
-  { id: "talk", t: "Renegotiate ex-factory", cost: "No cost", gain: "Needs buyer’s agreement", rec: false },
-];
+import { OPTIONS as ALL_OPTIONS, PO } from "../data";
+
+const OPTIONS = ALL_OPTIONS[PO.id].list;
 
 function Stage({ n, word, children, onActive, dimmed }: { n: string; word: string; children: ReactNode; onActive?: (a: boolean) => void; dimmed?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -48,7 +46,7 @@ export default function Loop() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 55%", "end 55%"] });
   const fill = useTransform(scrollYProgress, [0, 1], [0, 1]);
 
-  const [choice, setChoice] = useState("air");
+  const [choice, setChoice] = useState(OPTIONS[0].id);
   const [hold, setHold] = useState(0);
   const [approved, setApproved] = useState(false);
   const raf = useRef(0);
@@ -80,22 +78,17 @@ export default function Loop() {
     setHold(0);
   };
 
-  const done = [
-    `Forwarder booked · ${opt.id === "air" ? "air, 14 Mar" : opt.id === "split" ? "split, 2 vessels" : "date change request"}`,
-    "Northgate Apparel notified",
-    "Line 7 overtime scheduled",
-    "Plan and promised dates updated",
-  ];
+  const done = opt.done;
 
   return (
     <section id="loop" data-theme="dark" ref={ref} className="relative bg-ink px-5 pb-10 pt-28 text-ivory md:px-8 md:pt-40">
       <div className="weave-dark pointer-events-none absolute inset-0 opacity-60" />
       <div className="relative mx-auto max-w-[1200px]">
         <p className="mono text-ivory/50">
-          <span className="text-amber">08</span> — From insight to action
+          <span className="text-amber">08</span> · From insight to action
         </p>
         <h2 className="display mt-8 max-w-[14ch] text-[clamp(2.8rem,8vw,7.6rem)] md:max-w-[18ch]">
-          Understanding is only useful <em className="text-amber">when it moves.</em>
+          From one WhatsApp message <em className="text-amber">to an approved decision.</em>
         </h2>
         <p className="mt-6 max-w-md text-[1.05rem] leading-relaxed text-ivory/60">One loop, always in the same order, with a person at the one point that matters. Try it.</p>
 
@@ -106,22 +99,24 @@ export default function Loop() {
 
           <Stage n="01" word="Signal">
             <Card>
-              <p className="mono text-ivory/45">Supplier · Rashid · 09:41</p>
-              <p className="display mt-2 text-[1.6rem] leading-tight">“The remaining fabric will arrive Wednesday.”</p>
+              <p className="mono text-ivory/60">WhatsApp · {PO.contact} · {PO.supplier} · {PO.msgAt}</p>
+              <p className="display mt-2 text-[1.6rem] leading-tight">“{PO.message}”</p>
             </Card>
           </Stage>
 
-          <Stage n="02" word="Understanding">
+          <Stage n="02" word="Proposal">
             <Card>
-              <p className="mono text-ivory/45">Matched to PO-2048</p>
+              <p className="mono text-ivory/60">Proposal for {PO.id} · confirmed by the merchandiser</p>
               <div className="mt-2 space-y-2 text-sm">
                 <p className="flex justify-between border-b hair-dark pb-2">
-                  <span className="text-ivory/60">Shell fabric</span>
-                  <span>3,200 m outstanding</span>
+                  <span className="text-ivory/65">Shell fabric</span>
+                  <span>{PO.fabricShort} still to arrive</span>
                 </p>
                 <p className="flex justify-between">
-                  <span className="text-ivory/60">Supplier ETA</span>
-                  <span className="text-ember">Mon 12 → Wed 14</span>
+                  <span className="text-ivory/65">Supplier ETA</span>
+                  <span className="text-ember">
+                    {PO.etaWas} → {PO.etaNow}
+                  </span>
                 </p>
               </div>
             </Card>
@@ -131,18 +126,23 @@ export default function Loop() {
             <Card>
               <div className="flex items-end justify-between">
                 <div>
-                  <p className="mono text-ivory/45">PO-2048 · Northgate</p>
+                  <p className="mono text-ivory/60">PO-2048 · Northgate</p>
                   <p className="display mt-1 text-[2.4rem] uppercase leading-none text-[#ef5a43]">At risk</p>
                 </div>
-                <p className="display text-[3.2rem] leading-none">87</p>
+                <div className="text-right">
+                  <p className="display text-[3.2rem] leading-none">+{PO.slip} days</p>
+                  <p className="mono !text-[11px] text-ivory/60">Projected slip · Estimated</p>
+                </div>
               </div>
-              <p className="mt-3 text-sm text-ivory/60">Ship date moves 14 Mar → 18 Mar. Cutting on Line 7 stops Monday.</p>
+              <p className="mt-3 text-sm text-ivory/70">
+                Ex-factory {PO.exf} → {PO.exfProj}. Cutting stops {PO.cuttingStops}, so Lines 5 to 7 run short of cut panels.
+              </p>
             </Card>
           </Stage>
 
           <Stage n="04" word="Decision">
             <div className="max-w-md space-y-2">
-              <p className="mono text-ivory/45">Options prepared · choose one</p>
+              <p className="mono text-ivory/60">Mitigation options · choose one</p>
               {OPTIONS.map((o) => (
                 <button
                   key={o.id}
@@ -154,12 +154,9 @@ export default function Loop() {
                 >
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[0.98rem]">{o.t}</span>
-                    {o.rec && <span className="mono !text-[9px] text-amber">Recommended</span>}
+                    <span className="mono whitespace-nowrap !text-[11px] text-ivory/60">{o.cost.split(" · ")[0]}</span>
                   </div>
-                  <div className="mono mt-1.5 flex gap-4 !text-[10px] text-ivory/50">
-                    <span>{o.cost}</span>
-                    <span>{o.gain}</span>
-                  </div>
+                  <p className="mt-1.5 text-[0.85rem] leading-snug text-ivory/65">{o.effect}</p>
                 </button>
               ))}
             </div>
@@ -167,9 +164,9 @@ export default function Loop() {
 
           <Stage n="05" word="Human approval">
             <Card className="!max-w-md">
-              <p className="mono text-ivory/45">Requires approval · Merchandising lead</p>
+              <p className="mono text-ivory/60">Requires approval · Manager</p>
               <p className="display mt-2 text-[1.7rem] leading-tight">
-                {opt.t}, <span className="text-ivory/60">{opt.cost}</span>
+                {opt.t}, <span className="text-ivory/65">{opt.cost.split(" · ")[0]}</span>
               </p>
               <button
                 onPointerDown={start}
@@ -187,17 +184,17 @@ export default function Loop() {
               >
                 <span className="absolute inset-y-0 left-0 bg-amber" style={{ width: `${hold * 100}%` }} />
                 <span className={`relative flex items-center justify-between ${hold > 0.5 || approved ? "text-ink" : ""}`}>
-                  <span>{approved ? "Approved by you" : hold > 0 ? "Keep holding…" : "Hold to approve"}</span>
+                  <span>{approved ? "Approved by the manager" : hold > 0 ? "Keep holding…" : "Hold to approve"}</span>
                   <span>{approved ? "✓" : "●"}</span>
                 </span>
               </button>
-              <p className="mt-2 text-xs text-ivory/40">Meridian never executes a consequential action on its own.</p>
+              <p className="mt-2 text-xs text-ivory/60">Meridian never executes a consequential action on its own.</p>
             </Card>
           </Stage>
 
           <Stage n="06" word="Action" dimmed={!approved}>
             <Card>
-              <p className="mono text-ivory/45">{approved ? "Executed" : "Waiting for approval"}</p>
+              <p className="mono text-ivory/60">{approved ? "Executed (simulated)" : "Waiting for approval"}</p>
               <ul className="mt-3 space-y-2.5 text-sm">
                 {done.map((d, i) => (
                   <li key={d} className="flex items-center gap-3">
@@ -208,7 +205,7 @@ export default function Loop() {
                     >
                       {approved ? "✓" : ""}
                     </motion.span>
-                    <span className={approved ? "text-ivory" : "text-ivory/35"}>{d}</span>
+                    <span className={approved ? "text-ivory" : "text-ivory/50"}>{d}</span>
                   </li>
                 ))}
               </ul>
@@ -225,7 +222,7 @@ export default function Loop() {
                     }}
                     className="mono mt-5 flex items-center gap-2 border-b border-amber pb-0.5 text-amber"
                   >
-                    ↺ The outcome becomes the next signal
+                    ↺ Run it again
                   </motion.button>
                 )}
               </AnimatePresence>

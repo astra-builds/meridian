@@ -1,20 +1,21 @@
 import { useRef, useState } from "react";
 import { AnimatePresence, motion, MotionValue, useMotionValueEvent, useScroll, useTransform } from "framer-motion";
+import { PO } from "../data";
 
 type Sig = { id: string; tag: string; title: string; detail: string; src: string; at: number; ox: number; rot: number; role: string };
 
 // listed in the order a person would *notice* them
 const SIGNALS: Sig[] = [
-  { id: "prod", tag: "Production", title: "Production behind pace", detail: "Line 7 · 74% of plan · −11 pts", src: "Production board", at: 0.1, ox: 70, rot: -1.8, role: "Consequence" },
-  { id: "fabric", tag: "Material", title: "Fabric shortage", detail: "3,200 m short of requirement", src: "Material requirements", at: 0.28, ox: -90, rot: 1.4, role: "Consequence" },
-  { id: "eta", tag: "Supplier", title: "Supplier ETA changed", detail: "Mon 12 → Wed 14 · Alba Fabrics", src: "Message · Rashid", at: 0.44, ox: 110, rot: -1.1, role: "Root cause" },
-  { id: "ship", tag: "Shipment", title: "Shipment projected late", detail: "Ex-factory 14 Mar → 18 Mar · +4 days", src: "Forwarder booking", at: 0.6, ox: -60, rot: 1.9, role: "Impact" },
+  { id: "prod", tag: "Production", title: "Production behind pace", detail: "Line 7 · 74% of plan, third day running", src: "Line report", at: 0.1, ox: 70, rot: -1.8, role: "Consequence" },
+  { id: "fabric", tag: "Material", title: "Fabric short for cutting", detail: `${PO.fabricShort} still to arrive · cutting stops ${PO.cuttingStops}`, src: "Store report", at: 0.28, ox: -90, rot: 1.4, role: "Consequence" },
+  { id: "eta", tag: "Supplier", title: "Supplier ETA changed", detail: `${PO.etaWas} → ${PO.etaNow} · ${PO.supplier}`, src: "WhatsApp · Rashid", at: 0.44, ox: 110, rot: -1.1, role: "Root cause" },
+  { id: "ship", tag: "Shipment", title: "Ex-factory projected late", detail: `${PO.exf} → ${PO.exfProj} · +${PO.slip} days · Estimated`, src: "Computed from the three above", at: 0.6, ox: -60, rot: 1.9, role: "Impact" },
 ];
 const CAUSAL = ["eta", "fabric", "prod", "ship"];
 
 const STATUS = [
   { k: "ok", label: "On track", color: "#6f9a74" },
-  { k: "warn", label: "Warning", color: "#e8892f" },
+  { k: "warn", label: "Watch", color: "#e8892f" },
   { k: "risk", label: "At risk", color: "#e5452c" },
 ];
 
@@ -72,9 +73,9 @@ export default function Risk() {
 
   const bg = useTransform(p, [0, 0.22, 0.4, 0.6], ["#f1ece1", "#f1ece1", "#efdcba", "#0f0e0c"]);
   const fg = useTransform(p, [0, 0.5, 0.6], ["#0f0e0c", "#0f0e0c", "#f1ece1"]);
-  const scoreV = useTransform(p, [0, 0.22, 0.3, 0.5, 0.64, 0.74], [18, 22, 41, 60, 82, 87]);
-  const score = useTransform(scoreV, (v) => Math.round(v));
-  const markerLeft = useTransform(scoreV, (v) => `${v}%`);
+  const slipV = useTransform(p, [0, 0.22, 0.3, 0.5, 0.64, 0.74], [0, 0, 1, 2, 3, PO.slip]);
+  const slip = useTransform(slipV, (v) => `+${Math.round(v)}`);
+  const markerLeft = useTransform(slipV, (v) => `${10 + v * 20}%`);
 
   const st = STATUS[status];
   const ordered = causal ? CAUSAL.map((id) => SIGNALS.find((s) => s.id === id)!) : SIGNALS;
@@ -90,16 +91,16 @@ export default function Risk() {
           <div className="relative flex flex-col lg:justify-between lg:py-6">
             <div>
               <p className="mono opacity-55">
-                <span className="text-amber">04</span> — Know what is at risk
+                <span className="text-amber">04</span> · See what’s at risk
               </p>
               <div className="mt-4 flex items-end gap-5 md:mt-8">
                 <div>
                   <p className="mono opacity-55">Purchase order</p>
-                  <p className="display text-[clamp(2.2rem,5vw,4.4rem)] leading-none">PO-2048</p>
+                  <p className="display whitespace-nowrap text-[clamp(2rem,5vw,4.4rem)] leading-none">PO-2048</p>
                 </div>
                 <div className="pb-1">
-                  <p className="text-sm font-medium">50,000 pieces</p>
-                  <p className="text-xs opacity-55">Northgate Apparel · Utility jacket · Due 14 Mar</p>
+                  <p className="text-sm font-medium">18,000 pieces</p>
+                  <p className="text-xs opacity-70">Northgate Apparel · Utility jacket · ex-factory {PO.exf}</p>
                 </div>
               </div>
             </div>
@@ -123,8 +124,8 @@ export default function Risk() {
 
               <div className="mt-3 flex items-end gap-5">
                 <div className="flex items-baseline gap-2">
-                  <motion.span className="display text-[clamp(2.6rem,5vw,4.6rem)] leading-none tabular-nums">{score}</motion.span>
-                  <span className="mono opacity-55">risk score</span>
+                  <motion.span className="display text-[clamp(2.6rem,5vw,4.6rem)] leading-none tabular-nums">{slip}</motion.span>
+                  <span className="mono opacity-70">days projected slip · Estimated</span>
                 </div>
                 <div className="relative mb-2 h-[5px] flex-1">
                   <div className="absolute inset-0 grid grid-cols-3 gap-[3px]">
@@ -143,11 +144,11 @@ export default function Risk() {
               <AnimatePresence mode="wait">
                 {end ? (
                   <motion.p key="end" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.7 }} className="display max-w-[24ch] text-[clamp(1.5rem,2.8vw,2.5rem)] leading-[1.1]">
-                    Meridian doesn’t just show you that something is wrong. <em className="text-amber">It helps you understand why.</em>
+                    Each risk lists its reasons, <em className="text-amber">and each reason links to its evidence.</em>
                   </motion.p>
                 ) : (
                   <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mono max-w-xs opacity-55">
-                    {shown === 0 ? "Everything looks fine." : shown < 4 ? "Signals arrive one at a time. Each looks like its own problem." : "Four systems. Four separate alerts. One cause."}
+                    {shown === 0 ? "Everything looks fine." : shown < 4 ? "Signals arrive one at a time. Each looks like its own problem." : "Four systems report four problems. All four trace back to one supplier message."}
                   </motion.p>
                 )}
               </AnimatePresence>

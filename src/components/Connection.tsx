@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMedia } from "../lib";
+import { PO } from "../data";
 
 const NODES = [
-  { k: "Buyer", t: "Northgate Apparel", s: "Season SS26" },
-  { k: "Order", t: "PO-2048", s: "50,000 pcs · 14 Mar" },
-  { k: "Factory", t: "Dhaka · Unit 3", s: "3 lines · 1,420 ops" },
-  { k: "Production", t: "Line 7", s: "82% of plan" },
-  { k: "Material", t: "Shell fabric", s: "3,200 m short" },
-  { k: "Shipment", t: "CGP → Hamburg", s: "ETD 14 Mar" },
+  { k: "Buyer", t: PO.buyer, s: `Season ${PO.season}` },
+  { k: "Order", t: PO.id, s: `18,000 pcs · ex-factory ${PO.exf.slice(4)}` },
+  { k: "Factory", t: PO.factory, s: "Lines 5 to 7 · 140 operators" },
+  { k: "Production", t: "Line 7", s: `${PO.line7}% of plan` },
+  { k: "Material", t: "Shell fabric", s: `${PO.fabricShort} due ${PO.etaNow.slice(4)}` },
+  { k: "Shipment", t: "CGP → Hamburg", s: `ETD ${PO.etd.slice(4)}` },
 ];
 
 const RELS: { a: number; b: number; text: string; arc?: boolean; word?: string }[] = [
@@ -59,7 +60,7 @@ export default function Connection() {
     <section id="connection" data-theme="light" className="relative bg-ivory px-5 py-28 md:px-8 md:py-40">
       <div className="mx-auto max-w-[1280px]">
         <p className="mono text-ink/50">
-          <span className="text-amber">02</span> — The connection
+          <span className="text-amber">02</span> · The connection
         </p>
         <div className="mt-8 grid gap-10 lg:grid-cols-[1.5fr_1fr] lg:items-end">
           <motion.h2
@@ -78,7 +79,7 @@ export default function Connection() {
             viewport={{ once: true }}
             transition={{ duration: 1, delay: 0.3 }}
           >
-            Meridian sits beneath your tools and between your people. It reads every signal, understands how they relate, and keeps the whole order in view.
+            Meridian sits on top of the tools you already use and links each message, report and date to the order it affects.
           </motion.p>
         </div>
 
@@ -207,10 +208,11 @@ export default function Connection() {
 }
 
 const STEPS = [
-  { k: "Supplier message", v: "“Remaining fabric arrives Wednesday.”", c: "text-ink/70" },
-  { k: "Operational event", v: "PO-2048 · material ETA moved +2 days", c: "text-ink" },
-  { k: "Risk", v: "Shipment 14 Mar · projected late", c: "text-risk" },
-  { k: "Action", v: "Options ready for approval", c: "text-amber" },
+  { k: "Supplier message", v: `“${PO.message}”`, c: "text-ink/70" },
+  { k: "Proposal", v: `${PO.id} · fabric ETA ${PO.etaWas} → ${PO.etaNow}`, c: "text-ink" },
+  { k: "Confirmed", v: "The merchandiser checks the proposal and confirms it", c: "text-ink" },
+  { k: "Risk", v: `Ex-factory projected ${PO.exfProj} · Estimated`, c: "text-risk" },
+  { k: "Action", v: "Three options for the manager to approve", c: "text-[#9a5410]" },
 ];
 
 function Pipeline() {
@@ -223,7 +225,7 @@ function Pipeline() {
             A sentence becomes <em>a decision.</em>
           </h3>
         </div>
-        <div className="relative grid gap-0 md:grid-cols-4">
+        <div className="relative grid gap-0 md:grid-cols-5">
           {STEPS.map((s, i) => (
             <motion.div
               key={s.k}
@@ -238,7 +240,7 @@ function Pipeline() {
                 {`0${i + 1}`} {s.k}
               </p>
               <p className={`mt-3 text-[0.95rem] leading-snug ${s.c}`}>{s.v}</p>
-              {i < 3 && (
+              {i < STEPS.length - 1 && (
                 <svg className="absolute right-0 top-[3px] hidden h-2 w-6 translate-x-1/2 md:block" viewBox="0 0 24 8" aria-hidden>
                   <path d="M0 4H22M18 1L22 4L18 7" fill="none" className="stroke-amber flow" strokeWidth="1" />
                 </svg>

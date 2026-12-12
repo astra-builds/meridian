@@ -2,6 +2,10 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionValue, useMotionValueEvent, useScroll, useSpring, useTransform } from "framer-motion";
 import { useViewport } from "../lib";
 import { ChangesPanel, ExceptionsPanel, MaterialsPanel, NetworkPanel, OrdersPanel, ProductionPanel, ShipmentsPanel } from "./panels";
+import { ORDERS } from "../data";
+import { byUrgency } from "../scenario";
+
+const SORTED = [...ORDERS].sort(byUrgency);
 
 type R = { k: string; x: number; y: number; w: number; h: number; node: ReactNode; title: string; copy: string; from: [number, number, number, number] };
 
@@ -9,13 +13,13 @@ const STAGE_W = 1800;
 const STAGE_H = 980;
 
 const RECTS: R[] = [
-  { k: "orders", x: 40, y: 100, w: 620, h: 400, node: <OrdersPanel />, title: "Active orders", copy: "214 orders in flight, 17 needing attention. Ordered by what changes tomorrow — not by PO number.", from: [-500, -300, -400, -8] },
-  { k: "network", x: 680, y: 100, w: 640, h: 400, node: <NetworkPanel />, title: "Factory network", copy: "Suppliers, factories and buyers as one connected graph. Trouble is shown where it starts, not where it lands.", from: [0, -420, -700, 6] },
-  { k: "production", x: 40, y: 520, w: 620, h: 420, node: <ProductionPanel />, title: "Production", copy: "Line pace against plan, live. Line 7 is at 74% — and Meridian already knows which order that touches.", from: [-420, 380, -500, 7] },
+  { k: "orders", x: 40, y: 100, w: 620, h: 400, node: <OrdersPanel orders={SORTED} />, title: "Orders", copy: "Sorted by urgency, so the orders about to slip sit at the top. Each shows four stage bars: cutting, sewing, finishing, packing.", from: [-500, -300, -400, -8] },
+  { k: "network", x: 680, y: 100, w: 640, h: 400, node: <NetworkPanel />, title: "Factory network", copy: "Suppliers, factories and buyers in one graph. A delay is marked at the supplier that caused it.", from: [0, -420, -700, 6] },
+  { k: "production", x: 40, y: 520, w: 620, h: 420, node: <ProductionPanel />, title: "Production", copy: "Output against plan, as supervisors report it. Line 7 is at 74% of plan, on PO-2048.", from: [-420, 380, -500, 7] },
   { k: "materials", x: 680, y: 520, w: 420, h: 420, node: <MaterialsPanel />, title: "Materials", copy: "What you have, what each order needs, and when the rest actually arrives.", from: [-100, 480, -800, -6] },
-  { k: "shipments", x: 1120, y: 520, w: 320, h: 420, node: <ShipmentsPanel />, title: "Shipments", copy: "Planned departures set against projected ones. The gap is the story.", from: [260, 440, -600, 9] },
-  { k: "changes", x: 1460, y: 520, w: 300, h: 420, node: <ChangesPanel />, title: "Operational changes", copy: "A feed of what moved — not everything that happened.", from: [520, 360, -450, -7] },
-  { k: "exceptions", x: 1340, y: 100, w: 420, h: 400, node: <ExceptionsPanel />, title: "Exceptions", copy: "The short list that needs a human decision. Everything else is handled or watched.", from: [520, -320, -500, 8] },
+  { k: "shipments", x: 1120, y: 520, w: 320, h: 420, node: <ShipmentsPanel limit={3} />, title: "Shipments", copy: "Ex-factory, cargo cut-off and ETD for each order, and the projected date when one moves.", from: [260, 440, -600, 9] },
+  { k: "changes", x: 1460, y: 520, w: 300, h: 420, node: <ChangesPanel />, title: "Operational changes", copy: "Changes to dates, quantities and status, newest first.", from: [520, 360, -450, -7] },
+  { k: "exceptions", x: 1340, y: 100, w: 420, h: 400, node: <ExceptionsPanel />, title: "Exceptions", copy: "The short list that needs a person to decide. The rest is on plan or being watched.", from: [520, -320, -500, 8] },
 ];
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -34,7 +38,7 @@ function interp(v: number, stops: { p: number; x: number; y: number; s: number }
   return stops[stops.length - 1][key];
 }
 
-function PanelWrap({ r, i, p, dim, w }: { r: R; i: number; p: MotionValue<number>; dim: boolean; w: number }) {
+function PanelWrap({ r, i, p, dim }: { r: R; i: number; p: MotionValue<number>; dim: boolean }) {
   const a = 0.015 + i * 0.012;
   const e = a + 0.13;
   const t = useTransform(p, [a, e], [0, 1]);
@@ -43,7 +47,6 @@ function PanelWrap({ r, i, p, dim, w }: { r: R; i: number; p: MotionValue<number
   const z = useTransform(t, [0, 1], [r.from[2], 0]);
   const rz = useTransform(t, [0, 1], [r.from[3], 0]);
   const opacity = useTransform(t, [0, 0.5, 1], [0, 0.7, 1]);
-  void w;
   return (
     <motion.div className="absolute" style={{ left: r.x, top: r.y, width: r.w, height: r.h, x, y, z, rotate: rz, opacity }}>
       <div className={`h-full w-full transition-opacity duration-700 ${dim ? "opacity-[0.22]" : "opacity-100"}`}>{r.node}</div>
@@ -132,11 +135,11 @@ export default function OperationalPicture({ onEnter }: { onEnter: (x: number, y
               {/* stage header */}
               <div className="mono absolute left-[40px] top-[40px] flex w-[1720px] items-center justify-between !text-[13px] text-ivory/60">
                 <span className="tracking-[0.3em] text-ivory">MERIDIAN · COMMAND CENTER</span>
-                <span>Today 09:41 · Dhaka · 4 factories · 214 orders</span>
+                <span>Mon 14 Dec · 09:41 · Dhaka · 4 factories · {ORDERS.length} orders · sample data</span>
               </div>
               <div className="absolute left-[40px] top-[72px] h-px w-[1720px] bg-ivory/15" />
               {RECTS.map((r, i) => (
-                <PanelWrap key={r.k} r={r} i={i} p={p} dim={focus >= 0 && focus !== i} w={W} />
+                <PanelWrap key={r.k} r={r} i={i} p={p} dim={focus >= 0 && focus !== i} />
               ))}
             </motion.div>
           </motion.div>
@@ -145,7 +148,7 @@ export default function OperationalPicture({ onEnter }: { onEnter: (x: number, y
         {/* chapter label */}
         <div className="pointer-events-none absolute left-5 top-16 md:left-8 md:top-20">
           <p className="mono text-ivory/50">
-            <span className="text-amber">03</span> — The operational picture
+            <span className="text-amber">03</span> · The operational picture
           </p>
         </div>
 
@@ -164,15 +167,15 @@ export default function OperationalPicture({ onEnter }: { onEnter: (x: number, y
                   <h2 className="display text-[clamp(1.9rem,3.6vw,3.5rem)]">
                     The whole operation, <em className="text-amber">as one surface.</em>
                   </h2>
-                  <p className="mt-3 max-w-xs text-sm leading-relaxed text-ivory/60">Not a screenshot. Keep scrolling and move through it.</p>
+                  <p className="mt-3 max-w-xs text-sm leading-relaxed text-ivory/65">Keep scrolling to move through it, one panel at a time.</p>
                 </>
               ) : atEnd ? (
                 <>
                   <h2 className="display text-[clamp(2.2rem,4.6vw,4.2rem)]">
-                    This is <em className="text-amber">live.</em>
+                    This is the <em className="text-amber">working prototype.</em>
                   </h2>
                   <p className="pointer-events-auto mt-3 text-sm leading-relaxed text-ivory/60">
-                    Everything you just moved through is the product.{" "}
+                    It runs on sample data. Every panel you just moved through is in the Command Center.{" "}
                     <button
                       className="mono mt-3 block border-b border-amber pb-0.5 text-amber hover:text-ember"
                       onClick={(e) => {

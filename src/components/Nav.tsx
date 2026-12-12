@@ -57,7 +57,11 @@ export default function Nav({ onEnter }: { onEnter: (x: number, y: number) => vo
     check();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
+    // sections such as Risk flip their data-theme from state after a jump; re-check then too
+    const mo = new MutationObserver(onScroll);
+    mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-theme"] });
     return () => {
+      mo.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
@@ -73,11 +77,13 @@ export default function Nav({ onEnter }: { onEnter: (x: number, y: number) => vo
   return (
     <>
       <header className={`fixed inset-x-0 top-0 z-[80] flex items-center justify-between px-5 py-4 transition-colors duration-500 md:px-8 ${fg}`}>
-        <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="flex items-center gap-2.5" aria-label="Meridian — top">
+        <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="flex items-center gap-2.5" aria-label="Meridian, back to top">
           <Mark />
-          <span className="mono !text-[11px] tracking-[0.28em]">Meridian</span>
+          <span className="mono tracking-[0.28em]">Meridian</span>
         </button>
         <motion.button
+          tabIndex={shown ? 0 : -1}
+          aria-hidden={!shown}
           onClick={(e) => {
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
             onEnter(r.left + r.width / 2, r.top + r.height / 2);
@@ -88,7 +94,7 @@ export default function Nav({ onEnter }: { onEnter: (x: number, y: number) => vo
             dark ? "border-ivory/30 hover:bg-ivory hover:text-ink" : "border-ink/30 hover:bg-ink hover:text-ivory"
           }`}
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-amber pulse-dot" />
+          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber pulse-dot" />
           Enter Command Center
         </motion.button>
       </header>
@@ -96,8 +102,9 @@ export default function Nav({ onEnter }: { onEnter: (x: number, y: number) => vo
       {/* chapter rail */}
       <nav className={`fixed right-4 top-1/2 z-[70] hidden -translate-y-1/2 flex-col items-end gap-3 transition-all duration-500 lg:flex ${fg} ${shown ? "opacity-100" : "pointer-events-none opacity-0"}`} aria-label="Chapters">
         {CHAPTERS.map((c, i) => (
-          <button key={c.id} onClick={() => go(c.id)} className="group flex items-center gap-3" aria-label={c.label}>
-            <span className={`mono whitespace-nowrap transition-all duration-300 ${active === i ? "opacity-100" : "translate-x-2 opacity-0 group-hover:translate-x-0 group-hover:opacity-70"}`}>
+          <button key={c.id} onClick={() => go(c.id)} tabIndex={shown ? 0 : -1} aria-current={active === i ? "true" : undefined} className="group flex items-center gap-3" aria-label={c.label}>
+            {/* labels show on hover and focus, so they never sit on top of content; wide screens have room for the active one */}
+            <span className={`mono whitespace-nowrap transition-all duration-300 ${active === i ? "opacity-0 min-[1680px]:opacity-100" : "translate-x-2 opacity-0"} group-hover:translate-x-0 group-hover:opacity-80 group-focus-visible:translate-x-0 group-focus-visible:opacity-100`}>
               {c.n} · {c.label}
             </span>
             <span className={`block h-px transition-all duration-300 ${active === i ? "w-8 bg-amber" : "w-3 bg-current opacity-40 group-hover:w-5"}`} />

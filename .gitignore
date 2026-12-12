@@ -1,2 +1,22 @@
+# dependencies and build output
 node_modules/
 dist/
+
+# secrets: keep real keys out of git, commit .env.example only
+.env
+.env.*
+!.env.example
+
+# local databases
+data/
+*.db
+*.db-journal
+*.sqlite
+
+# editor and OS files
+.DS_Store
+Thumbs.db
+.directory
+.vscode/
+.idea/
+*.log

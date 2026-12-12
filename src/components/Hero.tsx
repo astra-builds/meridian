@@ -23,18 +23,18 @@ const TYPE_COLORS: [number, number, number][] = [
 const LABELS = [
   "PO-2048",
   "Re: fabric ETA",
-  "Line 7 · 82%",
-  "Ex-factory 14 MAR",
+  "Line 7 · 74%",
+  "Ex-factory 19 DEC",
   "Tech pack rev.3",
   "Booking confirmed?",
-  "Short by 3,200 m",
+  "Short by 4,000 m",
   "QC hold",
   "Sample approved?",
   "Cut plan v4",
   "Trims delayed",
   "AQL fail · 2.5",
   "LC amendment",
-  "ETA: Wednesday?",
+  "ETA: Thursday?",
   "PO-2051",
   "Wash unit down",
   "Buyer comment",
@@ -443,7 +443,7 @@ export default function Hero() {
           animate={{ opacity: [0, 0.9, 0.9, 0], filter: ["blur(8px)", "blur(0px)", "blur(0px)", "blur(10px)"] }}
           transition={{ duration: 3.4, delay: 0.5, times: [0, 0.25, 0.7, 1] }}
         >
-          Every order is a hundred small signals.
+          One order's status is spread across chats, sheets, email and the ERP.
         </motion.p>
 
         {/* node labels */}
@@ -471,14 +471,14 @@ export default function Hero() {
             <span className="text-left">{"DIAN".split("").map((c, i) => letter(c, i, 0.3))}</span>
           </h1>
           <div className="mt-[clamp(1.5rem,4vh,3rem)] flex flex-col gap-3">
-            {tag("Know what is happening.", "01", "l", 1.0 + 3.9 * 0)}
-            {tag("Know what is at risk.", "02", "r", 1.45)}
-            {tag("Know what to do next.", "03", "l", 1.9)}
+            {tag("Know what’s happening.", "01", "l", 1.0)}
+            {tag("See what’s at risk.", "02", "r", 1.45)}
+            {tag("Act on what’s next.", "03", "l", 1.9)}
           </div>
         </div>
 
         {/* instrumentation */}
-        <div className="mono absolute bottom-5 left-5 flex flex-col gap-1.5 text-ivory/50 md:bottom-7 md:left-8">
+        <div className="mono absolute bottom-5 left-5 hidden flex-col gap-1.5 text-ivory/60 sm:flex md:bottom-7 md:left-8">
           <div>
             Signals <span ref={statRef} className="text-ivory/90">0</span>
           </div>
@@ -495,9 +495,9 @@ export default function Hero() {
           animate={ready ? { opacity: 1 } : {}}
           transition={{ delay: 2.2, duration: 1 }}
         >
-          Operational intelligence
+          Operations coordination
           <br />
-          for ready-made garments
+          for garment manufacturing
         </motion.div>
         <motion.div
           className="mono absolute bottom-5 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 text-ivory/50 md:bottom-7"
