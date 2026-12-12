@@ -1,46 +1,142 @@
 # Meridian — Hackathon Implementation Plan
 
-> Written Wed 2 Dec 2026, revised Sat 12 Dec · Current phase: **1** · Companion to `CLAUDE.md` (the contract) and `GLOSSARY.md` (the words).
+> Written Wed 2 Dec 2026, revised Sun 13 Dec · Current phase: **1** · Companion to `CLAUDE.md` (the contract) and `GLOSSARY.md` (the words).
 > Precedence: `CLAUDE.md` > this file > the Product & Architecture Playbook. The playbook is the long-term vision. For this hackathon, scope is set here.
 
 **The goal:** build the smallest coherent version of Meridian that makes the whole concept feel real. That means one story, told end to end, on real (seeded) data, with AI where it actually helps and a person approving anything consequential.
 
 ---
 
-## 12 Dec revision (overrides anything below that disagrees)
+## 13 Dec revision (overrides anything below that disagrees)
 
-- **Dates** (Aethermind rulebook): build 11 Dec 12:00 → 20 Dec 23:59; Demo Day and code freeze **Mon 21 Dec 14:00**. Every "14 Dec" show date below is wrong. The demo clock is **Mon 21 Dec 09:41** and all seed dates move by +7 days.
-- **Slot:** 8 min demo, 5 min business, 5 min Q&A.
-- **Seed facts** come from `src/data.ts` (PO-2048: 18,000 pcs, 4,000 m shell fabric short, three colours with fabric tracked per colour).
-- **Persona:** `supervisor` is now `operator` ("Floor data"): the person who already compiles the daily sheet.
-- **AI headline:** a Bangla/Banglish supplier message → proposal (moved from STRETCH to MUST). Voice notes are roadmap.
-- **Projection:** a range with a likely date and editable assumptions, on working days (Fridays and 16 Dec off).
-- **Wrong data:** block, warn, preview, correct, reverse. Risks are always recomputed from raw records.
-- **Message intake** (replaces demo beat 3 and the inbound WhatsApp row in §6): Meridian never reads anyone's WhatsApp. The merchandiser uses "Add an update" to paste a message or type a call note and picks the sender. It is labelled "Added by …". No demo control injects messages. A phone share target and a factory-owned WhatsApp Business number that suppliers knowingly write to are roadmap; tools that log in to a personal account are never used.
-- **Ask Meridian:** suggested questions first; free text only if everything else is green.
+Agreed by the team on 13 Dec. Meridian is an **order-risk and decision desk**: which orders are at risk, why, what each way out costs, and what a person decides, built on live operational records.
+
+- **Still valid below:** the stack and layout in §4, the gateway idea in §5 (one LLM, cache, fallback, AI mode), and the UX rules in §7.
+- **No longer valid below:** the buyer persona and view, messages, the Inbox, the Decider, Ask Meridian, Bangla/Banglish, the seed story's supplier message, and the old demo script, phases, schedule and deck outline.
+- **Dates** (Aethermind rulebook): build 11 Dec 12:00 → 20 Dec 23:59; Demo Day and code freeze **Mon 21 Dec 14:00**. Slot: 8 min demo, 5 min business, 5 min Q&A. The demo clock is **Mon 21 Dec 09:41**.
 - **Customer:** the factory pays, flat monthly fee tiered by lines, free pilot first.
-- **Deploy** is a MUST, by 13 Dec.
 
-### Schedule (replaces §9 and §11)
+### The product
+`record → order health → at risk and why → compare options → a person decides → approved buyer email`
 
-| Date | Work | Done when |
+- **Screens:** Today, Order, Materials, Floor entry.
+- **Personas:** Manager, Merchandiser, Operator. No buyer login.
+- **Input:** forms only. No messages, Inbox, pasting, email intake or WhatsApp.
+- **Materials:** cross-order view of required, promised, received, outstanding and risk. Promises and arrivals are separate append-only events. No rolls, lots, warehouse or allocation.
+- **AI, two tasks:** explain trade-offs; draft the buyer email.
+- **Rule for every number:** it opens to show its source: a record, an entered figure (who, when) or a formula with its inputs.
+
+### Split shipment: what can and cannot be claimed
+Production is not tracked per colour, so Meridian never says how many pieces of a colour are finished.
+
+| Figure | Source | Label |
 |---|---|---|
-| Sat 12 | Docs, server skeleton, schema | Commits pushed |
-| Sun 13 | Seed, clock, calendar, reset, read APIs, personas, deploy | Live URL serves DB data |
-| Mon 14 | Progress, coverage, projection range, risk rules and tests; screens on API | Risks come from rules |
-| Tue 15 | Floor data with block, warn, preview, correct | Report changes risk in a second window |
-| Wed 16 | Messages by rules, confirm/reverse, options, approval, buyer view | Loop connected |
-| Thu 17 | Fix and deploy | Whole demo runs twice with AI off |
-| Fri 18 | Decider, Bangla messages, explain/draft, cache, checks | AI live with fallbacks |
-| Sat 19 | Ask suggestions, states, phone layout | Feature freeze |
-| Sun 20 | Rehearse, backup video, README | Three clean runs |
-| Mon 21 | Setup and polish | Freeze 14:00 |
+| Pieces per colour | the PO | recorded |
+| Fabric per piece per colour (metres, with wastage) | entered from costing | entered |
+| Pieces the received fabric could make | metres received ÷ fabric per piece, capped at the colour's order quantity | **Estimate: could be produced, not finished goods** |
+| Quantity ready to dispatch by the cutoff, per colour | entered by the operator | **Confirmed by floor** (a forecast, with name and time) |
 
-**Roles:** one coder on backend, domain and AI; one on frontend; a backup coder on seed data, the Bangla message set, tests and breaking the app; the pitch member on 3–5 industry interviews (by 18 Dec), deck and prices.
+- A confirmed quantity cannot exceed the fabric estimate for its colour, and the total cannot exceed packed so far plus what packing can add by the cutoff.
+- Until confirmed, the option shows the estimate and **cannot be chosen**.
+- Required metres is computed from pieces × fabric per piece, not typed.
+- Seed: olive 8,750, navy 5,750, black 3,500 pieces at 1.6 m. Navy requirement becomes 9,200 m. The 4,000 m olive shortfall is 2,500 pieces; fabric in hand could make at most 15,500.
+
+**Conditions**, each *unknown / confirmed / not allowed*, with who, when and a note:
+
+| Condition | Applies to |
+|---|---|
+| Letter of credit allows partial shipment | split |
+| Packing assortment allows a split | split |
+| Buyer agrees | split, next vessel |
+| Letter of credit allows the later shipment date | next vessel |
+
+Any *not allowed* makes the option **Not possible**. Any letter-of-credit or packing *unknown* makes it **Conditional** and unchoosable. Buyer agreement may be pending: the manager can choose the option as **To propose**, and the email is then a request. It becomes a commitment only once agreement is recorded.
+
+### The four options
+**Baseline:** the whole order by sea on the booked vessel at budgeted cost. Added cost is measured against it. Every option covers the whole order. Outcomes are departure dates, not arrival dates.
+
+| Option | Delivery outcome | Added cost | Inputs |
+|---|---|---|---|
+| Overtime | all on the booked vessel, or **Not possible** | extra line-hours × cost per line-hour | reported line rate, regular and maximum hours, cost per line-hour, fabric arrival date |
+| Air everything | all flown on the projected completion date | pieces × chargeable kg per packed piece × (air − sea rate per kg) | kg, both rates |
+| Split | part A on the booked vessel, part B flown when complete | part B pieces × kg × (air − sea) | confirmed quantity, kg, rates, conditions |
+| Next vessel | all on the next vessel (what happens if nothing is done) | no added freight counted; **break-even discount equivalent to each other option's added cost** = that cost ÷ (pieces × FOB price) | next vessel dates, FOB, conditions |
+
+- Fabric metres per piece (production) and chargeable kg per packed piece (freight) are separate fields and are never converted into each other.
+- Not counted, and the screen says so: storage, handling, documents, bank charges, holding cost, any discount the buyer asks. The break-even is not a prediction of that discount.
+- The legal overtime cap is checked against the Labour Act before coding.
+
+Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air all $57,600 (break-even 26.7%); split $8,000 (3.7%).
+
+### Facts from code, prose from AI
+**Labels are code, unit-tested without any model:**
+- *Lowest added freight or overtime cost*: among possible options, **excluding next vessel**, whose discount is unknown (it would otherwise always look cheapest).
+- *Whole order departs earliest*.
+- *Not possible: reason* and *Conditional: what is missing*.
+
+**Explanation:** the model returns one short trade-off text per option id. Text with digits or ranking words is rejected for a template. A word filter is not complete, so the labels and figures sit above the text and are the authority.
+
+**Buyer email:** code writes the quantities, dates and the commitment or request paragraph. The model writes only the opening and context, with no digits. Costs, rates and FOB are never sent to the model or put in the email. A person reads it before approving. Meridian records the approved text; it cannot control edits made in the person's mail client.
+
+### Permissions (enforced in the API; identity is simulated by a persona switcher)
+| Action | Manager | Merchandiser | Operator |
+|---|---|---|---|
+| Sees | all orders | own orders | own factory's orders, no money, options or emails |
+| Floor report, and correcting it | view | view | **yes** |
+| Record fabric arrival | view | view | **yes** |
+| Record or revise supplier promise | view | **own orders** | view |
+| Confirm ready-to-dispatch quantity | view | view | **yes** |
+| Rates and fabric per piece | **all** | **own orders** | no |
+| Shipment conditions | view | **own orders** | no |
+| Choose and approve the option | **yes** | suggests | no |
+| Approve the buyer email | view | **own orders** | no |
+
+**History is never overwritten.** A correction, rate change, condition change or revised promise is a new row pointing at the old one, with who, when and (for corrections) why. An approved decision keeps a copy of the inputs it used; if any of them change later it is marked **Inputs changed, review**.
+
+### Build
+**Remove:** buyer role and persona (`shared/enums.ts`, `server/domain/permissions.ts`, `server/modules/orders.ts`, `server/db/seed.ts`); `messages` and `proposals` tables with enums, DTOs and seed rows. The buyer 404 test becomes a merchandiser-to-merchandiser 404 test.
+
+**Schema** (`server/db/schema.ts`, one new migration): colour quantities; fabric per piece; cost rates; shipment conditions; dispatch confirmations; next vessel on shipments; correction reason; note on material events. Decisions reuse `actions`.
+
+**Domain** (pure, tested): `projection.ts`, `risk.ts`, `options.ts`. Reuse `coverage()`, `stageProgress()`, `addWorkingDays()`, `canSeeOrder()`.
+
+**Screens:** reuse `src/components/panels.tsx` and the views in `CommandCenter.tsx`.
+
+**AI** (`server/ai/`): one LLM, cache in `ai_calls`, template fallback, `live` / `cached` / `off`.
+
+### Schedule
+| Date | Work |
+|---|---|
+| Sun 13 | Docs and commit; remove buyer and messages; migration |
+| Mon 14 | Projection, risk rules; report, correction, promise and arrival writes; Today and Order on the API |
+| Tue 15 | Floor entry; Materials view |
+| Wed 16 | Options, rates, conditions, confirmation. LLM key needed |
+| Thu 17 | Decision, approval, template emails; **full demo twice with AI off**; go public |
+| Fri 18 | AI tasks and checks; interview result |
+| Sat 19 | Feature freeze; fix states |
+| Sun 20 | Rehearse, backup video, README |
+| Mon 21 | Code freeze 14:00 |
+
+**Cut order:** overtime option; then split becomes estimate-only; then AI explanation. No stretch features. Without industry confirmation by 18 Dec, split leaves the headline.
 
 ### Demo (8 min)
+Problem (0:45) · Today (1:00) · floor entry with the 18,500 typo (1:30) · supplier promise slips (1:00) · why, four options, labels, conditions (2:00) · explain, choose, draft, approve (1:15) · fabric arrives; AI off (0:30).
 
-Problem 0:45 · Command Center 1:00 · floor entry, including an 18,500 typo being caught 1:45 · Bangla message → proposal → confirm 1:45 · why, range, options 1:30 · approve, buyer view 1:00 · timeline, AI off 0:15.
+### Say openly to judges
+Production is not tracked per colour. Shared line capacity is not modelled. Supplier dates and ready quantities are people's statements. AI explains and drafts; it calculates nothing.
+
+### Industry check (pitch member, by 18 Dec)
+1. When one colour's fabric is short, do you ship in parts? Who has to agree?
+2. When late, how do you choose between air and a discount?
+3. Do you know air rate, packed weight, fabric per piece and FOB well enough to enter them?
+
+### Verification
+- `npm run check` after each step; demo from a reset with AI `off`, `live` and network off.
+- Every option's cost and break-even matches a hand calculation in tests.
+- Confirmed quantity above the estimate is rejected; a *not allowed* condition disables its option.
+- Each row of the permission table has an API test, including operator responses containing no money fields.
+- A correction and a rate change leave the old row intact; an approved decision is flagged when inputs change.
+- A draft contains no cost or rate; model text with digits falls back to the template.
 
 ---
 

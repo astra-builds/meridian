@@ -1,10 +1,12 @@
 # Meridian
 
-Meridian is the operations coordination layer for garment manufacturing. It links each supplier message, floor report and date to the order it affects, shows which orders are at risk and why, and prepares mitigation options for a person to approve.
+Meridian is an order-risk and decision desk for garment manufacturing. From floor reports, supplier promises and fabric arrivals it shows which orders are at risk and why, compares what each way out costs, and leaves the decision to a person.
 
 This repository holds the frontend mockup we submit for Aethermind 2026, Round 1. It has two parts: a scrolling story that follows one order (PO-2048), and a clickable Command Center. The mockup runs in the browser on sample data. The working product (API, database, rules and AI) is being built in this repository during the build window that opened on 11 December 2026 at 12:00.
 
 Live mockup: https://meridian-bay-seven.vercel.app
+
+The mockup shows the Round 1 concept. Its supplier messages and buyer view are not part of the product being built.
 
 ## Try the demo
 
@@ -39,7 +41,7 @@ npm run dev
 
 We list every AI tool used for this submission, as rule 7.2 asks.
 
-- **Code and copy:** Claude Code (Anthropic) helped edit this mockup and its interface text. It also wrote the pitch deck, the video script, and the code that renders the video and its soundtrack.
+- **Code and copy:** Claude Code (Anthropic) helps write the product's code, tests and documents. It helped edit this mockup and its interface text. It also wrote the pitch deck, the video script, and the code that renders the video and its soundtrack.
 - **Pitch video voiceover:** generated with Kokoro-82M, an open-weight text-to-speech model (Apache 2.0), run locally through kokoro-js.
 - **Subtitle timing:** Whisper base.en, an open-weight speech recognition model (MIT), run locally through Transformers.js. It found when each word is spoken, so the subtitles and animations follow the voice.
 - **Images and video:** we used no AI image or video generators. The photographs are real photos from Wikimedia Commons (see Photo credits), the product shots are captures of this mockup, and the motion graphics are rendered from code.

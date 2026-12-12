@@ -14,22 +14,28 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Production report** | An incremental daily entry, made by the operator, for one order, stage, line and date: good, reject and rework quantities, downtime, note. Append-only. | update, log |
 | **Stage progress** | Accepted good quantity ÷ stage target. Shown per stage and **never averaged** into one order percentage. | overall progress |
 | **Material requirement** | What an order needs of one material, and its **need-by** date. | BOM line |
-| **Commitment** | A supplier's promise: quantity plus ETA. States: reported, confirmed, superseded. **Not stock.** | delivery, ETA (when you mean received) |
+| **Commitment** | A supplier's promise: quantity plus ETA, recorded by a person with a note on how it was received. UI label: *Supplier promise*. States: reported, confirmed, superseded. **Not stock.** | delivery, ETA (when you mean received) |
 | **Receipt** | Material physically received into stores. | arrival (ambiguous) |
 | **Coverage** | (received + confirmed commitments due by need-by) ÷ required. | availability |
 | **Ex-factory date** | The agreed date the goods must leave the factory. | due date, deadline (in code) |
 | **Shipment / milestone** | Shipping plan for an order (vessel cutoff, ETD) and its dated checkpoints. | — |
-| **Message** | Communication a person added (pasted text or call note), or a simulated outbound send. It is **evidence**, never truth by itself. | chat, notification |
-| **Proposal** | A candidate update derived from a message (category, PO, fields, confidence). Changes nothing until a person confirms it. | suggestion, extraction (for the record) |
-| **Event** | An append-only record that something happened: report submitted, commitment changed, action approved. Powers the timeline, audit trail and evidence links. | activity, history row |
+| **Event** | An append-only record that something happened: report submitted, promise revised, option approved. Powers the timeline, audit trail and evidence links. | activity, history row |
 | **Risk** | A rule-detected exception on an order. It has a severity, reasons, evidence, an owner and a status. | alert, score, flag |
 | **Reason** | One explanation line within a risk, linked to its evidence record. | cause (fine in UI copy) |
 | **Severity** | One of `at_risk`, `watch` or `on_track`. UI labels: *At risk*, *Watch*, *On track*. | critical/warning/ok in new code |
 | **Projected slip** | Estimated days late against the ex-factory date. Computed by code and labelled *Estimated*, with its assumptions. | forecast, probability |
-| **Mitigation option** | A deterministic, pre-computed way to recover (overtime, split shipment, extension request), with its estimated effect. | recommendation (implies AI) |
-| **Action** | Something Meridian prepares for a person to approve: apply a mitigation, send a buyer update. States: `draft → pending_approval → approved → executed`, or `rejected`. | task, job |
-| **Persona** | A demo identity with a role (`manager`, `merchandiser`, `operator`, `buyer`) and a scope. Stands in for real auth. | user (for the demo identity), account |
+| **Option** | One of four computed ways to handle a late order: overtime, air everything, split shipment, next vessel. | recommendation (implies AI) |
+| **Baseline** | The whole order by sea on the booked vessel at budgeted cost. Added cost is measured against it. | current plan (ambiguous) |
+| **Added cost** | Freight or overtime cost above the baseline, from factory-entered rates. | loss, ROI |
+| **Break-even discount** | The share of order FOB value at which waiting costs the same as another option's added cost. | predicted discount |
+| **Fabric per piece** | Metres of fabric one garment of a colour uses, with wastage. Used only to estimate what fabric could make. | weight |
+| **Chargeable kg per piece** | Freight weight of one packed garment. Used only for freight cost. | consumption |
+| **Could be made** | Pieces the received fabric allows. An estimate, never finished goods. | available, ready |
+| **Ready to dispatch** | Quantity the operator confirms can ship by the cutoff. | produced |
+| **Condition** | Something a split or later shipment depends on (letter of credit, packing, buyer agreement): `unknown`, `confirmed` or `not_allowed`. | assumption |
+| **Decision** | The option a manager chose, with a copy of the inputs used. It is **to propose** while buyer agreement is pending. | recommendation |
+| **Action** | Something a person approves: a chosen option or a buyer email. States: `draft → pending_approval → approved → executed`, or `rejected`. | task, job |
+| **Persona** | A demo identity with a role (`manager`, `merchandiser`, `operator`) and a scope. Stands in for real auth. The buyer is a record, not a persona. | user (for the demo identity), account |
 | **Scope** | The records a persona may see or change. Enforced in API queries. | permissions (fine in prose) |
 | **Demo clock** | The single source of "now" (`server/domain/clock.ts`), anchored at Mon 21 Dec 2026, 09:41. | `new Date()` in domain code |
 | **AI mode** | `live` · `cached` · `off`. The demo must work in all three. | — |
-| **Tier 0 / 1 / 2** | Code and rules / decision model (Decider) / generative LLM. People approve above all tiers. | "the AI" for Tier 0 work |
