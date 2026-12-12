@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4e2ca830-bedd-4925-97da-ef0bb5eee637",
+  "id": "e42227ed-427a-4c4d-9bf4-ed47e4047c03",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "actions": {
@@ -674,6 +674,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "added_by": {
+          "name": "added_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "direction": {
           "name": "direction",
           "type": "text",
@@ -741,6 +748,19 @@
         }
       },
       "foreignKeys": {
+        "messages_added_by_personas_id_fk": {
+          "name": "messages_added_by_personas_id_fk",
+          "tableFrom": "messages",
+          "tableTo": "personas",
+          "columnsFrom": [
+            "added_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "messages_order_id_orders_id_fk": {
           "name": "messages_order_id_orders_id_fk",
           "tableFrom": "messages",

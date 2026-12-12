@@ -6,6 +6,7 @@ export const RISK_RULES = ["MATERIAL_SHORTFALL", "BEHIND_PLAN", "DELIVERY_SLIP",
 export const SUPPLIER_KINDS = ["fabric", "trims", "wash"] as const;
 export const MATERIAL_EVENT_KINDS = ["receipt", "commitment"] as const;
 export const MATERIAL_EVENT_STATES = ["reported", "confirmed", "superseded"] as const;
+export const MESSAGE_CHANNELS = ["pasted", "call_note", "simulated"] as const;
 export const MESSAGE_STATUSES = ["new", "proposed", "confirmed", "rejected", "sent"] as const;
 export const PROPOSAL_METHODS = ["decider", "llm", "rules", "person"] as const;
 export const PROPOSAL_STATUSES = ["pending", "confirmed", "rejected", "reversed"] as const;

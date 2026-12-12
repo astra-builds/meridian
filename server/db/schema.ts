@@ -6,6 +6,7 @@ import {
   ACTION_STATUSES,
   MATERIAL_EVENT_KINDS,
   MATERIAL_EVENT_STATES,
+  MESSAGE_CHANNELS,
   MESSAGE_STATUSES,
   PROPOSAL_METHODS,
   PROPOSAL_STATUSES,
@@ -141,13 +142,15 @@ export const shipmentMilestones = sqliteTable("shipment_milestones", {
   actualAt: text("actual_at"),
 });
 
-/* Evidence, never truth by itself. */
+/* Evidence, never truth by itself. Inbound text gets here only because a person
+   added it. external_id hashes party, text and date, so a double paste is one row. */
 export const messages = sqliteTable(
   "messages",
   {
     id: id(),
     externalId: text("external_id").notNull(),
-    channel: text("channel").notNull(),
+    channel: text("channel", { enum: MESSAGE_CHANNELS }).notNull(),
+    addedBy: text("added_by").notNull().references(() => personas.id),
     direction: text("direction", { enum: ["inbound", "outbound"] }).notNull(),
     partyType: text("party_type", { enum: ["supplier", "buyer"] }).notNull(),
     partyId: text("party_id").notNull(),

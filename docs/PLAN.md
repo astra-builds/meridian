@@ -16,6 +16,7 @@
 - **AI headline:** a Bangla/Banglish supplier message → proposal (moved from STRETCH to MUST). Voice notes are roadmap.
 - **Projection:** a range with a likely date and editable assumptions, on working days (Fridays and 16 Dec off).
 - **Wrong data:** block, warn, preview, correct, reverse. Risks are always recomputed from raw records.
+- **Message intake** (replaces demo beat 3 and the inbound WhatsApp row in §6): Meridian never reads anyone's WhatsApp. The merchandiser uses "Add an update" to paste a message or type a call note and picks the sender. It is labelled "Added by …". No demo control injects messages. A phone share target and a factory-owned WhatsApp Business number that suppliers knowingly write to are roadmap; tools that log in to a personal account are never used.
 - **Ask Meridian:** suggested questions first; free text only if everything else is green.
 - **Customer:** the factory pays, flat monthly fee tiered by lines, free pilot first.
 - **Deploy** is a MUST, by 13 Dec.

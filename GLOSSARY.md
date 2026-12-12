@@ -19,7 +19,7 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Coverage** | (received + confirmed commitments due by need-by) ÷ required. | availability |
 | **Ex-factory date** | The agreed date the goods must leave the factory. | due date, deadline (in code) |
 | **Shipment / milestone** | Shipping plan for an order (vessel cutoff, ETD) and its dated checkpoints. | — |
-| **Message** | Raw inbound or outbound communication (simulated WhatsApp, etc.). It is **evidence**, never truth by itself. | chat, notification |
+| **Message** | Communication a person added (pasted text or call note), or a simulated outbound send. It is **evidence**, never truth by itself. | chat, notification |
 | **Proposal** | A candidate update derived from a message (category, PO, fields, confidence). Changes nothing until a person confirms it. | suggestion, extraction (for the record) |
 | **Event** | An append-only record that something happened: report submitted, commitment changed, action approved. Powers the timeline, audit trail and evidence links. | activity, history row |
 | **Risk** | A rule-detected exception on an order. It has a severity, reasons, evidence, an owner and a status. | alert, score, flag |

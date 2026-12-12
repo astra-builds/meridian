@@ -96,6 +96,7 @@ CREATE TABLE `messages` (
 	`id` text PRIMARY KEY NOT NULL,
 	`external_id` text NOT NULL,
 	`channel` text NOT NULL,
+	`added_by` text NOT NULL,
 	`direction` text NOT NULL,
 	`party_type` text NOT NULL,
 	`party_id` text NOT NULL,
@@ -104,6 +105,7 @@ CREATE TABLE `messages` (
 	`sent_at` text NOT NULL,
 	`order_id` text,
 	`status` text NOT NULL,
+	FOREIGN KEY (`added_by`) REFERENCES `personas`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint

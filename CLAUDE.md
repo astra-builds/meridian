@@ -49,14 +49,14 @@ The factory pays; the merchandiser is the daily user. Build **one loop deep**: f
    - a Why panel and a Next step panel.
 5. Floor data: the operator (whoever already compiles the daily production sheet) enters it once. Impossible values are blocked, unusual ones need a reason, the effect is previewed, and a fix is a correction record.
 6. Rules risk engine: `MATERIAL_SHORTFALL`, `BEHIND_PLAN`, `DELIVERY_SLIP`, `STALE_REPORT`. Each risk carries reasons, evidence links and projected slip.
-7. Inbox: simulated Bangla/Banglish message → classify, match PO, extract → a person confirms → commitment changes → risk recomputes. No PO is pre-selected when several are candidates, and a confirmed match can be reversed.
+7. Inbox: "Add an update" (a person pastes a Bangla/Banglish message or a call note and picks who it came from) → classify, match PO, extract → a person confirms → commitment changes → risk recomputes. No PO is pre-selected when several are candidates, and a confirmed match can be reversed.
 8. Actions: mitigation options with computed effects, buyer update draft, approve, simulated send, audit trail.
 9. AI gateway:
    - the Decider classifies messages and matches POs;
    - an LLM explains risks and drafts messages;
    - results are cached, every task has a fallback, and AI mode can be switched.
 10. Ask Meridian drawer: suggested questions over six fixed, scoped read functions with cited answers. Free text comes only after everything else is green.
-11. Demo controls: reset, inject the next scripted message, set AI mode.
+11. Demo controls: reset, set AI mode.
 12. Routes: `/` is the existing story; `/app/*` is the product.
 
 SHOULD and STRETCH items are listed in `docs/PLAN.md` §2. Each is pinned to a phase and gets built only when that phase is on schedule.
@@ -102,6 +102,7 @@ New ideas go to the `docs/PLAN.md` §14 parking lot. Promote one only when check
 11. Days are working days: Fridays and listed holidays (16 Dec) are off.
 12. Risks are computed from raw records and never edited by hand. A save and its recompute are one transaction, and a failed computation is shown as such, never as *On track*.
 13. Mitigation options respect the legal working-hours cap.
+14. Meridian never reads anyone's WhatsApp. A message gets in only when a person adds it, and the UI says who added it. No unofficial tools that log in to a personal account.
 
 ## AI strategy
 
