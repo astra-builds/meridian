@@ -31,21 +31,20 @@ test("each role sees its own set of orders", async () => {
   expect(await count("manager")).toBe(20);
   expect(await count("nadia")).toBe(16);
   expect(await count("jahid")).toBeLessThan(20);
-  expect(await count("northgate")).toBe(6);
+  expect(await count("rafi")).toBe(4);
 });
 
-test("a buyer gets 404 for another buyer's order and no internal fields for their own", async () => {
-  expect((await get("/orders/PO-2051", "northgate")).status).toBe(404);
-  const detail = OrderDetail.parse(await (await get("/orders/PO-2048", "northgate")).json());
-  expect(Object.keys(detail).sort()).toEqual(["clock", "order", "shipment"]);
-  expect(detail.order).not.toHaveProperty("severity");
+test("a merchandiser gets 404 for another merchandiser's order", async () => {
+  expect((await get("/orders/PO-2048", "rafi")).status).toBe(404);
+  expect((await get("/orders/PO-2076", "nadia")).status).toBe(404);
+  expect((await get("/orders/PO-2076", "rafi")).status).toBe(200);
 });
 
-test("PO-2048 shows the story's stage bars and covered colours before the message", async () => {
+test("PO-2048 shows the story's stage bars and covered colours before the promise slips", async () => {
   const detail = OrderDetail.parse(await (await get("/orders/PO-2048", "nadia")).json());
   expect(detail.order.stages.map((x) => x.pct)).toEqual([80, 72, 58, 35]);
   expect(detail.order.severity).toBeNull();
-  expect(detail.materials!.map((m) => m.shortByNeedBy)).toEqual([0, 0, 0, 0]);
+  expect(detail.materials.map((m) => m.shortByNeedBy)).toEqual([0, 0, 0, 0]);
 });
 
 test("reset restores the scenario and keeps the AI cache", async () => {

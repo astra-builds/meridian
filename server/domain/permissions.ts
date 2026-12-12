@@ -1,9 +1,9 @@
 import type { Role } from "../../shared/enums.js";
 
-export type Persona = { id: string; name: string; role: Role; buyerId: string | null; factoryId: string | null };
+export type Persona = { id: string; name: string; role: Role; factoryId: string | null };
 
 /** Which orders a persona may see (invariant 7). */
-export function canSeeOrder(p: Persona, order: { merchandiserId: string; factoryId: string; buyerId: string }) {
+export function canSeeOrder(p: Persona, order: { merchandiserId: string; factoryId: string }) {
   switch (p.role) {
     case "manager":
       return true;
@@ -11,7 +11,5 @@ export function canSeeOrder(p: Persona, order: { merchandiserId: string; factory
       return order.merchandiserId === p.id;
     case "operator":
       return order.factoryId === p.factoryId;
-    case "buyer":
-      return order.buyerId === p.buyerId;
   }
 }

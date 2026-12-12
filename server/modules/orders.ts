@@ -1,5 +1,4 @@
-/* Reads. Everything starts from the orders a persona may see, and a buyer gets
-   only progress and shipment: no suppliers, messages, notes or risks. */
+/* Reads. Everything starts from the orders a persona may see. */
 import { desc, eq, inArray } from "drizzle-orm";
 import type { OrderDetail, OrderRow, Summary } from "../../shared/dto.js";
 import type { Severity } from "../../shared/enums.js";
@@ -25,7 +24,7 @@ async function scopedOrders(db: Db, persona: Persona, poNumber?: string) {
 
 type Order = Awaited<ReturnType<typeof scopedOrders>>[number];
 
-async function orderRows(db: Db, persona: Persona, orders: Order[]): Promise<OrderRow[]> {
+async function orderRows(db: Db, orders: Order[]): Promise<OrderRow[]> {
   const ids = orders.map((o) => o.id);
   const [buyers, factories, stages, reports, risks] = await Promise.all([
     db.select().from(s.buyers),
@@ -44,12 +43,12 @@ async function orderRows(db: Db, persona: Persona, orders: Order[]): Promise<Ord
       factory: factories.find((f) => f.id === o.factoryId)!.name,
       exFactoryDate: o.exFactoryDate,
       stages: stageProgress(stages.filter((x) => x.orderId === o.id), reports.filter((x) => x.orderId === o.id)),
-      ...(persona.role === "buyer" ? {} : { severity: worst ?? null }),
+      severity: worst ?? null,
     };
   });
 }
 
-export const listOrders = async (db: Db, persona: Persona) => orderRows(db, persona, await scopedOrders(db, persona));
+export const listOrders = async (db: Db, persona: Persona) => orderRows(db, await scopedOrders(db, persona));
 
 async function materials(db: Db, orders: Order[]) {
   const rows = await db
@@ -88,15 +87,14 @@ async function timeline(db: Db, orders: Order[], limit: number) {
 
 export async function summary(db: Db, persona: Persona): Promise<Summary> {
   const orders = await scopedOrders(db, persona);
-  const buyer = persona.role === "buyer";
   const soon = addDays(DEMO_TODAY, 14);
   return {
     clock: await clock(db),
     counts: { orders: orders.length, dueIn14Days: orders.filter((o) => o.exFactoryDate <= soon).length },
-    orders: await orderRows(db, persona, orders),
-    ...(buyer ? {} : { shortMaterials: (await materials(db, orders)).filter((m) => m.shortByNeedBy > 0) }),
+    orders: await orderRows(db, orders),
+    shortMaterials: (await materials(db, orders)).filter((m) => m.shortByNeedBy > 0),
     shipments: await shipments(db, orders),
-    activity: buyer ? [] : await timeline(db, orders, 8),
+    activity: await timeline(db, orders, 8),
   };
 }
 
@@ -104,21 +102,13 @@ export async function summary(db: Db, persona: Persona): Promise<Summary> {
 export async function orderDetail(db: Db, persona: Persona, poNumber: string): Promise<OrderDetail | null> {
   const orders = await scopedOrders(db, persona, poNumber);
   if (!orders.length) return null;
-  const [order] = await orderRows(db, persona, orders);
+  const [order] = await orderRows(db, orders);
   const [shipment] = await shipments(db, orders);
-  const base = { clock: await clock(db), order, shipment: shipment ?? null };
-  if (persona.role === "buyer") return base;
-  const messages = await db
-    .select({ m: s.messages, addedBy: s.personas.name })
-    .from(s.messages)
-    .innerJoin(s.personas, eq(s.personas.id, s.messages.addedBy))
-    .where(eq(s.messages.orderId, orders[0].id))
-    .orderBy(desc(s.messages.sentAt));
   return {
-    ...base,
+    clock: await clock(db),
+    order,
+    shipment: shipment ?? null,
     materials: await materials(db, orders),
-    /* Floor staff do not need supplier or buyer conversations. */
-    ...(persona.role === "operator" ? {} : { messages: messages.map(({ m, addedBy }) => ({ id: m.id, sender: m.senderName, body: m.body, sentAt: m.sentAt, addedBy, channel: m.channel })) }),
     timeline: await timeline(db, orders, 50),
   };
 }

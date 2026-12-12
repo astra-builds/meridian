@@ -1,6 +1,6 @@
 /* One deterministic scenario. Every date derives from the demo clock. Risks are
    never seeded: they are computed from these records (invariant 12). The fabric
-   delay message is not here either, because a person adds it in the demo. */
+   delay is not here either, because a person records it in the demo. */
 import type { StageKey } from "../../shared/enums.js";
 import { addDays, addWorkingDays, isWorkingDay, nextWorkingDay } from "../domain/calendar.js";
 import { DEMO_TODAY, START_MINUTES, instant } from "../domain/clock.js";
@@ -98,11 +98,10 @@ export function buildSeed() {
       ...(["cutting", "finishing", "packing"] as const).map((k) => ({ id: `${f}-${k}`, factoryId: f, name: `${k[0].toUpperCase()}${k.slice(1)} section` })),
     ]),
     personas: [
-      { id: "manager", name: "Farid", role: "manager" as const, buyerId: null, factoryId: null },
-      { id: "nadia", name: "Nadia", role: "merchandiser" as const, buyerId: null, factoryId: null },
-      { id: "rafi", name: "Rafi", role: "merchandiser" as const, buyerId: null, factoryId: null },
-      { id: "jahid", name: "Jahid", role: "operator" as const, buyerId: null, factoryId: "dhk3" },
-      { id: "northgate", name: "Emma · Northgate", role: "buyer" as const, buyerId: "northgate", factoryId: null },
+      { id: "manager", name: "Farid", role: "manager" as const, factoryId: null },
+      { id: "nadia", name: "Nadia", role: "merchandiser" as const, factoryId: null },
+      { id: "rafi", name: "Rafi", role: "merchandiser" as const, factoryId: null },
+      { id: "jahid", name: "Jahid", role: "operator" as const, factoryId: "dhk3" },
     ],
     orders: [] as (typeof s.orders.$inferInsert)[],
     orderStages: [] as (typeof s.orderStages.$inferInsert)[],
@@ -111,8 +110,6 @@ export function buildSeed() {
     materialEvents: [] as (typeof s.materialEvents.$inferInsert)[],
     shipments: [] as (typeof s.shipments.$inferInsert)[],
     shipmentMilestones: [] as (typeof s.shipmentMilestones.$inferInsert)[],
-    messages: [] as (typeof s.messages.$inferInsert)[],
-    proposals: [] as (typeof s.proposals.$inferInsert)[],
     events: [] as (typeof s.events.$inferInsert)[],
     settings: [{ key: "clock_minutes", value: String(START_MINUTES) }],
   };
@@ -160,7 +157,7 @@ export function buildSeed() {
   const need = (po: string, key: string, item: string, colour: string | null, unit: string, required: number, needBy: string, supplierId: string, received: number, promise?: { qty: number; date: string }) => {
     const id = `mat-${po}-${key}`;
     rows.materialRequirements.push({ id, orderId: po, item, colour, unit, requiredQty: required, needBy, supplierId });
-    if (received) rows.materialEvents.push({ id: `${id}-in`, requirementId: id, kind: "receipt", qty: received, date: day(-9), state: "confirmed", sourceType: "store", actorId: "nadia", recordedAt: at(-9, "11:00") });
+    if (received) rows.materialEvents.push({ id: `${id}-in`, requirementId: id, kind: "receipt", qty: received, date: day(-9), state: "confirmed", sourceType: "store", actorId: "jahid", recordedAt: at(-9, "11:00") });
     if (promise) rows.materialEvents.push({ id: `${id}-eta`, requirementId: id, kind: "commitment", qty: promise.qty, date: promise.date, state: "confirmed", sourceType: "purchase_order", actorId: "nadia", recordedAt: at(-12, "15:00") });
   };
   need("po-2048", "olive", "Shell fabric · twill", "Olive", "m", 14000, day(1), "alba", 10000, { qty: 4000, date: day(1) });
@@ -178,16 +175,12 @@ export function buildSeed() {
     need(id, "fabric", "Main fabric", null, "m", qty, workDay(started ? -8 : 6), "alba", started ? qty : 0, started ? undefined : { qty, date: workDay(4) });
   }
 
-  /* Earlier messages, already added and confirmed by the merchandiser. */
-  const past = (key: string, party: "supplier" | "buyer", partyId: string, sender: string, body: string, sentAt: string, po: string, category: string, summary: string) => {
-    const id = `msg-${key}`;
-    rows.messages.push({ id, externalId: id, channel: "pasted", addedBy: "nadia", direction: "inbound", partyType: party, partyId, senderName: sender, body, sentAt, orderId: po, status: "confirmed" });
-    rows.proposals.push({ id: `prop-${key}`, messageId: id, category, orderId: po, candidateOrderIds: [po], fields: {}, method: "person", status: "confirmed", reviewedBy: "nadia", reviewedAt: sentAt });
-    rows.events.push({ id: `evt-${key}`, orderId: po, type: category, summary, sourceType: "message", sourceId: id, actorId: "nadia", occurredAt: sentAt });
-  };
-  past("imran", "supplier", "pearl", "Imran · Pearl Laundry", "Our dryer is down. Back in two days, maybe three.", at(0, "08:55"), "po-2066", "capacity_loss", "Pearl Laundry dryer down for 2 to 3 days");
-  past("anika", "buyer", "halden", "Anika · Halden & Co", "Please confirm the fit change is in the next sample.", at(-1, "07:40"), "po-2051", "buyer_request", "Halden & Co asked to confirm the fit change");
-  past("karim", "supplier", "kumo", "Karim · Kumo Trims", "Buttons and labels for the Solstice shirts are in your store. Gate pass 1187.", at(0, "07:52"), "po-2063", "trims_received", "Buttons and labels received in full");
+  /* The timeline starts with the records the story rests on. */
+  const olive = "mat-po-2048-olive";
+  rows.events.push(
+    { id: "evt-2048-promise", orderId: "po-2048", type: "supplier_promise", summary: "Alba Fabrics promised the last 4,000 m of olive twill", sourceType: "material_event", sourceId: `${olive}-eta`, actorId: "nadia", occurredAt: at(-12, "15:00") },
+    { id: "evt-2048-receipt", orderId: "po-2048", type: "fabric_arrival", summary: "10,000 m of olive twill received into store", sourceType: "material_event", sourceId: `${olive}-in`, actorId: "jahid", occurredAt: at(-9, "11:00") },
+  );
 
   rows.events.push({ id: "evt-2048-line7", orderId: "po-2048", type: "production_report", summary: "Line 7 sewing at 74% of plan for the third working day", sourceType: "production_report", sourceId: `rep-po-2048-sewing-dhk3-L7-${addWorkingDays(DEMO_TODAY, -1)}`, actorId: "jahid", occurredAt: instant(addWorkingDays(DEMO_TODAY, -1), 18 * 60) });
 
@@ -198,7 +191,7 @@ export function buildSeed() {
 export async function seedDb(db: Db) {
   const rows = buildSeed();
   if (rows.productionReports.some((r) => !isWorkingDay(r.reportDate))) throw new Error("seed has a report on a day off");
-  const tables = [s.actions, s.risks, s.events, s.proposals, s.messages, s.shipmentMilestones, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.settings];
+  const tables = [s.actions, s.risks, s.events, s.shipmentMilestones, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.settings];
   const insert = <T extends Parameters<typeof db.insert>[0]>(table: T, values: T["$inferInsert"][]) =>
     Array.from({ length: Math.ceil(values.length / 50) }, (_, i) => db.insert(table).values(values.slice(i * 50, i * 50 + 50)));
   const [first, ...rest] = [
@@ -215,8 +208,6 @@ export async function seedDb(db: Db) {
     ...insert(s.materialEvents, rows.materialEvents),
     ...insert(s.shipments, rows.shipments),
     ...insert(s.shipmentMilestones, rows.shipmentMilestones),
-    ...insert(s.messages, rows.messages),
-    ...insert(s.proposals, rows.proposals),
     ...insert(s.events, rows.events),
     ...insert(s.settings, rows.settings),
   ];

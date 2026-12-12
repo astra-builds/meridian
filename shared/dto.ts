@@ -1,5 +1,4 @@
-/* The read contracts, shared by the API and the client. Optional fields are the
-   ones some roles never receive. */
+/* The read contracts, shared by the API and the client. */
 import { z } from "zod";
 import { ROLES, SEVERITIES, STAGE_KEYS } from "./enums.js";
 
@@ -16,7 +15,7 @@ export const OrderRow = z.strictObject({
   exFactoryDate: z.string(),
   stages: z.array(StageProgress),
   /** null until the risk rules have run: never read it as on track. */
-  severity: z.enum(SEVERITIES).nullable().optional(),
+  severity: z.enum(SEVERITIES).nullable(),
 });
 
 export const Material = z.strictObject({
@@ -35,13 +34,12 @@ export const Material = z.strictObject({
 
 export const Shipment = z.strictObject({ poNumber: z.string(), route: z.string(), exFactoryDate: z.string(), bookingCutoff: z.string(), etd: z.string() });
 export const TimelineEvent = z.strictObject({ id: z.string(), poNumber: z.string(), summary: z.string(), actor: z.string().nullable(), occurredAt: z.string() });
-export const Message = z.strictObject({ id: z.string(), sender: z.string(), body: z.string(), sentAt: z.string(), addedBy: z.string(), channel: z.string() });
 
 export const Summary = z.strictObject({
   clock: Clock,
   counts: z.strictObject({ orders: z.number(), dueIn14Days: z.number() }),
   orders: z.array(OrderRow),
-  shortMaterials: z.array(Material).optional(),
+  shortMaterials: z.array(Material),
   shipments: z.array(Shipment),
   activity: z.array(TimelineEvent),
 });
@@ -50,9 +48,8 @@ export const OrderDetail = z.strictObject({
   clock: Clock,
   order: OrderRow,
   shipment: Shipment.nullable(),
-  materials: z.array(Material).optional(),
-  messages: z.array(Message).optional(),
-  timeline: z.array(TimelineEvent).optional(),
+  materials: z.array(Material),
+  timeline: z.array(TimelineEvent),
 });
 
 export type Summary = z.infer<typeof Summary>;

@@ -6,10 +6,6 @@ import {
   ACTION_STATUSES,
   MATERIAL_EVENT_KINDS,
   MATERIAL_EVENT_STATES,
-  MESSAGE_CHANNELS,
-  MESSAGE_STATUSES,
-  PROPOSAL_METHODS,
-  PROPOSAL_STATUSES,
   RISK_RULES,
   ROLES,
   SEVERITIES,
@@ -36,7 +32,6 @@ export const personas = sqliteTable("personas", {
   id: id(),
   name: text("name").notNull(),
   role: text("role", { enum: ROLES }).notNull(),
-  buyerId: text("buyer_id").references(() => buyers.id),
   factoryId: text("factory_id").references(() => factories.id),
 });
 
@@ -140,41 +135,6 @@ export const shipmentMilestones = sqliteTable("shipment_milestones", {
   kind: text("kind").notNull(),
   plannedAt: text("planned_at").notNull(),
   actualAt: text("actual_at"),
-});
-
-/* Evidence, never truth by itself. Inbound text gets here only because a person
-   added it. external_id hashes party, text and date, so a double paste is one row. */
-export const messages = sqliteTable(
-  "messages",
-  {
-    id: id(),
-    externalId: text("external_id").notNull(),
-    channel: text("channel", { enum: MESSAGE_CHANNELS }).notNull(),
-    addedBy: text("added_by").notNull().references(() => personas.id),
-    direction: text("direction", { enum: ["inbound", "outbound"] }).notNull(),
-    partyType: text("party_type", { enum: ["supplier", "buyer"] }).notNull(),
-    partyId: text("party_id").notNull(),
-    senderName: text("sender_name").notNull(),
-    body: text("body").notNull(),
-    sentAt: text("sent_at").notNull(),
-    orderId: text("order_id").references(() => orders.id),
-    status: text("status", { enum: MESSAGE_STATUSES }).notNull(),
-  },
-  (t) => [uniqueIndex("messages_external_id").on(t.externalId)],
-);
-
-export const proposals = sqliteTable("proposals", {
-  id: id(),
-  messageId: text("message_id").notNull().references(() => messages.id),
-  category: text("category").notNull(),
-  orderId: text("order_id").references(() => orders.id),
-  candidateOrderIds: text("candidate_order_ids", { mode: "json" }).$type<string[]>().notNull(),
-  fields: text("fields_json", { mode: "json" }).$type<Record<string, string | number>>().notNull(),
-  confidence: real("confidence"),
-  method: text("method", { enum: PROPOSAL_METHODS }).notNull(),
-  status: text("status", { enum: PROPOSAL_STATUSES }).notNull(),
-  reviewedBy: text("reviewed_by").references(() => personas.id),
-  reviewedAt: text("reviewed_at"),
 });
 
 /* Append-only timeline, audit trail and evidence. */
