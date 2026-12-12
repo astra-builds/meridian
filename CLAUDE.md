@@ -26,7 +26,7 @@ The factory pays; the merchandiser is the daily user. Build **one loop deep**: r
 
 ## Read before working
 
-- `docs/PLAN.md`: read its **13 Dec revision** block before starting, scoping or cutting any task. It holds the split-shipment rules, the four options, the permission table, the schedule and the demo script. §4 (architecture) further down still applies.
+- `docs/PLAN.md`: read it before starting, scoping or cutting any task. It holds the split-shipment rules, the four options, the permission table, the schedule and the demo script. It also has the architecture and risk rules.
 - `GLOSSARY.md`: read it before naming a table, type, route or piece of UI copy.
 - The Product & Architecture Playbook (outside the repo) is the long-term vision. Scope comes from this file and `docs/PLAN.md`.
 
@@ -59,7 +59,7 @@ The factory pays; the merchandiser is the daily user. Build **one loop deep**: r
 - size matrices, production tracked per colour, many-to-many containers;
 - settings, admin, rule-editor screens, notifications, uploads, i18n, a mobile app.
 
-New ideas go to the `docs/PLAN.md` §14 parking lot. There is no stretch work.
+New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 
 ## Architecture (decided)
 
@@ -73,7 +73,7 @@ New ideas go to the `docs/PLAN.md` §14 parking lot. There is no stretch work.
 | Identity | A persona cookie set by the header switcher. Middleware resolves the persona to a role and a scope. |
 | UI reuse | `src/components/panels.tsx` components take data via props. The story passes `src/data.ts` fixtures; the app passes API data. |
 | Show day | The deployed URL is a MUST and goes up early. `npm run demo` serves the production build from the Node API with local SQLite as the offline fallback. |
-| Layout | `src/components/` (story) · `src/ui/` · `src/app/` · `src/api/` · `server/{db,domain,modules,ai}` · `shared/` (full tree in PLAN §4) |
+| Layout | `src/components/` (story) · `src/ui/` · `src/app/` · `src/api/` · `server/{db,domain,modules,ai}` · `shared/` |
 
 ## Domain invariants
 
