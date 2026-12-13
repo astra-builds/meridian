@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import type { Command, OrderForm, SetupRecord } from "../shared/commands.js";
+import { byHeader } from "./ai/story.js";
 import { Db, migrateDb, openDb } from "./db/client.js";
+import { seedDb } from "./db/seed.js";
 import { orderToForm } from "./domain/orderForm.js";
 import { suggestPlan } from "./domain/plan.js";
 import { makeCalendar } from "./domain/calendar.js";
@@ -22,7 +24,8 @@ const CONFIRM = { confirm: "delete my data" };
 beforeAll(async () => {
   db = openDb(`file:${join(dir, "test.db")}`);
   await migrateDb(db);
-  app = createApp(db, { llm: null, now: () => now });
+  await seedDb(db);
+  app = createApp(db, { llm: null, now: () => now, identify: byHeader });
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 

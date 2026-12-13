@@ -94,6 +94,7 @@ export const productionReports = sqliteTable(
   (t) => [
     uniqueIndex("reports_one_original").on(t.orderId, t.stage, t.lineId, t.reportDate).where(sql`corrects_id IS NULL`),
     uniqueIndex("reports_corrected_once").on(t.correctsId),
+    index("reports_order").on(t.orderId),
   ],
 );
 
@@ -109,7 +110,7 @@ export const materialRequirements = sqliteTable("material_requirements", {
   neededFor: text("needed_for", { enum: STAGE_KEYS }).notNull().default("cutting"),
   needBy: text("need_by").notNull(),
   supplierId: text("supplier_id").notNull().references(() => suppliers.id),
-});
+}, (t) => [index("material_requirements_order").on(t.orderId)]);
 
 /* A commitment is a promise; a receipt is stock in hand. */
 export const materialEvents = sqliteTable("material_events", {
@@ -125,7 +126,7 @@ export const materialEvents = sqliteTable("material_events", {
   recordedAt: text("recorded_at").notNull(),
   note: text("note"),
   supersedesId: text("supersedes_id").references((): AnySQLiteColumn => materialEvents.id),
-}, (t) => [uniqueIndex("material_events_superseded_once").on(t.supersedesId)]);
+}, (t) => [uniqueIndex("material_events_superseded_once").on(t.supersedesId), index("material_events_requirement").on(t.requirementId)]);
 
 export const shipments = sqliteTable(
   "shipments",
@@ -287,3 +288,21 @@ export const aiCalls = sqliteTable(
 );
 
 export const settings = sqliteTable("settings", { key: text("key").primaryKey(), value: text("value").notNull() });
+
+/* Sign-in. These tables are never part of a backup or sent to a browser.
+   person ids are not references: an account outlives a reset of the records. */
+export const accounts = sqliteTable(
+  "accounts",
+  {
+    personaId: text("persona_id").primaryKey(),
+    username: text("username").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    /** Set with a temporary password: nothing works until it is replaced. */
+    mustChange: integer("must_change", { mode: "boolean" }).notNull(),
+    disabled: integer("disabled", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [uniqueIndex("accounts_username").on(t.username)],
+);
+/* Only a hash of each session's token is kept, so a leaked table signs nobody in. */
+export const sessions = sqliteTable("sessions", { tokenHash: text("token_hash").primaryKey(), personaId: text("persona_id").notNull(), expiresAt: integer("expires_at").notNull() });
+export const signInAttempts = sqliteTable("sign_in_attempts", { id: id(), username: text("username").notNull(), ip: text("ip").notNull(), at: integer("at").notNull() }, (t) => [index("sign_in_attempts_at").on(t.at)]);

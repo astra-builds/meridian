@@ -2,7 +2,7 @@
    caches it by its input, and falls back to a template. The model gets no
    figures, no tools and no database, and nothing it writes changes a record. */
 import { createHash } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AiMode, AiSource } from "../../shared/commands.js";
 import type { Db } from "../db/client.js";
@@ -26,13 +26,26 @@ const jsonIn = (reply: string): unknown => {
   }
 };
 
+/* The free tier allows fifty requests a day. Past our own limit the template is
+   used, so nobody can drain the quota or run up a bill by clicking. */
+const PER_MINUTE = 10;
+async function spent(db: Db) {
+  const perDay = Number(process.env.AI_DAILY_LIMIT ?? 45);
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const [used] = await db
+    .select({ day: sql<number>`count(*)`, minute: sql<number>`count(*) filter (where ${aiCalls.createdAt} > ${ago(60_000)})` })
+    .from(aiCalls)
+    .where(gt(aiCalls.createdAt, ago(86_400_000)));
+  return used.day >= perDay || used.minute >= PER_MINUTE;
+}
+
 async function run<T>({ db, llm, mode }: Ai, task: string, system: string, input: unknown, parse: (reply: unknown) => T | null): Promise<{ output: T; source: "model" | "cache" } | null> {
   if (mode === "off") return null;
   const user = JSON.stringify(input);
   const inputHash = createHash("sha256").update(`${task}\n${system}\n${user}`).digest("hex");
   const [hit] = await db.select().from(aiCalls).where(and(eq(aiCalls.task, task), eq(aiCalls.inputHash, inputHash), eq(aiCalls.status, "ok"))).orderBy(desc(aiCalls.createdAt)).limit(1);
   if (hit) return { output: hit.output as T, source: "cache" };
-  if (mode !== "live" || !llm) return null;
+  if (mode !== "live" || !llm || (await spent(db))) return null;
 
   const started = Date.now();
   let output: T | null = null;

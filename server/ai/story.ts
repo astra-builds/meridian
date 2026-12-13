@@ -1,3 +1,6 @@
+/** The app must be made with this, since the story speaks for several people. */
+export const byHeader = (request: Request) => request.headers.get("x-persona");
+
 /* The demo's steps up to each place a model is asked, so the warmed cache and
    its test ask exactly what the demo will ask. */
 import type { createApp } from "../index.js";

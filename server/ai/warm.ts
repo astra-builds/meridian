@@ -11,7 +11,7 @@ import { aiCalls } from "../db/schema.js";
 import { seedDb } from "../db/seed.js";
 import { createApp } from "../index.js";
 import { llmFromEnv } from "./llm.js";
-import { playStory } from "./story.js";
+import { byHeader, playStory } from "./story.js";
 
 const llm = llmFromEnv({ ...parseEnv(readFileSync(".env.local", "utf8")), ...process.env } as NodeJS.ProcessEnv);
 if (!llm) throw new Error("Set LLM_BASE_URL, LLM_API_KEY and LLM_MODEL in .env.local first.");
@@ -22,7 +22,7 @@ try {
   await migrateDb(db);
   await seedDb(db);
   await db.delete(aiCalls);
-  const sources = await playStory(createApp(db, { llm }));
+  const sources = await playStory(createApp(db, { llm, identify: byHeader }));
   if (sources.includes("fallback")) throw new Error(`Some answers fell back to the template (${sources.join(", ")}). Nothing was saved; try again.`);
   const rows = await db.select().from(aiCalls).where(eq(aiCalls.status, "ok"));
   writeFileSync("server/db/ai-cache.ts", `/* Real model answers for the demo's steps, written by \`npm run ai:warm\`. */\nexport const AI_CACHE: (typeof import(\"./schema.js\").aiCalls.$inferInsert)[] = ${JSON.stringify(rows, null, 2)};\n`);

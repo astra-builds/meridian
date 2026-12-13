@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import type { Command } from "../shared/commands.js";
 import type { Llm } from "./ai/llm.js";
-import { playStory } from "./ai/story.js";
+import { byHeader, playStory } from "./ai/story.js";
 import { Db, migrateDb, openDb } from "./db/client.js";
 import { aiCalls, productionReports } from "./db/schema.js";
 import { buildSeed, seedDb } from "./db/seed.js";
@@ -24,7 +24,7 @@ beforeAll(async () => {
   db = openDb(`file:${join(dir, "test.db")}`);
   await migrateDb(db);
   await seedDb(db);
-  app = createApp(db, { llm });
+  app = createApp(db, { llm, identify: byHeader });
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -36,7 +36,7 @@ const run = async (persona: string, command: Command) => {
 };
 const state = async (persona: string) => (await (await send(persona, "/state")).json()) as { version: string; rows: Rows };
 const detail = async (persona: string, po = "PO-2048") => (await (await send(persona, `/orders/${po}`)).json()) as { severity: string; projected: { likely: string }; options?: { needed: boolean } };
-const reset = () => app.request("/api/demo/reset", { method: "POST" });
+const reset = () => app.request("/api/demo/reset", { method: "POST", headers: { "x-persona": "manager" } });
 
 const packing = (good: number, extra: object = {}): Command => ({ type: "report", po: "PO-2048", draft: { stage: "packing", lineId: "dhk3-packing", reportDate: "2026-12-21", good, reject: 0, rework: 0, downtimeMin: 0 }, ...extra });
 const slip: Command = { type: "promise", requirementId: "mat-po-2048-olive", qty: 4000, date: "2026-12-28", via: "phone", note: "", replaces: "mat-po-2048-olive-eta" };
@@ -153,16 +153,25 @@ test("state answers cheaply until something changes, and a reset changes it", as
   expect((await since()).unchanged).toBeUndefined();
 });
 
-test("a demo key locks reset and AI mode when it is set", async () => {
-  process.env.DEMO_KEY = "open-sesame";
-  expect((await reset()).status).toBe(401);
-  expect((await app.request("/api/demo/reset", { method: "POST", headers: { "x-demo-key": "open-sesame" } })).status).toBe(200);
-  delete process.env.DEMO_KEY;
+test("only a manager resets the records or changes the AI mode", async () => {
+  expect((await send("nadia", "/demo/reset", {})).status).toBe(403);
+  expect((await send("jahid", "/demo/ai-mode", { mode: "off" })).status).toBe(403);
+  expect((await send("nadia", "/backup")).status).toBe(403);
 });
 
 describe("the AI tasks", () => {
+  test("past the daily limit the template is used and the model is not called", async () => {
+    process.env.AI_DAILY_LIMIT = "0";
+    await run("nadia", slip);
+    reply = '{"air": "Every piece flies."}';
+    const answer = (await (await send("nadia", "/ai/explain", { po: "PO-2048" })).json()) as Record<string, { source: string }>;
+    delete process.env.AI_DAILY_LIMIT;
+    expect(answer.air.source).toBe("fallback");
+    expect(asked).toHaveLength(0);
+  });
+
   const explain = async () => (await (await send("nadia", "/ai/explain", { po: "PO-2048" })).json()) as Record<string, { text: string; source: string }>;
-  const mode = (value: string) => app.request("/api/demo/ai-mode", { method: "POST", body: JSON.stringify({ mode: value }) });
+  const mode = (value: string) => app.request("/api/demo/ai-mode", { method: "POST", headers: { "x-persona": "manager" }, body: JSON.stringify({ mode: value }) });
 
   test("model text is used once, then cached, and the model is sent no figures", async () => {
     await run("nadia", slip);
@@ -190,7 +199,7 @@ describe("the AI tasks", () => {
 
 test("with no model at all, the saved answers still cover every step of the demo", async () => {
   await reset();
-  const offline = createApp(db, { llm: null });
+  const offline = createApp(db, { llm: null, identify: byHeader });
   expect(new Set(await playStory(offline))).toEqual(new Set(["cache"]));
 });
 

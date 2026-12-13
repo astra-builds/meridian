@@ -1,5 +1,5 @@
 /* Writes the scenario into the database. */
-import { ne } from "drizzle-orm";
+import { eq, ne, notInArray } from "drizzle-orm";
 import { calendarOf } from "../domain/calendar.js";
 import { START_MINUTES, dhakaNow } from "../domain/clock.js";
 import { AI_CACHE } from "./ai-cache.js";
@@ -16,12 +16,22 @@ const clear = (db: Db) => [...tables.map((table) => db.delete(table)), db.delete
 /** A new epoch tells every open window that the data was replaced. */
 const newEpoch = (db: Db) => db.insert(s.settings).values({ key: "epoch", value: crypto.randomUUID() });
 
+/** After a wipe, only people who still exist keep their sign-in. The manager who
+    did it becomes the one manager, so nobody locks themselves out. */
+const keepAccounts = (db: Db, ids: string[], actorId = "manager") => [
+  ...(actorId === "manager"
+    ? []
+    : [s.accounts, s.sessions].flatMap((t) => [db.delete(t).where(eq(t.personaId, "manager")), db.update(t).set({ personaId: "manager" }).where(eq(t.personaId, actorId))])),
+  db.delete(s.sessions).where(notInArray(s.sessions.personaId, ids)),
+  db.delete(s.accounts).where(notInArray(s.accounts.personaId, ids)),
+];
+
 /* National days with a fixed date. Eid and the other moon-based ones move every
    year, so the manager adds those. */
 const NATIONAL: [string, string][] = [["02-21", "Language Martyrs' Day"], ["03-26", "Independence Day"], ["04-14", "Bengali New Year"], ["05-01", "May Day"], ["12-16", "Victory Day"]];
 
 /** Leaves one manager and the fixed national holidays: a company starting with its own records. */
-export async function emptyDb(db: Db, now = Date.now()) {
+export async function emptyDb(db: Db, now = Date.now(), actor = { id: "manager", name: "Manager" }) {
   const { today } = dhakaNow(now);
   const year = Number(today.slice(0, 4));
   const holidays = NATIONAL.map(([day, name]) => {
@@ -32,7 +42,8 @@ export async function emptyDb(db: Db, now = Date.now()) {
   await db.batch([
     first,
     ...rest,
-    db.insert(s.personas).values({ id: "manager", name: "Manager", role: "manager", factoryId: null }),
+    db.insert(s.personas).values({ id: "manager", name: actor.name, role: "manager", factoryId: null }),
+    ...keepAccounts(db, ["manager"], actor.id),
     db.insert(s.holidays).values(holidays),
     db.insert(s.settings).values([{ key: "clock_minutes", value: String(START_MINUTES) }, { key: "data", value: "own" }]),
     newEpoch(db),
@@ -40,13 +51,14 @@ export async function emptyDb(db: Db, now = Date.now()) {
 }
 
 /** Restores the scenario and the clock. The AI cache (ai_calls) is left alone. */
-export async function seedDb(db: Db) {
+export async function seedDb(db: Db, actorId?: string) {
   const rows = buildSeed();
   if (rows.productionReports.some((r) => !calendarOf(rows).isWorkingDay(r.reportDate))) throw new Error("seed has a report on a day off");
   const insert = <T extends Parameters<typeof db.insert>[0]>(table: T, values: T["$inferInsert"][]) =>
     Array.from({ length: Math.ceil(values.length / 50) }, (_, i) => db.insert(table).values(values.slice(i * 50, i * 50 + 50)));
   const [first, ...rest] = [
     ...clear(db),
+    ...keepAccounts(db, rows.personas.map((p) => p.id), actorId),
     ...insert(s.buyers, rows.buyers),
     ...insert(s.suppliers, rows.suppliers),
     ...insert(s.factories, rows.factories),

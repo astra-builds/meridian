@@ -43,6 +43,13 @@
       "when": 1797143617499,
       "tag": "0005_common_silk_fever",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797145620680,
+      "tag": "0006_fluffy_diamondback",
+      "breakpoints": true
     }
   ]
 }
