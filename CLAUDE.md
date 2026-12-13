@@ -6,7 +6,7 @@ Meridian is an order-risk and decision desk for ready-made-garment (RMG) manufac
 
 ## Status
 
-- **Current phase: 4 — accounts and safety** ("The whole product" in `docs/PLAN.md`).
+- **Current phase: 5 — harden and release** ("The whole product" in `docs/PLAN.md`).
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
   - Feature freeze: Sat 19 Dec.
@@ -69,7 +69,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 | Database | SQLite via libSQL + Drizzle. The file lives at `data/meridian.db` (gitignored). Turso free tier when deployed. |
 | Contracts | zod schemas in `shared/`, used by both server and client. AI outputs are validated with zod too. |
 | Domain logic | Pure functions in `server/domain/`, used by both server and browser and unit-tested with Vitest. Nothing derived is stored. Route handlers stay thin. |
-| Identity | A persona named in the `x-persona` header by the switcher, so two windows can hold two roles. Middleware resolves it to a role and a scope. |
+| Identity | Username and password (`server/auth/`), a week-long session in an HttpOnly cookie, and an `x-meridian` header on every write. The manager gives access. On the sample only, a signed-in manager may act as another person through `x-persona`. Tests name the person directly with `createApp(db, { identify })`; nothing else may. |
 | UI reuse | `src/components/panels.tsx` components take data via props. The story passes `src/data.ts` fixtures; the app passes API data. |
 | Show day | The deployed URL is a MUST and goes up early. `npm run demo` serves the production build from the Node API with local SQLite as the offline fallback. |
 | Layout | `src/components/` (story) · `src/ui/` · `src/app/` · `src/api/` · `server/{db,domain,modules,ai}` · `shared/` |
@@ -105,7 +105,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 ## Data strategy
 
 - One scenario, seeded deterministically in `server/db/seed.ts`. Generated orders use a seeded RNG, and every date derives from the demo clock.
-- Reset (`POST /api/demo/reset`) restores the seed and the clock and keeps the AI cache.
+- Reset (`POST /api/demo/reset`, manager only) restores the seed and the clock and keeps the AI cache.
 - Every write goes through one function per record type (report, promise, arrival, rate, condition), so a later import or integration can call the same ones.
 - Secrets live in `.env.local` (gitignored). `.env.example` lists every key.
 
@@ -128,7 +128,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - [x] **1 Every order works** (13–14 Dec)
 - [x] **2 Your own data** (14–15 Dec)
 - [x] **3 Close the loop** (15–16 Dec)
-- [ ] **4 Accounts and safety** (16–17 Dec)
+- [x] **4 Accounts and safety** (16–17 Dec)
 - [ ] **5 Harden and release** (17–19 Dec)
 
 Each phase's items and Done line are in `docs/PLAN.md`.

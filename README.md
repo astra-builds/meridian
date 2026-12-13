@@ -8,7 +8,7 @@ Live mockup from Round 1: https://meridian-bay-seven.vercel.app (the earlier con
 
 ## Try the demo
 
-Open `/app`. Everything starts on Monday 21 December 2026 at 09:41.
+Open `/app` and create the first account (it is the manager). On the sample data the manager can look through the other roles with the switcher at the top. Everything starts on Monday 21 December 2026 at 09:41.
 
 1. As **Operator**, on Floor entry, type 18500 good pieces for Packing: it is blocked. Enter 1850 and save.
 2. As **Merchandiser**, open Materials, pick the olive twill for PO-2048 and record that Alba now promises it for 28 December. PO-2048 turns At risk with a projected slip of six working days.
@@ -35,6 +35,12 @@ The demo's steps have saved model answers, so they work with no key and no netwo
 
 To use your own records instead of the sample, switch to Manager, open **Setup** and start empty. The app then walks you through adding a factory, people and the first order.
 
+## Accounts and backups
+
+- Everyone signs in. The manager gives each person a username and a temporary password in **Setup**, and can take access away at once.
+- The first account is created in the browser on a local run. On a deployment it comes from `npm run account:remote -- yourname`, which prints a temporary password. The same command lets a locked-out manager back in.
+- **Setup** also downloads a full backup, puts one back, and exports the orders as a spreadsheet. Backups hold no passwords.
+
 ## How it works
 
 - Every write is one checked command (`shared/commands.ts`): validated, permitted and applied in one transaction. Records are added, not overwritten.
@@ -45,7 +51,6 @@ To use your own records instead of the sample, switch to Manager, open **Setup**
 ## What is simulated
 
 - All orders and figures are invented: the scenario is in `server/db/scenario.ts`. Freight rates, weights and prices are illustrative, and the overtime cap still has to be checked against the Labour Act.
-- Identity is a persona switcher, not a login. The API enforces each persona's permissions, but anyone can choose any persona.
 - Without a model configured, the trade-off text and the email opening are templates, and are labelled as such.
 - Meridian sends nothing. An approved email is copied into the merchandiser's own mail client.
 

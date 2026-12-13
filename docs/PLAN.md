@@ -69,7 +69,7 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 
 **Buyer email:** code writes the quantities, dates and the commitment or request paragraph. The model writes only the opening and context, with no digits. Costs, rates and FOB are never sent to the model or put in the email. A person reads it before approving. Meridian records the approved text; it cannot control edits made in the person's mail client.
 
-## Permissions (enforced in the API; identity is simulated by a persona switcher)
+## Permissions (enforced in the API for whoever is signed in)
 | Action | Manager | Merchandiser | Operator |
 |---|---|---|---|
 | Sees | all orders | own orders | own factory's orders, no money, options or emails |
@@ -86,6 +86,7 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 | Create and edit orders | **all** | **own orders** | no |
 | Buyers and suppliers | **yes** | **yes** | no |
 | Factories, lines, people and holidays | **yes** | no | no |
+| Give and take access, backup, restore, reset | **yes** | no | no |
 
 **History is never overwritten.** A correction, rate change, condition change or revised promise is a new row pointing at the old one, with who, when and (for corrections) why. An approved decision keeps a copy of the inputs it used; if any of them change later it is marked **Inputs changed, review**.
 
@@ -163,7 +164,7 @@ Browser ─ React SPA (Vite)
   /app/*   product: Today · Order · Materials · Floor entry
      │  JSON over fetch (TanStack Query, 5 s polling, refetch after writes)
      ▼
-Hono API  /api/*    GET state · POST commands · POST ai/* · POST demo/*; persona from the x-persona header
+Hono API  /api/*    GET state · POST commands · POST ai/* · POST demo/*; the person from the session cookie
   ├─ server/domain/   pure TS, shared with the browser: progress, materials, projection, risks, options, checks
   ├─ server/modules/  commands (validate and permit) · repo (one transaction) · scope (what each role receives)
   └─ server/ai/       one LLM adapter, cache, checks, template fallbacks
