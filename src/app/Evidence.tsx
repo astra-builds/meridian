@@ -63,9 +63,11 @@ function Record({ reference, health }: { reference: Ref; health: Health }) {
           {s}: {fmt(input.remaining[s])} left at {fmt(Math.round(input.rates[s]))} a day
         </p>
       ))}
-      <p>
-        Fabric in hand allows {fmt(input.cuttableNow)} more to be cut{input.fabricEta && input.fabricEta !== input.today ? `; the rest arrives ${dayName(input.fabricEta)}` : ""}.
-      </p>
+      {STAGE_KEYS.filter((s) => input.remaining[s] > input.holds[s].now).map((s) => (
+        <p key={s}>
+          Material in hand allows {fmt(input.holds[s].now)} more through {s}; the rest {input.holds[s].eta ? `is promised for ${dayName(input.holds[s].eta)}` : "is not promised"}.
+        </p>
+      ))}
       {projected.likely && <p>Each stage finishes at least one working day after the one before. Result: {dayName(projected.likely)}.</p>}
     </>
   );

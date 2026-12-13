@@ -26,7 +26,12 @@ export const ALLOWED = {
   suggest: ["merchandiser"],
   decide: ["manager"],
   approve_email: ["merchandiser"],
+  edit_orders: ["manager", "merchandiser"],
+  manage_partners: ["manager", "merchandiser"],
+  manage_company: ["manager"],
 } satisfies Record<string, Role[]>;
 export type Permission = keyof typeof ALLOWED;
 
-export const can = (p: Persona, action: Permission, order: Parameters<typeof canSeeOrder>[1]) => (ALLOWED[action] as Role[]).includes(p.role) && canSeeOrder(p, order);
+/** Whether a role may ever do this, before any order is involved. */
+export const may = (p: Persona, action: Permission) => (ALLOWED[action] as Role[]).includes(p.role);
+export const can = (p: Persona, action: Permission, order: Parameters<typeof canSeeOrder>[1]) => may(p, action) && canSeeOrder(p, order);

@@ -26,6 +26,7 @@ export const factories = sqliteTable("factories", { id: id(), name: text("name")
 export const lines = sqliteTable("lines", {
   id: id(),
   factoryId: text("factory_id").notNull().references(() => factories.id),
+  stage: text("stage", { enum: STAGE_KEYS }).notNull().default("sewing"),
   name: text("name").notNull(),
 });
 
@@ -100,6 +101,8 @@ export const materialRequirements = sqliteTable("material_requirements", {
   unit: text("unit").notNull(),
   /* Null for fabric cut per colour: it is computed from pieces × fabric per piece. */
   requiredQty: real("required_qty"),
+  /* The stage that cannot go on without it: fabric for cutting, trims for sewing, cartons for packing. */
+  neededFor: text("needed_for", { enum: STAGE_KEYS }).notNull().default("cutting"),
   needBy: text("need_by").notNull(),
   supplierId: text("supplier_id").notNull().references(() => suppliers.id),
 });
@@ -135,14 +138,6 @@ export const shipments = sqliteTable(
   },
   (t) => [uniqueIndex("shipments_order").on(t.orderId)],
 );
-
-export const shipmentMilestones = sqliteTable("shipment_milestones", {
-  id: id(),
-  shipmentId: text("shipment_id").notNull().references(() => shipments.id),
-  kind: text("kind").notNull(),
-  plannedAt: text("planned_at").notNull(),
-  actualAt: text("actual_at"),
-});
 
 /* Pieces per colour, as written on the PO. */
 export const orderColours = sqliteTable(

@@ -33,8 +33,9 @@ export function materialsOf(rows: Rows, order: Order) {
       /* The date by which promises cover what is still missing. */
       let covered = 0;
       const coveredBy = outstanding === 0 ? null : (promises.find((e) => (covered += e.qty) >= outstanding)?.date ?? null);
-      const canMake = pieces !== undefined && perPiece ? couldBeMade(cover.received, perPiece, pieces) : null;
-      return { ...req, required, ...cover, outstanding, coveredBy, promises, events, pieces, canMake };
+      /* Only the main fabric limits pieces this way; a trim in the same colour has its own quantity. */
+      const canMake = req.requiredQty == null && pieces !== undefined && perPiece ? couldBeMade(cover.received, perPiece, pieces) : null;
+      return { ...req, neededFor: req.neededFor ?? "cutting", required, ...cover, outstanding, coveredBy, promises, events, pieces, canMake };
     });
 }
 export type Material = ReturnType<typeof materialsOf>[number];
@@ -57,16 +58,22 @@ function calculate(rows: Rows, order: Order, today: string) {
   const rates = perStage((k) => (k === "sewing" && recent(k).length ? mean(recent(k)) : planOf(k).dailyPlan));
   const remaining = perStage((k) => Math.max(0, order.qty - stages.find((x) => x.stage === k)!.good));
 
-  /* Fabric in hand limits how many pieces can be cut in total. */
-  const colours = materials.filter((m) => m.canMake !== null);
-  const limits = materials.filter((m) => m.canMake === null).map((m) => Math.floor((order.qty * Math.min(m.required, m.received)) / m.required));
-  if (colours.length) limits.push(sum(colours.map((m) => m.canMake!)));
-  const fabricPieces = Math.min(order.qty, ...limits);
-  const cut = order.qty - remaining.cutting;
+  /* Material in hand limits how many pieces each stage can do in total. */
+  const allowed = perStage((stage) => {
+    const needed = materials.filter((m) => m.neededFor === stage);
+    const colours = needed.filter((m) => m.canMake !== null);
+    const limits = needed.filter((m) => m.canMake === null).map((m) => Math.floor((order.qty * Math.min(m.required, m.received)) / m.required));
+    if (colours.length) limits.push(sum(colours.map((m) => m.canMake!)));
+    return Math.min(order.qty, ...limits);
+  });
   const waiting = materials.filter((m) => m.outstanding > 0);
-  const fabricEta = waiting.some((m) => !m.coveredBy) ? null : (waiting.map((m) => m.coveredBy!).sort().at(-1) ?? today);
+  const holds = perStage((stage) => {
+    const late = waiting.filter((m) => m.neededFor === stage);
+    return { now: Math.max(0, allowed[stage] - (order.qty - remaining[stage])), eta: late.some((m) => !m.coveredBy) ? null : (late.map((m) => m.coveredBy!).sort().at(-1) ?? today) };
+  });
+  const fabricPieces = allowed.cutting;
 
-  const input: ProjectionInput = { today, remaining, rates, cuttableNow: Math.max(0, fabricPieces - cut), fabricEta };
+  const input: ProjectionInput = { today, remaining, rates, holds };
   const likely = projectFinish(input);
   const best = projectFinish({ ...input, rates: perStage((k) => rates[k] * 1.05), inspectionDays: 0 });
   const worstRates = perStage((k) => (k === "sewing" && recent(k).length ? Math.min(...recent(k)) : rates[k]));
@@ -127,7 +134,7 @@ function calculate(rows: Rows, order: Order, today: string) {
       reasons: [{
         text: likely
           ? `Projected ex-factory ${dayName(likely)}, ${slipDays} working ${slipDays === 1 ? "day" : "days"} after the agreed ${dayName(order.exFactoryDate)}.${missesVessel ? ` The vessel cut-off is ${dayName(order.shipCutoff)}.` : ""}`
-          : "No date can be projected: nothing covers the missing material.",
+          : STAGE_KEYS.every((k) => holds[k].eta) ? "No date can be projected: at the current pace this would take years." : "No date can be projected: nothing covers the missing material.",
         source: "Estimated from stage rates and material dates",
         evidence: { type: "projection", id: order.id },
       }],
@@ -138,7 +145,7 @@ function calculate(rows: Rows, order: Order, today: string) {
   const assumptions = [
     `Sewing keeps its last three days' average, ${num(Math.round(rates.sewing))} a day.`,
     "Cutting, finishing and packing run at their planned daily rates.",
-    ...(waiting.length && fabricEta ? [`Missing material arrives ${dayName(fabricEta)} and passes inspection the next working day.`] : []),
+    ...(waiting.length && waiting.every((m) => m.coveredBy) ? [`Missing material arrives ${dayName(waiting.map((m) => m.coveredBy!).sort().at(-1)!)} and passes inspection the next working day.`] : []),
     "Fridays and 16 Dec are off.",
   ];
   return { stages, materials, risks, severity, slipDays, projected: { likely, best, worst }, input, assumptions, fabricPieces, problem: null as string | null };
@@ -151,6 +158,7 @@ export function assess(rows: Rows, order: Order, today: string): Health {
     return calculate(rows, order, today);
   } catch (error) {
     const problem = `This order cannot be calculated. ${(error as Error).message}`;
+    const none = { now: 0, eta: null };
     const zero = { cutting: 0, sewing: 0, finishing: 0, packing: 0 };
     return {
       stages: stageProgress(rows.orderStages.filter((x) => x.orderId === order.id), rows.productionReports.filter((r) => r.orderId === order.id)),
@@ -159,7 +167,7 @@ export function assess(rows: Rows, order: Order, today: string): Health {
       severity: "at_risk",
       slipDays: 0,
       projected: { likely: null, best: null, worst: null },
-      input: { today, remaining: zero, rates: zero, cuttableNow: 0, fabricEta: null },
+      input: { today, remaining: zero, rates: zero, holds: { cutting: none, sewing: none, finishing: none, packing: none } },
       assumptions: [],
       fabricPieces: 0,
       problem,

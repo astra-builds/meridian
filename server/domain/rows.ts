@@ -19,7 +19,6 @@ export type Rows = {
   conditions: Row<typeof s.conditions>[];
   dispatchConfirmations: Row<typeof s.dispatchConfirmations>[];
   shipments: Row<typeof s.shipments>[];
-  shipmentMilestones: Row<typeof s.shipmentMilestones>[];
   events: Row<typeof s.events>[];
   actions: Row<typeof s.actions>[];
   settings: Row<typeof s.settings>[];

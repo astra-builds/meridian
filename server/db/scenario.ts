@@ -96,8 +96,8 @@ export function buildSeed(): Rows {
     ],
     factories: Object.entries(FACTORIES).map(([id, name]) => ({ id, name })),
     lines: Object.keys(FACTORIES).flatMap((f) => [
-      ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `${f}-L${n}`, factoryId: f, name: `Line ${n}` })),
-      ...(["cutting", "finishing", "packing"] as const).map((k) => ({ id: `${f}-${k}`, factoryId: f, name: `${k[0].toUpperCase()}${k.slice(1)} section` })),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `${f}-L${n}`, factoryId: f, stage: "sewing" as const, name: `Line ${n}` })),
+      ...(["cutting", "finishing", "packing"] as const).map((k) => ({ id: `${f}-${k}`, factoryId: f, stage: k, name: `${k[0].toUpperCase()}${k.slice(1)} section` })),
     ]),
     personas: [
       { id: "manager", name: "Farid", role: "manager" as const, factoryId: null },
@@ -119,7 +119,6 @@ export function buildSeed(): Rows {
     dispatchConfirmations: [] as (typeof s.dispatchConfirmations.$inferInsert)[],
     actions: [] as (typeof s.actions.$inferInsert)[],
     shipments: [] as (typeof s.shipments.$inferInsert)[],
-    shipmentMilestones: [] as (typeof s.shipmentMilestones.$inferInsert)[],
     events: [] as (typeof s.events.$inferInsert)[],
     settings: [{ key: "clock_minutes", value: String(START_MINUTES) }],
   };
@@ -166,13 +165,12 @@ export function buildSeed(): Rows {
     const shipmentId = `shp-${id}`;
     const nextEtd = nextWorkingDay(addDays(etd, 7));
     rows.shipments.push({ id: shipmentId, orderId: id, route: o.po === "PO-2057" ? "CGP → RTM" : o.po === "PO-2051" ? "CGP → FXT" : "CGP → HAM", vessel: `Sailing ${etd}`, bookingCutoff: cutoff, etd, nextVessel: `Sailing ${nextEtd}`, nextBookingCutoff: nextWorkingDay(addDays(cutoff, 7)), nextEtd });
-    ([["ex_factory", exFactory], ["booking_cutoff", cutoff], ["etd", etd]] as const).forEach(([kind, plannedAt]) => rows.shipmentMilestones.push({ id: `${shipmentId}-${kind}`, shipmentId, kind, plannedAt }));
   }
 
   /* Materials: what is needed, what has arrived, what is promised. */
   const need = (po: string, key: string, item: string, colour: string | null, unit: string, required: number | null, needBy: string, supplierId: string, received: number, promise?: { qty: number; date: string }) => {
     const id = `mat-${po}-${key}`;
-    rows.materialRequirements.push({ id, orderId: po, item, colour, unit, requiredQty: required, needBy, supplierId });
+    rows.materialRequirements.push({ id, orderId: po, item, colour, unit, requiredQty: required, neededFor: key === "trims" || key === "interlining" ? "sewing" : "cutting", needBy, supplierId });
     if (received) rows.materialEvents.push({ id: `${id}-in`, requirementId: id, kind: "receipt", qty: received, date: day(-9), state: "confirmed", sourceType: "store", actorId: OPERATORS[rows.orders.find((o) => o.id === po)!.factoryId as FactoryId], recordedAt: at(-9, "11:00") });
     if (promise) rows.materialEvents.push({ id: `${id}-eta`, requirementId: id, kind: "commitment", qty: promise.qty, date: promise.date, state: "confirmed", sourceType: "purchase_order", actorId: "nadia", recordedAt: at(-12, "15:00") });
   };

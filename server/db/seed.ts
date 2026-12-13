@@ -1,6 +1,7 @@
 /* Writes the scenario into the database. */
 import { ne } from "drizzle-orm";
 import { isWorkingDay } from "../domain/calendar.js";
+import { START_MINUTES } from "../domain/clock.js";
 import { AI_CACHE } from "./ai-cache.js";
 import type { Db } from "./client.js";
 import { buildSeed } from "./scenario.js";
@@ -8,17 +9,33 @@ import * as s from "./schema.js";
 
 export { buildSeed };
 
+const tables = [s.actions, s.events, s.figures, s.conditions, s.dispatchConfirmations, s.orderColours, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers];
+
+/** Clears every record. The AI mode is a setting of the room, so it stays. */
+const clear = (db: Db) => [...tables.map((table) => db.delete(table)), db.delete(s.settings).where(ne(s.settings.key, "ai_mode"))];
+/** A new epoch tells every open window that the data was replaced. */
+const newEpoch = (db: Db) => db.insert(s.settings).values({ key: "epoch", value: crypto.randomUUID() });
+
+/** Leaves one manager and nothing else: a company starting with its own records. */
+export async function emptyDb(db: Db) {
+  const [first, ...rest] = clear(db);
+  await db.batch([
+    first,
+    ...rest,
+    db.insert(s.personas).values({ id: "manager", name: "Manager", role: "manager", factoryId: null }),
+    db.insert(s.settings).values([{ key: "clock_minutes", value: String(START_MINUTES) }, { key: "data", value: "own" }]),
+    newEpoch(db),
+  ]);
+}
+
 /** Restores the scenario and the clock. The AI cache (ai_calls) is left alone. */
 export async function seedDb(db: Db) {
   const rows = buildSeed();
   if (rows.productionReports.some((r) => !isWorkingDay(r.reportDate))) throw new Error("seed has a report on a day off");
-  const tables = [s.actions, s.events, s.figures, s.conditions, s.dispatchConfirmations, s.orderColours, s.shipmentMilestones, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers];
   const insert = <T extends Parameters<typeof db.insert>[0]>(table: T, values: T["$inferInsert"][]) =>
     Array.from({ length: Math.ceil(values.length / 50) }, (_, i) => db.insert(table).values(values.slice(i * 50, i * 50 + 50)));
   const [first, ...rest] = [
-    ...tables.map((table) => db.delete(table)),
-    /* The AI mode is a setting of the room, so a reset keeps it. */
-    db.delete(s.settings).where(ne(s.settings.key, "ai_mode")),
+    ...clear(db),
     ...insert(s.buyers, rows.buyers),
     ...insert(s.suppliers, rows.suppliers),
     ...insert(s.factories, rows.factories),
@@ -32,11 +49,9 @@ export async function seedDb(db: Db) {
     ...insert(s.materialRequirements, rows.materialRequirements),
     ...insert(s.materialEvents, rows.materialEvents),
     ...insert(s.shipments, rows.shipments),
-    ...insert(s.shipmentMilestones, rows.shipmentMilestones),
     ...insert(s.events, rows.events),
     ...insert(s.settings, rows.settings),
-    /* A new epoch tells every open window that the data was replaced. */
-    db.insert(s.settings).values({ key: "epoch", value: crypto.randomUUID() }),
+    newEpoch(db),
   ];
   /* One batch is one transaction and one round trip to a remote database. */
   await db.batch([first, ...rest]);

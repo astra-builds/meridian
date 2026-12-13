@@ -1,13 +1,61 @@
 /* Every write the product can make, as one checked contract. The server parses
    requests with it and the browser is typed by it. */
 import { z } from "zod";
-import { CONDITION_KINDS, CONDITION_STATES, FIGURE_NAMES, STAGE_KEYS } from "./enums.js";
+import { CONDITION_KINDS, CONDITION_STATES, FIGURE_NAMES, ROLES, STAGE_KEYS, SUPPLIER_KINDS } from "./enums.js";
 
 const po = z.string().max(20);
 const id = z.string().max(120);
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date.");
+/* A real calendar day, in a range that keeps day-by-day calculations short. */
+const date = z.string().refine((s) => /^20[2-9]\d-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s), "Enter a valid date.");
 const count = z.number().int().min(0).max(10_000_000);
 const text = z.string().max(200);
+
+const name = z.string().trim().min(1, "Enter a name.").max(60);
+
+/* One order as a person enters it. A material with no required quantity is the
+   main fabric of its colour: the need is pieces × fabric per piece. */
+export const OrderForm = z.strictObject({
+  poNumber: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/, "A PO number uses letters, digits, dots and dashes."),
+  buyerId: id,
+  merchandiserId: id,
+  factoryId: id,
+  style: name,
+  qty: z.number().int().min(1).max(1_000_000),
+  exFactoryDate: date,
+  colours: z.array(z.strictObject({ colour: z.string().trim().min(1).max(40), qty: z.number().int().min(1).max(1_000_000), perPiece: z.number().positive().max(1000) })).max(20),
+  materials: z.array(z.strictObject({
+    id: id.nullable(),
+    item: name,
+    colour: z.string().max(40).nullable(),
+    unit: z.string().trim().min(1).max(10),
+    required: z.number().positive().max(10_000_000).nullable(),
+    neededFor: z.enum(STAGE_KEYS),
+    needBy: date,
+    supplierId: id,
+    /* Only for a new material: the date already agreed with the supplier. */
+    promised: date.nullable(),
+  })).max(40),
+  stages: z.array(z.strictObject({ stage: z.enum(STAGE_KEYS), start: date, daily: z.number().int().min(1).max(1_000_000) })).length(STAGE_KEYS.length),
+  shipment: z.strictObject({
+    route: name,
+    vessel: name,
+    cutoff: date,
+    etd: date,
+    next: z.strictObject({ vessel: name, cutoff: date, etd: date }).nullable(),
+  }),
+});
+export type OrderForm = z.infer<typeof OrderForm>;
+
+/* The company's own lists. A null id adds one; otherwise it is renamed. */
+export const SetupRecord = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("buyer"), id: id.nullable(), name }),
+  z.strictObject({ kind: z.literal("supplier"), id: id.nullable(), name, supplies: z.enum(SUPPLIER_KINDS) }),
+  z.strictObject({ kind: z.literal("factory"), id: id.nullable(), name, sewingLines: z.number().int().min(0).max(60) }),
+  z.strictObject({ kind: z.literal("line"), id: id.nullable(), name, factoryId: id, stage: z.enum(STAGE_KEYS) }),
+  z.strictObject({ kind: z.literal("person"), id: id.nullable(), name, role: z.enum(ROLES), factoryId: id.nullable() }),
+]);
+export type SetupRecord = z.infer<typeof SetupRecord>;
+export const SETUP_KINDS = ["buyer", "supplier", "factory", "line", "person"] as const;
 
 export const ReportDraft = z.strictObject({ stage: z.enum(STAGE_KEYS), lineId: id, reportDate: date, good: z.number(), reject: z.number(), rework: z.number(), downtimeMin: z.number() });
 
@@ -24,9 +72,16 @@ export const Command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("decision"), po, option: z.enum(["overtime", "air", "split", "next_vessel"]) }),
   /* seen is the text the person read; the server composes its own and both must match. */
   z.strictObject({ type: z.literal("email"), po, opening: z.string().max(700).nullable(), seen: z.string().max(4000) }),
+  z.strictObject({ type: z.literal("order_create"), order: OrderForm }),
+  /* was is the form as it was opened, so an edit cannot undo someone else's. */
+  z.strictObject({ type: z.literal("order_edit"), po, order: OrderForm, was: z.unknown() }),
+  z.strictObject({ type: z.literal("setup"), record: SetupRecord }),
+  z.strictObject({ type: z.literal("remove"), kind: z.enum(SETUP_KINDS), id }),
 ]);
 export type Command = z.infer<typeof Command>;
 export type AiMode = "live" | "cached" | "off";
 export const AiModeBody = z.strictObject({ mode: z.enum(["live", "cached", "off"]) });
+/* Replacing a company's own records has to be asked for in words. */
+export const ConfirmBody = z.object({ confirm: z.literal("delete my data") });
 export const AiBody = z.strictObject({ po });
 export type AiSource = "model" | "cache" | "fallback";

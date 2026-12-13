@@ -5,12 +5,12 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { z } from "zod";
-import { AiBody, AiModeBody, Command } from "../shared/commands.js";
+import { AiBody, AiModeBody, Command, ConfirmBody } from "../shared/commands.js";
 import { draftOpening, explainOptions, type Ai } from "./ai/tasks.js";
 import { llmFromEnv, type Llm } from "./ai/llm.js";
 import type { Db } from "./db/client.js";
 import * as s from "./db/schema.js";
-import { seedDb } from "./db/seed.js";
+import { emptyDb, seedDb } from "./db/seed.js";
 import { DEMO_TODAY } from "./domain/clock.js";
 import { decisionOf, inputsChanged, type DecisionEffect } from "./domain/decision.js";
 import { assess } from "./domain/health.js";
@@ -37,7 +37,14 @@ export function createApp(db: Db, { llm = llmFromEnv() }: { llm?: Llm | null } =
   app.get("/personas", async (c) => c.json((await db.select().from(s.personas)).map(({ id, name, role }) => ({ id, name, role }))));
   app.post("/demo/reset", async (c) => {
     if (locked(c.req.header("x-demo-key"))) return c.json({ error: "Reset needs the demo key." }, 401);
+    if ((await readSettings(db)).own && !(await body(c.req.raw, ConfirmBody)).success) return c.json({ error: "This would delete your own records. Confirm it in Setup." }, 409);
     await seedDb(db);
+    return c.json({ ok: true });
+  });
+  app.post("/demo/empty", async (c) => {
+    if (locked(c.req.header("x-demo-key"))) return c.json({ error: "Starting empty needs the demo key." }, 401);
+    if (!(await body(c.req.raw, ConfirmBody)).success) return c.json({ error: "Confirm that every record may be deleted." }, 400);
+    await emptyDb(db);
     return c.json({ ok: true });
   });
   app.post("/demo/ai-mode", async (c) => {
@@ -61,7 +68,7 @@ export function createApp(db: Db, { llm = llmFromEnv() }: { llm?: Llm | null } =
     const ai = { mode: settings.aiMode, configured: !!llm };
     const version = `${settings.epoch}:${settings.minutes}:${settings.aiMode}`;
     if (c.req.query("since") === version) return c.json({ unchanged: true });
-    return c.json({ version, minutes: settings.minutes, ai, rows: scopeRows(await loadRows(db), c.var.persona) });
+    return c.json({ version, minutes: settings.minutes, own: settings.own, ai, rows: scopeRows(await loadRows(db), c.var.persona) });
   });
 
   app.post("/commands", async (c) => {

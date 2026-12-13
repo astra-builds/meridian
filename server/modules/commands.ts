@@ -1,7 +1,7 @@
 /* One function decides every write. It reads the records, checks the persona
    and the rules, and returns the rows to add. It never writes itself, so the
-   transaction lives in one place (repo.ts). Records are only ever added; the one
-   update is marking a replaced decision. */
+   transaction lives in one place (repo.ts). Records are only ever added; what is
+   updated in place is an order's plan, a name on a list, and a replaced decision. */
 import type { Command } from "../../shared/commands.js";
 import { dayName, num } from "../domain/format.js";
 import { decisionOf, buyerAgreed, inputsChanged, type DecisionEffect } from "../domain/decision.js";
@@ -13,19 +13,18 @@ import { can, canSeeOrder, type Permission, type Persona } from "../domain/permi
 import { proseProblem } from "../domain/prose.js";
 import { checkReport } from "../domain/report.js";
 import type { Rows } from "../domain/rows.js";
+import { saveOrder } from "./orderEntry.js";
+import { fail, type Change, type Context, type Outcome } from "./outcome.js";
+import { removeSetup, saveSetup } from "./setup.js";
 
-export type Change = {
-  insert: Partial<Pick<Rows, "productionReports" | "materialEvents" | "figures" | "conditions" | "dispatchConfirmations" | "actions" | "events">>;
-  rejectActions: string[];
-};
-export type Failure = { status: 400 | 403 | 404 | 409; error: string };
-export type Outcome = ({ ok: true } & { change: Change }) | ({ ok: false } & Failure);
-export type Context = { today: string; at: string; newId: () => string };
-
-const fail = (error: string, status: Failure["status"] = 400): Outcome => ({ ok: false, status, error });
 const titleCase = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function execute(rows: Rows, persona: Persona, command: Command, { today, at, newId }: Context): Outcome {
+export function execute(rows: Rows, persona: Persona, command: Command, context: Context): Outcome {
+  const { today, at, newId } = context;
+  if (command.type === "order_create" || command.type === "order_edit") return saveOrder(rows, persona, command, context);
+  if (command.type === "setup") return saveSetup(rows, persona, command, context);
+  if (command.type === "remove") return removeSetup(rows, persona, command);
+
   const orderId = "po" in command
     ? rows.orders.find((o) => o.poNumber === command.po)?.id
     : rows.materialRequirements.find((r) => r.id === command.requirementId)?.orderId;
@@ -50,7 +49,7 @@ export function execute(rows: Rows, persona: Persona, command: Command, { today,
     case "report": {
       const { draft } = command;
       const line = rows.lines.find((l) => l.id === draft.lineId && l.factoryId === order.factoryId);
-      if (!line || (draft.stage === "sewing" ? !line.name.startsWith("Line ") : line.id !== `${order.factoryId}-${draft.stage}`)) return fail("That line does not work on this stage.");
+      if (line?.stage !== draft.stage) return fail("That line does not work on this stage.");
       const { errors, warnings, duplicate } = checkReport(rows, order, draft, today);
       if (errors.length) return fail(errors[0]);
       if (warnings.length && !command.unusual?.trim()) return fail("Give a reason for the unusual figure.");
@@ -131,7 +130,7 @@ export function execute(rows: Rows, persona: Persona, command: Command, { today,
       const names = colours.map((c) => c.colour);
       if (!names.length || Object.keys(command.quantities).sort().join() !== [...names].sort().join()) return fail("Enter a quantity for every colour.");
       for (const [colour, qty] of Object.entries(command.quantities)) {
-        const most = health.materials.find((m) => m.colour === colour)?.canMake ?? 0;
+        const most = health.materials.find((m) => m.colour === colour && m.canMake !== null)?.canMake ?? 0;
         if (qty > most) return fail(`${colour}: the fabric in hand is estimated to make at most ${num(most)}.`);
       }
       const total = Object.values(command.quantities).reduce((a, b) => a + b, 0);

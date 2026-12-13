@@ -99,12 +99,13 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
     if (!regular || !entered || rate === undefined) return make("overtime", [], null, "", { status: "conditional", notes: ["Working hours and the cost per line-hour have not been entered."], conditions: [] });
     const max = Math.min(entered, LEGAL_MAX_HOURS);
     const factor = max / regular;
+    const short = health.input.holds.cutting.now < health.input.remaining.cutting ? "fabric" : "material";
     const scaled = Object.fromEntries(Object.entries(health.input.rates).map(([k, v]) => [k, v * factor])) as typeof health.input.rates;
     const finish = projectFinish({ ...health.input, rates: scaled });
     if (!finish || finish > order.shipCutoff) {
       const unlimited = projectFinish({ ...health.input, rates: { cutting: 1e9, sewing: 1e9, finishing: 1e9, packing: 1e9 } });
       return impossible("overtime", !unlimited || unlimited > order.shipCutoff
-        ? `Extra hours cannot recover this: the missing fabric arrives too late for the ${cutoff} cut-off.`
+        ? `Extra hours cannot recover this: the missing ${short} arrives too late for the ${cutoff} cut-off.`
         : `Even at ${max} hours a day, packing finishes ${finish ? dayName(finish) : "too late"}, after the ${cutoff} cut-off.`);
     }
     const lines = new Set(rows.productionReports.filter((r) => r.orderId === order.id && r.stage === "sewing").map((r) => r.lineId)).size || 1;
@@ -169,6 +170,8 @@ export function snapshot(rows: Rows, order: Order, health: Health, option: Optio
   const { figures, conditions, confirmations } = inputsOf(rows, order);
   return {
     option: option.id,
+    /* What the buyer email says about the order itself. */
+    order: [order.buyerId, order.style, order.exFactoryDate].join(" · "),
     departures: option.departures,
     addedCost: option.addedCost,
     projected: health.projected.likely,

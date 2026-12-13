@@ -13,12 +13,11 @@ export function scopeRows(rows: Rows, persona: Persona): Rows {
   const mine = <T extends { orderId: string }>(list: T[]) => list.filter((x) => ids.has(x.orderId));
   const requirements = mine(rows.materialRequirements);
   const requirementIds = new Set(requirements.map((r) => r.id));
-  const shipments = mine(rows.shipments);
-  const shipmentIds = new Set(shipments.map((x) => x.id));
   const buyers = new Set(orders.map((o) => o.buyerId));
   return {
     ...rows,
-    buyers: rows.buyers.filter((b) => buyers.has(b.id)),
+    /* Anyone who enters orders picks from every buyer; the floor sees its own. */
+    buyers: floor ? rows.buyers.filter((b) => buyers.has(b.id)) : rows.buyers,
     orders,
     orderStages: mine(rows.orderStages),
     productionReports: mine(rows.productionReports),
@@ -28,8 +27,7 @@ export function scopeRows(rows: Rows, persona: Persona): Rows {
     figures: mine(rows.figures).filter((f) => !(floor && MONEY.has(f.name))),
     conditions: floor ? [] : mine(rows.conditions),
     dispatchConfirmations: mine(rows.dispatchConfirmations),
-    shipments,
-    shipmentMilestones: rows.shipmentMilestones.filter((m) => shipmentIds.has(m.shipmentId)),
+    shipments: mine(rows.shipments),
     events: mine(rows.events).filter((e) => !(floor && HIDDEN_FROM_FLOOR.has(e.type))),
     actions: floor ? [] : mine(rows.actions),
     settings: [],
