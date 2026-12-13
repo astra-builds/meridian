@@ -11,6 +11,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // keep every asset a file, so the Content-Security-Policy in vercel.json needs no data: fonts
   build: { assetsInlineLimit: 0 },
+  server: { proxy: { "/api": "http://localhost:8787" } },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

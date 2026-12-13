@@ -2,8 +2,7 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionValue, useMotionValueEvent, useScroll, useSpring, useTransform } from "framer-motion";
 import { useViewport } from "../lib";
 import { ChangesPanel, ExceptionsPanel, MaterialsPanel, NetworkPanel, OrdersPanel, ProductionPanel, ShipmentsPanel } from "./panels";
-import { ORDERS } from "../data";
-import { byUrgency } from "../scenario";
+import { ORDERS, byUrgency } from "../data";
 
 const SORTED = [...ORDERS].sort(byUrgency);
 
@@ -15,11 +14,11 @@ const STAGE_H = 980;
 const RECTS: R[] = [
   { k: "orders", x: 40, y: 100, w: 620, h: 400, node: <OrdersPanel orders={SORTED} />, title: "Orders", copy: "Sorted by urgency, so the orders about to slip sit at the top. Each shows four stage bars: cutting, sewing, finishing, packing.", from: [-500, -300, -400, -8] },
   { k: "network", x: 680, y: 100, w: 640, h: 400, node: <NetworkPanel />, title: "Factory network", copy: "Suppliers, factories and buyers in one graph. A delay is marked at the supplier that caused it.", from: [0, -420, -700, 6] },
-  { k: "production", x: 40, y: 520, w: 620, h: 420, node: <ProductionPanel />, title: "Production", copy: "Output against plan, as supervisors report it. Line 7 is at 74% of plan, on PO-2048.", from: [-420, 380, -500, 7] },
+  { k: "production", x: 40, y: 520, w: 620, h: 420, node: <ProductionPanel />, title: "Production", copy: "Output against plan, as the floor reports it. Line 7 is at 74% of plan, on PO-2048.", from: [-420, 380, -500, 7] },
   { k: "materials", x: 680, y: 520, w: 420, h: 420, node: <MaterialsPanel />, title: "Materials", copy: "What you have, what each order needs, and when the rest actually arrives.", from: [-100, 480, -800, -6] },
   { k: "shipments", x: 1120, y: 520, w: 320, h: 420, node: <ShipmentsPanel limit={3} />, title: "Shipments", copy: "Ex-factory, cargo cut-off and ETD for each order, and the projected date when one moves.", from: [260, 440, -600, 9] },
   { k: "changes", x: 1460, y: 520, w: 300, h: 420, node: <ChangesPanel />, title: "Operational changes", copy: "Changes to dates, quantities and status, newest first.", from: [520, 360, -450, -7] },
-  { k: "exceptions", x: 1340, y: 100, w: 420, h: 400, node: <ExceptionsPanel />, title: "Exceptions", copy: "The short list that needs a person to decide. The rest is on plan or being watched.", from: [520, -320, -500, 8] },
+  { k: "exceptions", x: 1340, y: 100, w: 420, h: 400, node: <ExceptionsPanel />, title: "Exceptions", copy: "The short list that needs a person. The rest is on plan or being watched.", from: [520, -320, -500, 8] },
 ];
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -135,7 +134,7 @@ export default function OperationalPicture({ onEnter }: { onEnter: (x: number, y
               {/* stage header */}
               <div className="mono absolute left-[40px] top-[40px] flex w-[1720px] items-center justify-between !text-[13px] text-ivory/60">
                 <span className="tracking-[0.3em] text-ivory">MERIDIAN · COMMAND CENTER</span>
-                <span>Mon 14 Dec · 09:41 · Dhaka · 4 factories · {ORDERS.length} orders · sample data</span>
+                <span>Mon 21 Dec · 09:41 · Dhaka · 4 factories · {ORDERS.length} orders · sample data</span>
               </div>
               <div className="absolute left-[40px] top-[72px] h-px w-[1720px] bg-ivory/15" />
               {RECTS.map((r, i) => (

@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useInView, useScroll, useTransform } from "fra
 
 import { OPTIONS as ALL_OPTIONS, PO } from "../data";
 
-const OPTIONS = ALL_OPTIONS[PO.id].list;
+const OPTIONS = ALL_OPTIONS;
 
 function Stage({ n, word, children, onActive, dimmed }: { n: string; word: string; children: ReactNode; onActive?: (a: boolean) => void; dimmed?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -78,7 +78,7 @@ export default function Loop() {
     setHold(0);
   };
 
-  const done = opt.done;
+  const done = [`Buyer email drafted from the approved figures`, `${PO.recordedBy} approves it and sends it from their own mail`, `Decision kept with the figures it was made on`];
 
   return (
     <section id="loop" data-theme="dark" ref={ref} className="relative bg-ink px-5 pb-10 pt-28 text-ivory md:px-8 md:pt-40">
@@ -88,7 +88,7 @@ export default function Loop() {
           <span className="text-amber">08</span> · From insight to action
         </p>
         <h2 className="display mt-8 max-w-[14ch] text-[clamp(2.8rem,8vw,7.6rem)] md:max-w-[18ch]">
-          From one WhatsApp message <em className="text-amber">to an approved decision.</em>
+          From one phone call <em className="text-amber">to an approved decision.</em>
         </h2>
         <p className="mt-6 max-w-md text-[1.05rem] leading-relaxed text-ivory/60">One loop, always in the same order, with a person at the one point that matters. Try it.</p>
 
@@ -99,21 +99,21 @@ export default function Loop() {
 
           <Stage n="01" word="Signal">
             <Card>
-              <p className="mono text-ivory/60">WhatsApp · {PO.contact} · {PO.supplier} · {PO.msgAt}</p>
-              <p className="display mt-2 text-[1.6rem] leading-tight">“{PO.message}”</p>
+              <p className="mono text-ivory/60">Phone · {PO.contact} · {PO.supplier} · {PO.recordedAt}</p>
+              <p className="display mt-2 text-[1.6rem] leading-tight">The last {PO.fabricShort} of olive now comes {PO.etaNow}.</p>
             </Card>
           </Stage>
 
-          <Stage n="02" word="Proposal">
+          <Stage n="02" word="Record">
             <Card>
-              <p className="mono text-ivory/60">Proposal for {PO.id} · confirmed by the merchandiser</p>
+              <p className="mono text-ivory/60">{PO.id} · recorded by {PO.recordedBy}, the merchandiser</p>
               <div className="mt-2 space-y-2 text-sm">
                 <p className="flex justify-between border-b hair-dark pb-2">
                   <span className="text-ivory/65">Shell fabric</span>
                   <span>{PO.fabricShort} still to arrive</span>
                 </p>
                 <p className="flex justify-between">
-                  <span className="text-ivory/65">Supplier ETA</span>
+                  <span className="text-ivory/65">Supplier promise</span>
                   <span className="text-ember">
                     {PO.etaWas} → {PO.etaNow}
                   </span>
@@ -135,26 +135,27 @@ export default function Loop() {
                 </div>
               </div>
               <p className="mt-3 text-sm text-ivory/70">
-                Ex-factory {PO.exf} → {PO.exfProj}. Cutting stops {PO.cuttingStops}, so Lines 5 to 7 run short of cut panels.
+                Ex-factory {PO.exf} → {PO.exfProj}. The booked vessel’s cut-off is {PO.cutoff}.
               </p>
             </Card>
           </Stage>
 
           <Stage n="04" word="Decision">
             <div className="max-w-md space-y-2">
-              <p className="mono text-ivory/60">Mitigation options · choose one</p>
+              <p className="mono text-ivory/60">Four options · the manager chooses one</p>
               {OPTIONS.map((o) => (
                 <button
                   key={o.id}
+                  disabled={!o.possible}
                   onClick={() => {
                     setChoice(o.id);
                     reset();
                   }}
-                  className={`block w-full border p-4 text-left transition-colors ${choice === o.id ? "border-amber bg-amber/10" : "hair-dark hover:bg-ivory/[0.04]"}`}
+                  className={`block w-full border p-4 text-left transition-colors disabled:opacity-45 ${choice === o.id ? "border-amber bg-amber/10" : "hair-dark hover:bg-ivory/[0.04]"}`}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[0.98rem]">{o.t}</span>
-                    <span className="mono whitespace-nowrap !text-[11px] text-ivory/60">{o.cost.split(" · ")[0]}</span>
+                    <span className="mono whitespace-nowrap !text-[11px] text-ivory/60">{o.cost}</span>
                   </div>
                   <p className="mt-1.5 text-[0.85rem] leading-snug text-ivory/65">{o.effect}</p>
                 </button>
@@ -166,7 +167,7 @@ export default function Loop() {
             <Card className="!max-w-md">
               <p className="mono text-ivory/60">Requires approval · Manager</p>
               <p className="display mt-2 text-[1.7rem] leading-tight">
-                {opt.t}, <span className="text-ivory/65">{opt.cost.split(" · ")[0]}</span>
+                {opt.t}, <span className="text-ivory/65">{opt.cost}</span>
               </p>
               <button
                 onPointerDown={start}
@@ -188,13 +189,13 @@ export default function Loop() {
                   <span>{approved ? "✓" : "●"}</span>
                 </span>
               </button>
-              <p className="mt-2 text-xs text-ivory/60">Meridian never executes a consequential action on its own.</p>
+              <p className="mt-2 text-xs text-ivory/60">Meridian never acts on its own, and it sends nothing.</p>
             </Card>
           </Stage>
 
           <Stage n="06" word="Action" dimmed={!approved}>
             <Card>
-              <p className="mono text-ivory/60">{approved ? "Executed (simulated)" : "Waiting for approval"}</p>
+              <p className="mono text-ivory/60">{approved ? "What happens next" : "Waiting for approval"}</p>
               <ul className="mt-3 space-y-2.5 text-sm">
                 {done.map((d, i) => (
                   <li key={d} className="flex items-center gap-3">

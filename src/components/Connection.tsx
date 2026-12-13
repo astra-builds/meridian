@@ -79,7 +79,7 @@ export default function Connection() {
             viewport={{ once: true }}
             transition={{ duration: 1, delay: 0.3 }}
           >
-            Meridian sits on top of the tools you already use and links each message, report and date to the order it affects.
+            Meridian sits on top of the tools you already use and links each supplier promise, floor report and date to the order it affects.
           </motion.p>
         </div>
 
@@ -208,11 +208,11 @@ export default function Connection() {
 }
 
 const STEPS = [
-  { k: "Supplier message", v: `“${PO.message}”`, c: "text-ink/70" },
-  { k: "Proposal", v: `${PO.id} · fabric ETA ${PO.etaWas} → ${PO.etaNow}`, c: "text-ink" },
-  { k: "Confirmed", v: "The merchandiser checks the proposal and confirms it", c: "text-ink" },
+  { k: "Phone call", v: `${PO.contact}: the last olive fabric now comes ${PO.etaNow}`, c: "text-ink/70" },
+  { k: "Record", v: `${PO.id} · promise ${PO.etaWas} → ${PO.etaNow}, the old one kept`, c: "text-ink" },
   { k: "Risk", v: `Ex-factory projected ${PO.exfProj} · Estimated`, c: "text-risk" },
-  { k: "Action", v: "Three options for the manager to approve", c: "text-[#9a5410]" },
+  { k: "Options", v: "Four ways out, each with its cost and conditions", c: "text-ink" },
+  { k: "Decision", v: "The manager approves one and the buyer email is drafted", c: "text-[#9a5410]" },
 ];
 
 function Pipeline() {
@@ -222,7 +222,7 @@ function Pipeline() {
         <div>
           <p className="mono text-ink/50">The same layer, one event at a time</p>
           <h3 className="display mt-4 text-[clamp(1.9rem,3.6vw,3.2rem)]">
-            A sentence becomes <em>a decision.</em>
+            A phone call becomes <em>a decision.</em>
           </h3>
         </div>
         <div className="relative grid gap-0 md:grid-cols-5">

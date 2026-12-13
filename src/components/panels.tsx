@@ -9,7 +9,7 @@ export const CCTheme = createContext<CCMode>("dark");
 export const useFgRGB = () => (useContext(CCTheme) === "light" ? "29,27,23" : "241,236,225");
 
 /* Light mode gets its own status set so Watch never reads as the brand amber. */
-const STATUS_COLOR_LIGHT: Record<Status, string> = { ok: "#3f6f45", warn: "#92620f", risk: "#c23a24" };
+const STATUS_COLOR_LIGHT: Record<Status, string> = { ok: "#335c39", warn: "#744b07", risk: "#a32a17" };
 export const useStatusColor = () => {
   const light = useContext(CCTheme) === "light";
   return (s: Status) => (light ? STATUS_COLOR_LIGHT[s] : STATUS_COLOR[s]);
@@ -39,7 +39,7 @@ export function Panel({ title, kicker, children, className = "", right }: { titl
     <section className={`cc-edge flex h-full flex-col overflow-hidden border hair-dark bg-coal text-ivory ${className}`}>
       <header className="flex items-center justify-between gap-3 border-b hair-dark px-4 py-2.5">
         <div className="flex min-w-0 items-baseline gap-3">
-          <h3 className="mono whitespace-nowrap text-ivory/90">{title}</h3>
+          <h2 className="mono whitespace-nowrap text-ivory/90">{title}</h2>
           {kicker && <span className="mono truncate !text-[11px] text-ivory/55">{kicker}</span>}
         </div>
         {right}
@@ -69,7 +69,7 @@ export function StageBars({ stages, color, tall }: { stages: Order["stages"]; co
    reads the same in the 5/12 Orders column and the wide Overview. The
    ex-factory column is the one a merchandiser scans first: the promised date,
    then days left, or the projected slip in the status colour. */
-const COLS = "grid-cols-[4.6rem_minmax(0,1fr)_5.4rem_5.6rem] @lg:grid-cols-[4.6rem_minmax(0,1fr)_5.4rem_4.6rem_5.6rem] @3xl:grid-cols-[4.6rem_minmax(0,1fr)_4.2rem_5.4rem_6rem_5.6rem]";
+const COLS = "grid-cols-[4.2rem_minmax(0,1fr)_4.9rem_4.9rem] @min-[19rem]:grid-cols-[4.6rem_minmax(0,1fr)_5.4rem_5.6rem] @lg:grid-cols-[4.6rem_minmax(0,1fr)_5.4rem_4.6rem_5.6rem] @3xl:grid-cols-[4.6rem_minmax(0,1fr)_4.2rem_5.4rem_6rem_5.6rem]";
 type Filter = "all" | Status;
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
@@ -80,7 +80,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 function ExfCell({ o }: { o: Order }) {
   const color = useStatusColor();
-  const left = daysUntil(o.exf);
+  const left = o.left ?? daysUntil(o.exf);
   const label = o.slip ? `Ex-factory ${o.exf}, projected ${o.slip} days late (estimated)` : `Ex-factory ${o.exf}, ${left} days left`;
   return (
     <span className="whitespace-nowrap font-mono text-[12px]" title={label}>
@@ -89,7 +89,7 @@ function ExfCell({ o }: { o: Order }) {
       {o.slip ? (
         <span aria-hidden style={{ color: color(o.status) }}>+{o.slip}d</span>
       ) : (
-        <span aria-hidden className="text-ivory/50">{left}d</span>
+        !o.shipped && <span aria-hidden className="text-ivory/50">{left}d</span>
       )}
     </span>
   );
@@ -105,7 +105,7 @@ export function OrdersPanel({ selected, onSelect, compact, tools, orders = ORDER
   const attention = orders.filter((o) => o.status !== "ok").length;
   const count = (f: Filter) => (f === "all" ? orders.length : orders.filter((o) => o.status === f).length);
   return (
-    <Panel title="Orders" kicker={`${orders.length} in flight`} right={<span className="mono whitespace-nowrap !text-[11px] text-ivory/60">{attention} need attention</span>}>
+    <Panel title="Orders" kicker={orders.length > 0 && orders.every((o) => o.shipped) ? `${orders.length} shipped` : `${orders.length} in flight`} right={<span className="mono whitespace-nowrap !text-[11px] text-ivory/60">{attention} need attention</span>}>
       {tools && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="mono flex flex-wrap gap-1" role="group" aria-label="Filter orders by status">
@@ -117,7 +117,7 @@ export function OrdersPanel({ selected, onSelect, compact, tools, orders = ORDER
                 className={`flex items-center gap-1.5 border px-2.5 py-1.5 !text-[11px] transition-colors ${filter === f.id ? "border-ivory bg-ivory text-ink" : "hair-dark text-ivory/65 hover:text-ivory"}`}
               >
                 {f.id !== "all" && <i aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: color(f.id) }} />}
-                {f.label} <span className="opacity-60">{count(f.id)}</span>
+                {f.label} <span>{count(f.id)}</span>
               </button>
             ))}
           </div>
@@ -164,7 +164,7 @@ export function OrdersPanel({ selected, onSelect, compact, tools, orders = ORDER
             <span className="hidden @lg:block">
               <StageBars stages={o.stages} color={color(o.status)} />
             </span>
-            <Chip s={o.status} small />
+            {o.shipped ? <span className="mono !text-[11px] text-ivory/60">Shipped</span> : <Chip s={o.status} small />}
           </button>
         ))}
         {tools && <p className="mono mt-3 !text-[10.5px] normal-case tracking-normal text-ivory/50">Ex-factory: promised date, then days left. +Nd: projected days late, Estimated.</p>}
@@ -187,79 +187,85 @@ const BUYERS = [
   { id: "Mareno", name: "Mareno" },
   { id: "Solstice", name: "Solstice" },
 ];
-const ROW = [70, 145, 220, 295];
+export type NetworkGraph = {
+  suppliers: string[];
+  factories: { id: string; name: string }[];
+  buyers: { id: string; name: string }[];
+  /** [supplier, factory, status] and [factory, buyer, status], by position. */
+  supplied: [number, number, Status][];
+  sold: [number, number, Status][];
+};
 
-export function NetworkPanel({ interactive, orders = ORDERS }: { interactive?: boolean; orders?: Order[] }) {
+/* The story's network. The product passes one built from its records. */
+const storyGraph = (orders: Order[]): NetworkGraph => {
+  const of = (po: string): Status => orders.find((o) => o.id === po)?.status ?? "ok";
+  return {
+    suppliers: SUPPLIERS,
+    factories: FACTORIES,
+    buyers: BUYERS,
+    supplied: [[0, 0, of("PO-2048") === "risk" ? "risk" : "ok"], [1, 0, "ok"], [1, 1, "ok"], [2, 2, "ok"], [3, 3, "ok"], [0, 3, "ok"]],
+    sold: [[0, 0, of("PO-2048")], [1, 1, of("PO-2051")], [2, 1, of("PO-2066")], [2, 2, "ok"], [1, 3, "ok"], [3, 2, "ok"]],
+  };
+};
+
+/* Four nodes keep the original spacing; other counts share the same height. */
+const rowsFor = (n: number) => (n === 1 ? [182] : Array.from({ length: n }, (_, i) => 70 + (i * 225) / (n - 1)));
+
+export function NetworkPanel({ interactive, orders = ORDERS, graph }: { interactive?: boolean; orders?: Order[]; graph?: NetworkGraph }) {
   const [hov, setHov] = useState<string | null>(null);
   const fg = useFgRGB();
   const color = useStatusColor();
   const nodeFill = useContext(CCTheme) === "light" ? "#e5dfd0" : "#0f0e0c";
   const edgeOk = `rgba(${fg},0.22)`;
-  const of = (po: string): Status => orders.find((o) => o.id === po)?.status ?? "ok";
   const worst = (factory: string): Status => {
     const s = orders.filter((o) => o.factory === factory).map((o) => o.status);
     return s.includes("risk") ? "risk" : s.includes("warn") ? "warn" : "ok";
   };
   const X = { s: 140, f: 300, b: 460 };
-  // supplier → factory and factory → buyer links; the story orders set their colour
-  const edgesSF: [number, number, Status][] = [
-    [0, 0, of("PO-2048") === "risk" ? "risk" : "ok"],
-    [1, 0, "ok"],
-    [1, 1, "ok"],
-    [2, 2, of("PO-2066")],
-    [3, 3, "ok"],
-    [0, 3, "ok"],
-  ];
-  const edgesFB: [number, number, Status][] = [
-    [0, 0, of("PO-2048")],
-    [1, 1, of("PO-2051")],
-    [2, 1, of("PO-2066")],
-    [2, 2, "ok"],
-    [1, 3, "ok"],
-    [3, 2, "ok"],
-  ];
+  const { suppliers, factories, buyers, supplied, sold } = graph ?? storyGraph(orders);
+  const rows = { s: rowsFor(suppliers.length), f: rowsFor(factories.length), b: rowsFor(buyers.length) };
   const stroke = (st: Status) => (st === "ok" ? edgeOk : color(st));
   const curve = (x1: number, y1: number, x2: number, y2: number) => `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
   const label = (id: string, base: number) => (hov === id ? "#f09a4d" : `rgba(${fg},${base})`);
   return (
-    <Panel title="Network" kicker="4 suppliers · 4 factories · 4 buyers">
+    <Panel title="Network" kicker={`${suppliers.length} ${suppliers.length === 1 ? "supplier" : "suppliers"} · ${factories.length} ${factories.length === 1 ? "factory" : "factories"} · ${buyers.length} ${buyers.length === 1 ? "buyer" : "buyers"}`}>
       <svg viewBox="0 0 600 350" className="h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Suppliers, factories and buyers, with delays marked where they start">
-        {edgesSF.map(([s, f, st], i) => (
-          <path key={"a" + i} d={curve(X.s, ROW[s], X.f, ROW[f])} fill="none" stroke={stroke(st)} strokeWidth={st === "risk" ? 1.8 : 1} className={st === "risk" ? "flow" : ""} />
+        {supplied.map(([s, f, st], i) => (
+          <path key={"a" + i} d={curve(X.s, rows.s[s], X.f, rows.f[f])} fill="none" stroke={stroke(st)} strokeWidth={st === "risk" ? 1.8 : 1} className={st === "risk" ? "flow" : ""} />
         ))}
-        {edgesFB.map(([f, b, st], i) => (
-          <path key={"b" + i} d={curve(X.f, ROW[f], X.b, ROW[b])} fill="none" stroke={stroke(st)} strokeWidth={st === "risk" ? 1.8 : 1} className={st === "risk" ? "flow" : ""} />
+        {sold.map(([f, b, st], i) => (
+          <path key={"b" + i} d={curve(X.f, rows.f[f], X.b, rows.b[b])} fill="none" stroke={stroke(st)} strokeWidth={st === "risk" ? 1.8 : 1} className={st === "risk" ? "flow" : ""} />
         ))}
-        {SUPPLIERS.map((id, i) => (
+        {suppliers.map((id, i) => (
           <g key={id} onMouseEnter={() => interactive && setHov(id)} onMouseLeave={() => setHov(null)}>
-            <rect x={X.s - 4} y={ROW[i] - 4} width="8" height="8" fill={nodeFill} stroke={`rgba(${fg},0.7)`} />
-            <text x={X.s - 12} y={ROW[i] + 4} textAnchor="end" className="mono" fill={label(id, 0.7)} style={{ fontSize: 11 }}>
+            <rect x={X.s - 4} y={rows.s[i] - 4} width="8" height="8" fill={nodeFill} stroke={`rgba(${fg},0.7)`} />
+            <text x={X.s - 12} y={rows.s[i] + 4} textAnchor="end" className="mono" fill={label(id, 0.7)} style={{ fontSize: 11 }}>
               {id.toUpperCase()}
             </text>
           </g>
         ))}
-        {FACTORIES.map((f, i) => {
+        {factories.map((f, i) => {
           const s = worst(f.name);
           return (
             <g key={f.id} onMouseEnter={() => interactive && setHov(f.id)} onMouseLeave={() => setHov(null)}>
-              <circle cx={X.f} cy={ROW[i]} r="9" fill={nodeFill} stroke={color(s)} strokeWidth="1.6" />
-              <circle cx={X.f} cy={ROW[i]} r="3" fill={color(s)} />
+              <circle cx={X.f} cy={rows.f[i]} r="9" fill={nodeFill} stroke={color(s)} strokeWidth="1.6" />
+              <circle cx={X.f} cy={rows.f[i]} r="3" fill={color(s)} />
               {s === "risk" && (
-                <circle cx={X.f} cy={ROW[i]} r="14" fill="none" stroke={color("risk")} strokeWidth="1">
+                <circle cx={X.f} cy={rows.f[i]} r="14" fill="none" stroke={color("risk")} strokeWidth="1">
                   <animate attributeName="r" values="10;22" dur="2s" repeatCount="indefinite" />
                   <animate attributeName="opacity" values="0.9;0" dur="2s" repeatCount="indefinite" />
                 </circle>
               )}
-              <text x={X.f} y={ROW[i] - 17} textAnchor="middle" className="mono" fill={label(f.id, 0.85)} style={{ fontSize: 11 }}>
+              <text x={X.f} y={rows.f[i] - 17} textAnchor="middle" className="mono" fill={label(f.id, 0.85)} style={{ fontSize: 11 }}>
                 {f.id.toUpperCase()}
               </text>
             </g>
           );
         })}
-        {BUYERS.map((b, i) => (
+        {buyers.map((b, i) => (
           <g key={b.id} onMouseEnter={() => interactive && setHov(b.id)} onMouseLeave={() => setHov(null)}>
-            <path d={`M${X.b},${ROW[i] - 5} L${X.b + 5},${ROW[i]} L${X.b},${ROW[i] + 5} L${X.b - 5},${ROW[i]}Z`} fill={nodeFill} stroke={`rgba(${fg},0.7)`} />
-            <text x={X.b + 12} y={ROW[i] + 4} className="mono" fill={label(b.id, 0.7)} style={{ fontSize: 11 }}>
+            <path d={`M${X.b},${rows.b[i] - 5} L${X.b + 5},${rows.b[i]} L${X.b},${rows.b[i] + 5} L${X.b - 5},${rows.b[i]}Z`} fill={nodeFill} stroke={`rgba(${fg},0.7)`} />
+            <text x={X.b + 12} y={rows.b[i] + 4} className="mono" fill={label(b.id, 0.7)} style={{ fontSize: 11 }}>
               {b.id.toUpperCase()}
             </text>
           </g>
@@ -275,11 +281,11 @@ export function NetworkPanel({ interactive, orders = ORDERS }: { interactive?: b
 }
 
 /* ---------------- Production ---------------- */
-export function ProductionPanel({ lines = LINES, unit = "Dhaka · Unit 3" }: { lines?: typeof LINES; unit?: string }) {
+export function ProductionPanel({ lines = LINES, unit = "Dhaka · Unit 3", when }: { lines?: typeof LINES; unit?: string; when?: string }) {
   const fg = useFgRGB();
   const color = useStatusColor();
   return (
-    <Panel title="Production" kicker={`${unit} · today`} right={<span className="mono whitespace-nowrap !text-[11px] text-ivory/55">Reported 09:12</span>}>
+    <Panel title="Production" kicker={when ? unit : `${unit} · today`} right={<span className="mono whitespace-nowrap !text-[11px] text-ivory/55">{when ?? "Reported 09:12"}</span>}>
       <div className="flex h-full flex-col justify-between gap-2.5">
         {lines.map((l) => (
           <div key={l.id} className="grid grid-cols-[1.8rem_1fr_3.2rem_4.6rem] items-center gap-2">
@@ -294,7 +300,7 @@ export function ProductionPanel({ lines = LINES, unit = "Dhaka · Unit 3" }: { l
             <span className="mono truncate !text-[11px] text-ivory/55">{l.order}</span>
           </div>
         ))}
-        <p className="mono !text-[11px] text-ivory/55">Output against plan · | marks the plan</p>
+        {lines.length === 0 ? <p className="text-[13px] text-ivory/60">No sewing reported for this day.</p> : <p className="mono !text-[11px] text-ivory/55">Output against plan · | marks the plan</p>}
       </div>
     </Panel>
   );
@@ -384,10 +390,10 @@ export function ExceptionsPanel({ onOpen, exceptions = EXCEPTIONS }: { onOpen?: 
 }
 
 /* ---------------- Changes feed ---------------- */
-export function ChangesPanel({ changes = CHANGES }: { changes?: Change[] }) {
+export function ChangesPanel({ changes = CHANGES, kicker = "Today · newest first" }: { changes?: Change[]; kicker?: string }) {
   const color = useStatusColor();
   return (
-    <Panel title="Changes" kicker="Today · newest first">
+    <Panel title="Changes" kicker={kicker}>
       <div className="flex h-full flex-col gap-2 overflow-hidden">
         {changes.length === 0 && <p className="text-[13px] text-ivory/60">No changes today.</p>}
         {changes.slice(0, 7).map((c, i) => (

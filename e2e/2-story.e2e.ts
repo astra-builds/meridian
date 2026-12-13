@@ -1,0 +1,71 @@
+/* The demo, as a presenter would click it, with the manager watching in a second window. */
+import { expect, test } from "@playwright/test";
+import { lookAs, menu, post, said, signIn } from "./helpers";
+
+test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, context }) => {
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Today");
+  await post(page, "/demo/reset");
+  await page.reload();
+  const boss = await context.newPage();
+  await boss.goto("/app");
+  await lookAs(boss, "Manager");
+
+  await lookAs(page, "Operator");
+  await page.getByLabel("Good pieces").fill("18500");
+  await expect(page.getByRole("alert")).toContainText("above the order's 18,000");
+  await expect(page.getByRole("button", { name: "Save report" })).toBeDisabled();
+  await page.getByLabel("Good pieces").fill("1850");
+  await page.getByRole("button", { name: "Save report" }).click();
+  await said(page, "Report saved");
+
+  await lookAs(page, "Merchandiser");
+  await menu(page, "Materials");
+  await page.getByRole("button", { name: /twill · Olive/ }).click();
+  await page.getByLabel("Arrives on").fill("2026-12-28");
+  await page.getByRole("button", { name: "Save promise" }).click();
+  await said(page, "Supplier promise recorded");
+  await expect(boss.getByRole("button", { name: /Choose how to ship this order/ })).toBeVisible({ timeout: 8000 });
+
+  await page.goto("/app/order/PO-2048");
+  await expect(page.getByText("+6 days")).toBeVisible();
+  await page.getByLabel("Letter of credit allows partial shipment").selectOption("confirmed");
+  await said(page, "Condition recorded");
+  await expect(page.getByLabel("Packing assortment allows a split")).toBeEnabled();
+  await page.getByLabel("Packing assortment allows a split").selectOption("confirmed");
+  await expect(page.getByText(/Not yet confirmed: packing/)).toHaveCount(0);
+
+  await lookAs(page, "Operator");
+  await page.goto("/app/order/PO-2048");
+  await expect(page.getByRole("main")).not.toContainText("$");
+  for (const [colour, pieces] of [["Olive", "6250"], ["Navy", "5750"], ["Black", "3500"]]) await page.getByLabel(new RegExp(`^${colour}`)).fill(pieces);
+  await page.getByRole("button", { name: "Confirm quantities" }).click();
+  await said(page, "Ready quantity confirmed");
+
+  await boss.getByRole("button", { name: /Choose how to ship this order/ }).click();
+  const split = boss.getByRole("article").filter({ has: boss.getByRole("heading", { name: "Split the shipment" }) });
+  await expect(split).toContainText("+$8,000");
+  await split.getByRole("button", { name: "Approve: propose to buyer" }).click();
+  await said(boss, "Split the shipment approved");
+
+  await lookAs(page, "Merchandiser");
+  await page.goto("/app/order/PO-2048");
+  const decision = page.getByRole("region", { name: "Decision" });
+  await expect(decision).toContainText("2,500 pieces · by air");
+  await expect(decision).not.toContainText("$");
+  await page.getByRole("button", { name: "Approve this email" }).click();
+  await said(page, /Email approved/);
+  await page.getByLabel("What they said").fill("Agreed by phone");
+  await page.getByRole("button", { name: /They agreed/ }).click();
+  await said(page, /Rebooked/);
+  await expect(page.getByText("No rule has fired.", { exact: false })).toBeVisible();
+});
+
+test("the server going away is said plainly, and the screen recovers", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Today");
+  await page.route("**/api/**", (route) => route.abort());
+  await expect(page.getByRole("alert")).toContainText("Not updating", { timeout: 20_000 });
+  await page.unroute("**/api/**");
+  await expect(page.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
+});

@@ -18,52 +18,52 @@ type Msg = {
 
 const MSGS: Msg[] = [
   {
-    tab: "Supplier · Fabric",
-    from: "Rashid",
-    org: "Alba Fabrics",
-    channel: "WhatsApp",
+    tab: "Supplier promise",
+    from: "Nadia",
+    org: "Merchandiser",
+    channel: "Heard by phone",
     time: "09:41",
     thread: "PO-2048",
-    parts: [{ t: "Sir, " }, { t: "remaining fabric", e: "issue" }, { t: " " }, { t: "Thursday", e: "timing" }, { t: "." }],
+    parts: [{ t: "Alba says the " }, { t: "last 4,000 m of olive", e: "issue" }, { t: " now comes " }, { t: "Monday the 28th", e: "timing" }, { t: "." }],
     rows: {
       po: { label: "Order", value: PO.id, sub: `${PO.buyer} · 18,000 pcs` },
-      issue: { label: "Material delay", value: `Shell fabric · ${PO.fabricShort}`, sub: "Balance not yet shipped" },
-      timing: { label: "ETA change", value: `${PO.etaWas.slice(0, 6)} → ${PO.etaNow}`, sub: `“Thursday” read as ${PO.etaNow}` },
+      issue: { label: "Promise revised", value: `Olive twill · ${PO.fabricShort}`, sub: "The earlier promise is kept" },
+      timing: { label: "New date", value: `${PO.etaWas.slice(4)} → ${PO.etaNow}`, sub: `Needed by ${PO.etaWas}` },
       risk: { label: "Projected slip", value: `+${PO.slip} days · Estimated`, sub: `Ex-factory ${PO.exf} → ${PO.exfProj}` },
     },
-    route: "Merchandiser confirms",
+    route: "rules recompute the order",
   },
   {
-    tab: "Supplier · Laundry",
-    from: "Imran",
-    org: "Pearl Laundry",
-    channel: "WhatsApp",
-    time: "08:55",
-    thread: "PO-2066",
-    parts: [{ t: "Our " }, { t: "dryer is down", e: "issue" }, { t: ". Back in " }, { t: "two days, maybe three", e: "timing" }, { t: "." }],
+    tab: "Floor report",
+    from: "Jahid",
+    org: "Operator",
+    channel: "Daily sheet",
+    time: "18:00",
+    thread: "PO-2048",
+    parts: [{ t: "Line 7 sewed " }, { t: "740 good pieces", e: "issue" }, { t: " on " }, { t: "Sunday the 20th", e: "timing" }, { t: "." }],
     rows: {
-      po: { label: "Order", value: "PO-2066", sub: "Halden & Co · 12,600 pcs" },
-      issue: { label: "Capacity loss", value: "Washing · dryer 2 offline", sub: "≈ 3,800 pcs / day" },
-      timing: { label: "Delay", value: "2 to 3 days", sub: "Supplier’s estimate" },
-      risk: { label: "Washing buffer", value: "1 day or less", sub: "Was 3 days before the outage" },
+      po: { label: "Order", value: PO.id, sub: "Sewing · Lines 5 to 7" },
+      issue: { label: "Against plan", value: "740 of 1,000", sub: "Line 7" },
+      timing: { label: "Reported", value: "20 Dec · 18:00", sub: "Entered once, by the person who compiles the sheet" },
+      risk: { label: "Sewing", value: "14% behind plan", sub: "12,960 of 15,000 to date" },
     },
-    route: "Merchandiser confirms",
+    route: "rules recompute the order",
   },
   {
-    tab: "Buyer · Fit",
-    from: "Anika",
-    org: "Halden & Co",
-    channel: "Email",
-    time: "Sun 07:40",
-    thread: "PO-2051",
-    parts: [{ t: "Please " }, { t: "confirm the fit change", e: "issue" }, { t: " is in " }, { t: "the next sample", e: "timing" }, { t: "." }],
+    tab: "Fabric arrival",
+    from: "Jahid",
+    org: "Operator",
+    channel: "Store",
+    time: "09:57",
+    thread: "PO-2048",
+    parts: [{ t: "Store received " }, { t: "4,000 m of olive", e: "issue" }, { t: " " }, { t: "this morning", e: "timing" }, { t: "." }],
     rows: {
-      po: { label: "Order", value: "PO-2051", sub: "Halden & Co · 32,400 pcs" },
-      issue: { label: "Buyer request", value: "Fit change · sample 3", sub: "Needs written confirmation" },
-      timing: { label: "Waiting", value: "26 h", sub: "No reply sent yet" },
-      risk: { label: "Sewing start", value: "3 lines wait", sub: "Starts after the fit confirmation" },
+      po: { label: "Order", value: PO.id, sub: "Shell fabric · olive twill" },
+      issue: { label: "Received", value: "14,000 of 14,000 m", sub: "A new record beside the promise" },
+      timing: { label: "Recorded", value: "21 Dec", sub: "With who and when" },
+      risk: { label: "Material risk", value: "Cleared", sub: "The order is projected again" },
     },
-    route: "Merchandiser",
+    route: "rules recompute the order",
   },
 ];
 
@@ -168,14 +168,14 @@ export default function Communication() {
       <div className="weave-light pointer-events-none absolute inset-0 opacity-70" />
       <div className="relative mx-auto max-w-[1280px]">
         <p className="mono text-ink/50">
-          <span className="text-amber">05</span> · Communication becomes operational data
+          <span className="text-amber">05</span> · A record becomes operational data
         </p>
         <div className="mt-8 grid gap-8 lg:grid-cols-[1.6fr_1fr] lg:items-end">
           <h2 className="display text-[clamp(2.6rem,7.4vw,6.8rem)]">
-            A supplier’s message often means <em className="text-amber">a date has moved.</em>
+            One phone call often means <em className="text-amber">a date has moved.</em>
           </h2>
           <p className="max-w-sm text-[1.05rem] leading-relaxed text-ink/70">
-            Suppliers and buyers already tell you what is changing. Meridian reads the message, finds the order it refers to and proposes an update for a person to confirm.
+            The people who already hear it type it into a short form. Code works out which order moves, by how much, and keeps the record behind every figure.
           </p>
         </div>
 
@@ -217,7 +217,7 @@ export default function Communication() {
                   ref={reg("src-po")}
                   className={`mono ml-auto border px-2 py-1 !text-[9.5px] transition-colors duration-500 ${stage >= 1 ? "border-amber bg-amber/15 text-ink" : "border-ink/20 text-ink/40"}`}
                 >
-                  thread · {msg.thread}
+                  order · {msg.thread}
                 </span>
               </div>
               <div className="relative px-5 pb-8 pt-7 md:px-7">
@@ -261,8 +261,8 @@ export default function Communication() {
                 )}
               </div>
               <div className="mono flex items-center justify-between border-t border-ink/15 px-4 py-2.5 !text-[9.5px] text-ink/45">
-                <span>Unstructured · free text</span>
-                <span>{stage >= 1 ? "Reading…" : "Received"}</span>
+                <span>One short form</span>
+                <span>{stage >= 1 ? "Saved" : "Entering…"}</span>
               </div>
             </div>
           </div>
@@ -275,9 +275,9 @@ export default function Communication() {
               <div className="flex items-center justify-between border-b hair-dark px-5 py-3">
                 <span className="mono flex items-center gap-2 text-ivory/80">
                   <span className={`h-1.5 w-1.5 rounded-full bg-amber ${stage >= 2 && stage < 6 ? "pulse-dot" : ""}`} />
-                  Proposal
+                  Computed by code
                 </span>
-                <span className="mono text-ivory/40">{stage >= 6 ? "Proposal ready" : stage >= 2 ? "Reading…" : "Waiting"}</span>
+                <span className="mono text-ivory/40">{stage >= 6 ? "Order updated" : stage >= 2 ? "Calculating…" : "Waiting"}</span>
               </div>
               <div>
                 {KEYS.map((k) => {
@@ -293,8 +293,8 @@ export default function Communication() {
                               <p className="mono" style={{ color: k === "risk" ? "#ef5a43" : "#f09a4d" }}>
                                 {r.label}
                               </p>
-                              {k === "risk" && <span className="mono !text-[9px] text-ivory/45">Inferred</span>}
-                              {k === "po" && <span className="mono !text-[9px] text-ivory/45">Matched from thread</span>}
+                              {k === "risk" && <span className="mono !text-[9px] text-ivory/45">Computed</span>}
+                              {k === "po" && <span className="mono !text-[9px] text-ivory/45">Chosen on the form</span>}
                             </div>
                             <p className="display mt-1 text-[clamp(1.5rem,2.4vw,2.1rem)] leading-none">{r.value}</p>
                             <p className="mt-1 text-[0.8rem] text-ivory/50">{r.sub}</p>
@@ -314,13 +314,13 @@ export default function Communication() {
                 <AnimatePresence mode="wait">
                   {stage >= 6 ? (
                     <motion.span key="d" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                      1 message → 4 facts · routed to {msg.route}
+                      1 entry → 4 facts · {msg.route}
                     </motion.span>
                   ) : (
-                    <span key="w">Waiting to read</span>
+                    <span key="w">Waiting to save</span>
                   )}
                 </AnimatePresence>
-                <span className="text-amber">{stage >= 6 ? "Ready for review" : ""}</span>
+                <span className="text-amber">{stage >= 6 ? "Kept as evidence" : ""}</span>
               </div>
             </div>
           </div>

@@ -8,13 +8,13 @@ type Sig = { id: string; tag: string; title: string; detail: string; src: string
 const SIGNALS: Sig[] = [
   { id: "prod", tag: "Production", title: "Production behind pace", detail: "Line 7 · 74% of plan, third day running", src: "Line report", at: 0.1, ox: 70, rot: -1.8, role: "Consequence" },
   { id: "fabric", tag: "Material", title: "Fabric short for cutting", detail: `${PO.fabricShort} still to arrive · cutting stops ${PO.cuttingStops}`, src: "Store report", at: 0.28, ox: -90, rot: 1.4, role: "Consequence" },
-  { id: "eta", tag: "Supplier", title: "Supplier ETA changed", detail: `${PO.etaWas} → ${PO.etaNow} · ${PO.supplier}`, src: "WhatsApp · Rashid", at: 0.44, ox: 110, rot: -1.1, role: "Root cause" },
+  { id: "eta", tag: "Supplier", title: "Supplier promise moved", detail: `${PO.etaWas} → ${PO.etaNow} · ${PO.supplier}`, src: "Phone · recorded by Nadia", at: 0.44, ox: 110, rot: -1.1, role: "Root cause" },
   { id: "ship", tag: "Shipment", title: "Ex-factory projected late", detail: `${PO.exf} → ${PO.exfProj} · +${PO.slip} days · Estimated`, src: "Computed from the three above", at: 0.6, ox: -60, rot: 1.9, role: "Impact" },
 ];
 const CAUSAL = ["eta", "fabric", "prod", "ship"];
 
 const STATUS = [
-  { k: "ok", label: "On track", color: "#6f9a74" },
+  { k: "ok", label: "On track", color: "#55805a" },
   { k: "warn", label: "Watch", color: "#e8892f" },
   { k: "risk", label: "At risk", color: "#e5452c" },
 ];
@@ -75,7 +75,7 @@ export default function Risk() {
   const fg = useTransform(p, [0, 0.5, 0.6], ["#0f0e0c", "#0f0e0c", "#f1ece1"]);
   const slipV = useTransform(p, [0, 0.22, 0.3, 0.5, 0.64, 0.74], [0, 0, 1, 2, 3, PO.slip]);
   const slip = useTransform(slipV, (v) => `+${Math.round(v)}`);
-  const markerLeft = useTransform(slipV, (v) => `${10 + v * 20}%`);
+  const markerLeft = useTransform(slipV, (v) => `${10 + (v / PO.slip) * 80}%`);
 
   const st = STATUS[status];
   const ordered = causal ? CAUSAL.map((id) => SIGNALS.find((s) => s.id === id)!) : SIGNALS;
@@ -90,12 +90,12 @@ export default function Risk() {
           {/* left — status */}
           <div className="relative flex flex-col lg:justify-between lg:py-6">
             <div>
-              <p className="mono opacity-55">
+              <p className="mono opacity-75">
                 <span className="text-amber">04</span> · See what’s at risk
               </p>
               <div className="mt-4 flex items-end gap-5 md:mt-8">
                 <div>
-                  <p className="mono opacity-55">Purchase order</p>
+                  <p className="mono opacity-75">Purchase order</p>
                   <p className="display whitespace-nowrap text-[clamp(2rem,5vw,4.4rem)] leading-none">PO-2048</p>
                 </div>
                 <div className="pb-1">
@@ -148,7 +148,7 @@ export default function Risk() {
                   </motion.p>
                 ) : (
                   <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mono max-w-xs opacity-55">
-                    {shown === 0 ? "Everything looks fine." : shown < 4 ? "Signals arrive one at a time. Each looks like its own problem." : "Four systems report four problems. All four trace back to one supplier message."}
+                    {shown === 0 ? "Everything looks fine." : shown < 4 ? "Signals arrive one at a time. Each looks like its own problem." : "Four systems report four problems. All four trace back to one supplier promise."}
                   </motion.p>
                 )}
               </AnimatePresence>
@@ -168,7 +168,7 @@ export default function Risk() {
                 ))}
               </AnimatePresence>
               {shown === 0 && (
-                <div className="mono cc-line border border-dashed p-5 opacity-50">No exceptions</div>
+                <div className="mono cc-line border border-dashed p-5 opacity-75">No exceptions</div>
               )}
             </div>
             <AnimatePresence>
