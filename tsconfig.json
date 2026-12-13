@@ -27,5 +27,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "api", "server", "shared", "vite.config.ts", "drizzle.config.ts"]
+  "include": ["src", "api", "server", "shared", "e2e", "playwright.config.ts", "vite.config.ts", "drizzle.config.ts"]
 }

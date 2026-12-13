@@ -2,7 +2,7 @@
   "name": "meridian",
   "private": true,
   "version": "0.1.0",
-  "description": "Meridian: the operations coordination layer for garment manufacturing.",
+  "description": "Meridian: an order-risk and decision desk for garment manufacturing.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -11,12 +11,15 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "e2e": "playwright test",
     "check": "tsc --noEmit && vitest run && vite build",
     "ai:warm": "tsx server/ai/warm.ts",
     "db:generate": "drizzle-kit generate",
     "demo": "vite build && NODE_ENV=production tsx server/node.ts",
     "account": "tsx server/db/account.ts",
     "account:remote": "tsx --env-file=.env.turso server/db/account.ts",
+    "db:migrate": "tsx server/db/migrate.ts",
+    "db:migrate:remote": "tsx --env-file=.env.turso server/db/migrate.ts",
     "db:reset": "tsx server/db/reset.ts",
     "db:remote": "tsx --env-file=.env.turso server/db/reset.ts"
   },
@@ -36,6 +39,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.1.17",
     "@types/node": "22.19.17",
     "@types/react": "19.2.7",
@@ -43,6 +48,7 @@
     "@vitejs/plugin-react": "5.1.1",
     "concurrently": "10.1.0",
     "drizzle-kit": "0.31.11",
+    "playwright-core": "1.65.2",
     "tailwindcss": "4.1.17",
     "tsx": "4.23.15",
     "typescript": "5.9.3",

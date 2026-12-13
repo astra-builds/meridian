@@ -21,3 +21,6 @@ Thumbs.db
 .idea/
 *.log
 .vercel
+
+# browser tests
+.e2e
