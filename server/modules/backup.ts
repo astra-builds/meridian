@@ -1,13 +1,17 @@
 /* A whole copy of the company's records, and putting one back. Accounts,
    passwords and sessions are never in it. */
-import { gunzipSync, gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { gunzip, gzipSync } from "node:zlib";
 import { getTableColumns, inArray, notInArray } from "drizzle-orm";
 import { z } from "zod";
+import { CONDITION_KINDS } from "../../shared/enums.js";
 import type { Db } from "../db/client.js";
 import * as s from "../db/schema.js";
 import { MINUTES_PER_ACTION } from "../domain/clock.js";
 import type { Rows } from "../domain/rows.js";
 import { loadRows, readSettings } from "./repo.js";
+
+const unzip = promisify(gunzip);
 
 /* Parents before children, so every reference exists when it is needed. */
 const TABLES = {
@@ -18,7 +22,36 @@ const TABLES = {
 type Name = keyof typeof TABLES;
 const NAMES = Object.keys(TABLES) as Name[];
 
-const Backup = z.object({ format: z.literal("meridian-backup"), version: z.literal(1), own: z.boolean(), minutes: z.number().int().min(0), tables: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))) });
+const Backup = z.object({ format: z.literal("meridian-backup"), version: z.literal(1), own: z.boolean(), minutes: z.number().int().min(0).max(1_000_000_000), tables: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))) });
+
+const IsoDate = z.string().refine(
+  (v) => /^20[2-9]\d-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v),
+);
+const OptionActionEffect = z.object({
+  inputs: z.object({
+    option: z.enum(["overtime", "air", "split", "next_vessel"]),
+    title: z.string().min(1),
+    buyer: z.enum(CONDITION_KINDS).nullable(),
+    order: z.string(),
+    departures: z.array(z.object({ qty: z.number().int().min(0), how: z.string(), date: IsoDate })).min(1),
+    addedCost: z.number().finite().nullable(),
+    projected: IsoDate.nullable(),
+    figures: z.array(z.string()),
+    conditions: z.array(z.string()),
+    confirmations: z.array(z.string()),
+  }),
+});
+const EmailActionEffect = z.object({ decisionId: z.string().min(1), opening: z.string().nullable() });
+const DATE_COLUMNS: Partial<Record<Name, Set<string>>> = {
+  holidays: new Set(["date"]),
+  orders: new Set(["exFactoryDate", "shipCutoff"]),
+  orderStages: new Set(["plannedStart", "plannedEnd"]),
+  productionReports: new Set(["reportDate"]),
+  materialRequirements: new Set(["needBy"]),
+  materialEvents: new Set(["date"]),
+  shipments: new Set(["bookingCutoff", "etd", "restBy", "nextBookingCutoff", "nextEtd"]),
+  departures: new Set(["date"]),
+};
 
 export async function takeBackup(db: Db, now: number) {
   const [rows, { own, minutes }] = [await loadRows(db), await readSettings(db, now)];
@@ -29,6 +62,7 @@ export async function takeBackup(db: Db, now: number) {
 /** What is wrong with the rows of one table, against its columns. */
 function wrong(name: Name, rows: Record<string, unknown>[]) {
   const columns = getTableColumns(TABLES[name]) as Record<string, { notNull: boolean; hasDefault: boolean; dataType: string; enumValues?: string[] }>;
+  const dates = DATE_COLUMNS[name];
   for (const row of rows) {
     const extra = Object.keys(row).find((key) => !columns[key]);
     if (extra) return `${name} has an unknown column, ${extra}`;
@@ -36,8 +70,26 @@ function wrong(name: Name, rows: Record<string, unknown>[]) {
       const value = row[key];
       if (value == null) {
         if (column.notNull && !column.hasDefault) return `${name} is missing ${key}`;
-      } else if (column.dataType !== "json" && typeof value !== column.dataType) return `${name} has a wrong ${key}`;
-      else if (column.enumValues?.length && !column.enumValues.includes(value as string)) return `${name} has an unknown ${key}`;
+        continue;
+      }
+      if (column.dataType !== "json" && typeof value !== column.dataType) return `${name} has a wrong ${key}`;
+      if (typeof value === "number" && !Number.isFinite(value)) return `${name} has a wrong ${key}`;
+      if (column.enumValues?.length && !column.enumValues.includes(value as string)) return `${name} has an unknown ${key}`;
+      if (dates?.has(key) && (typeof value !== "string" || !IsoDate.safeParse(value).success)) return `${name} has a wrong ${key}`;
+      if (name === "orders" && key === "qty" && (!Number.isInteger(value) || (value as number) < 1)) return `${name} has a wrong ${key}`;
+      if (name === "orderStages" && (key === "dailyPlan" || key === "targetQty") && (!Number.isInteger(value) || (value as number) < 1)) return `${name} has a wrong ${key}`;
+      if (name === "orderColours" && key === "qty" && (!Number.isInteger(value) || (value as number) < 1)) return `${name} has a wrong ${key}`;
+      if (name === "productionReports" && (key === "good" || key === "reject" || key === "rework") && (value as number) < 0) return `${name} has a wrong ${key}`;
+      if (name === "productionReports" && key === "downtimeMin" && ((value as number) < 0 || (value as number) > 1440)) return `${name} has a wrong ${key}`;
+      if (name === "materialRequirements" && key === "requiredQty" && (value as number) <= 0) return `${name} has a wrong ${key}`;
+      if ((name === "materialEvents" || name === "dispatchConfirmations" || name === "departures") && key === "qty" && (value as number) < 0) return `${name} has a wrong ${key}`;
+      if (name === "figures" && key === "value" && (value as number) <= 0) return `${name} has a wrong ${key}`;
+    }
+    if (name === "events" && row.data != null && (typeof row.data !== "object" || Array.isArray(row.data))) return "events has a wrong data";
+    if (name === "actions") {
+      if (row.kind !== "option" && row.kind !== "buyer_email") return "actions has an unknown kind";
+      if (row.kind === "option" && !OptionActionEffect.safeParse(row.effect).success) return "actions has a wrong effect";
+      if (row.kind === "buyer_email" && !EmailActionEffect.safeParse(row.effect).success) return "actions has a wrong effect";
     }
   }
   return null;
@@ -47,7 +99,7 @@ function wrong(name: Name, rows: Record<string, unknown>[]) {
 export async function restoreBackup(db: Db, file: Uint8Array, actorId: string): Promise<string | null> {
   let parsed;
   try {
-    parsed = Backup.safeParse(JSON.parse(gunzipSync(file, { maxOutputLength: 200 * 1024 * 1024 }).toString("utf8")));
+    parsed = Backup.safeParse(JSON.parse((await unzip(file, { maxOutputLength: 25 * 1024 * 1024 })).toString("utf8")));
   } catch {
     return "That file is not a Meridian backup.";
   }

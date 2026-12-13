@@ -12,13 +12,17 @@ export function makeCalendar(holidays: Iterable<string>) {
   const isWorkingDay = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() !== 5 && !off.has(date);
   const nextWorkingDay = (date: string) => {
     let d = date;
-    while (!isWorkingDay(d)) d = addDays(d, 1);
+    for (let steps = 0; !isWorkingDay(d); steps++) {
+      if (steps >= 3660) throw new RangeError("No working day found in range.");
+      d = addDays(d, 1);
+    }
     return d;
   };
   /** Moves n working days forward, or back when n is negative. */
   const addWorkingDays = (date: string, n: number) => {
+    if (!Number.isFinite(n)) throw new RangeError("Working day offset must be finite.");
     let d = date;
-    for (let left = Math.abs(n); left > 0; ) {
+    for (let left = Math.trunc(Math.abs(n)); left > 0; ) {
       d = addDays(d, Math.sign(n));
       if (isWorkingDay(d)) left--;
     }

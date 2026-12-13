@@ -3,7 +3,7 @@ import { STAGE_KEYS } from "../../shared/enums.js";
 import type { Calendar } from "./calendar.js";
 
 /** Working days a stage takes at its daily output. */
-export const stageDays = (qty: number, daily: number) => Math.ceil(qty / daily);
+export const stageDays = (qty: number, daily: number) => Math.ceil(qty / Math.max(1, daily));
 export const stageEnd = ({ addWorkingDays }: Calendar, start: string, qty: number, daily: number) => addWorkingDays(start, stageDays(qty, daily) - 1);
 
 const LEAD = { cutting: 6, sewing: 3, finishing: 1, packing: 0 };
