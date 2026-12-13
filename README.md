@@ -4,7 +4,7 @@ Meridian is an order-risk and decision desk for garment manufacturing. From floo
 
 This repository holds two things: a scrolling story that follows one order (PO-2048), and the product at `/app`, built during the window that opened on 11 December 2026 at 12:00. The product runs on an API and a database (SQLite locally, Turso when deployed).
 
-Live mockup from Round 1: https://meridian-bay-seven.vercel.app (the earlier concept, with supplier messages and a buyer view that are no longer part of the product).
+Live: https://meridian-bay-seven.vercel.app. The story is open to everyone; the product at `/app` needs an account.
 
 ## Try the demo
 
@@ -38,7 +38,7 @@ To use your own records instead of the sample, switch to Manager, open **Setup**
 ## Accounts and backups
 
 - Everyone signs in. The manager gives each person a username and a temporary password in **Setup**, and can take access away at once.
-- The first account is created in the browser on a local run. On a deployment it comes from `npm run account:remote -- yourname`, which prints a temporary password. The same command lets a locked-out manager back in.
+- The first account is created in the browser on a local run. On the public site it comes from `npm run account:live -- yourname` (`account:remote` for previews), which prints a temporary password. The same command lets a locked-out manager back in.
 - **Setup** also downloads a full backup, puts one back, and exports the orders as a spreadsheet. Backups hold no passwords.
 
 ## How it works
