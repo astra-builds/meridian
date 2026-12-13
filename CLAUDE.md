@@ -6,7 +6,7 @@ Meridian is an order-risk and decision desk for ready-made-garment (RMG) manufac
 
 ## Status
 
-- **Current phase: 2 — your own data** ("The whole product" in `docs/PLAN.md`).
+- **Current phase: 3 — close the loop** ("The whole product" in `docs/PLAN.md`).
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
   - Feature freeze: Sat 19 Dec.
@@ -83,7 +83,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 5. Projections carry the label *Estimated*, show a range with a likely date, and state their assumptions.
 6. Code computes every number, date, ranking and commitment. The model only phrases.
 7. Scope lives in the API query and DTO redaction. The UI and prompts only mirror it.
-8. History is never overwritten: reports, material events, rates, conditions and events are append-only. A change is a new row that points at the old one.
+8. History is never overwritten: reports, material events, rates, conditions and events are append-only. A change is a new row that points at the old one. An order's plan is edited in place, and the event keeps the form it replaced.
 9. "Now" comes from `server/domain/clock.ts`. The demo clock is anchored at Mon 21 Dec 2026, 09:41. It is frozen and advances only on actions.
 10. Simulated or assumed things carry an honest label in the UI ("Illustrative data").
 11. Days are working days: Fridays and listed holidays (16 Dec) are off.
@@ -126,7 +126,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - [x] **0 Plan + pitch** (to 5 Dec). Round 1 submitted; team confirmed as finalists.
 - [x] **Story loop** (12–13 Dec). One seeded order runs from floor report to approved buyer email on the API.
 - [x] **1 Every order works** (13–14 Dec)
-- [ ] **2 Your own data** (14–15 Dec)
+- [x] **2 Your own data** (14–15 Dec)
 - [ ] **3 Close the loop** (15–16 Dec)
 - [ ] **4 Accounts and safety** (16–17 Dec)
 - [ ] **5 Harden and release** (17–19 Dec)

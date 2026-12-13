@@ -31,6 +31,8 @@ This starts the site on http://localhost:5173 and the API on port 8787, creating
 
 The demo's steps have saved model answers, so they work with no key and no network (`npm run ai:warm` renews them). To use a model live for the two AI tasks, copy `.env.example` to `.env.local` and fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible endpoint). Without them the app uses templates.
 
+To use your own records instead of the sample, switch to Manager, open **Setup** and start empty. The app then walks you through adding a factory, people and the first order.
+
 ## How it works
 
 - Every write is one checked command (`shared/commands.ts`): validated, permitted and applied in one transaction. Records are added, not overwritten.

@@ -14,6 +14,7 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Production report** | An incremental daily entry, made by the operator, for one order, stage, line and date: good, reject and rework quantities, downtime, note. Append-only. | update, log |
 | **Stage progress** | Accepted good quantity ÷ stage target. Shown per stage and **never averaged** into one order percentage. | overall progress |
 | **Material requirement** | What an order needs of one material, and its **need-by** date. | BOM line |
+| **Needed for** | The stage a material holds back while it is missing: fabric for cutting, trims for sewing, cartons for packing. | — |
 | **Commitment** | A supplier's promise: quantity plus ETA, recorded by a person with a note on how it was received. UI label: *Supplier promise*. States: reported, confirmed, superseded. **Not stock.** | delivery, ETA (when you mean received) |
 | **Receipt** | Material physically received into stores. | arrival (ambiguous) |
 | **Coverage** | (received + confirmed commitments due by need-by) ÷ required. | availability |

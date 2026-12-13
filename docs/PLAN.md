@@ -81,6 +81,9 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 | Shipment conditions | view | **own orders** | no |
 | Choose and approve the option | **yes** | suggests | no |
 | Approve the buyer email | view | **own orders** | no |
+| Create and edit orders | **all** | **own orders** | no |
+| Buyers and suppliers | **yes** | **yes** | no |
+| Factories, lines and people | **yes** | no | no |
 
 **History is never overwritten.** A correction, rate change, condition change or revised promise is a new row pointing at the old one, with who, when and (for corrections) why. An approved decision keeps a copy of the inputs it used; if any of them change later it is marked **Inputs changed, review**.
 
@@ -181,7 +184,7 @@ Drizzle ORM → libSQL: SQLite file locally · Turso when deployed
 | `STALE_REPORT` | an active stage has no report after the cutoff hour |
 
 - **Severity:** *At risk* when the projected slip exceeds the buffer to the vessel cutoff; *Watch* for a signal within the buffer; otherwise *On track*.
-- **Projection:** remaining work restarts when fabric is available (arrival date plus one day of inspection), sewing runs at the average of the last three reports, finishing and packing use planned durations. Labelled *Estimated* with these assumptions.
+- **Projection:** a stage that has not begun starts on its planned date. Each material holds back only the stage that needs it, until its arrival date plus one day of inspection; sewing runs at the average of the last three reports, finishing and packing use planned durations. Labelled *Estimated* with these assumptions.
 
 ## AI gateway
 
