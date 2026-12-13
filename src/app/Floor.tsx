@@ -9,6 +9,7 @@ import { dayName } from "../../server/domain/format.js";
 import { assess } from "../../server/domain/health.js";
 import { can } from "../../server/domain/permissions.js";
 import { checkReport, type ReportDraft } from "../../server/domain/report.js";
+import type { Rows } from "../../server/domain/rows.js";
 import type { StageKey } from "../../shared/enums.js";
 import { STAGE_KEYS } from "../../shared/enums.js";
 import { STATUS_OF, TODAY, nameOf, stamp, useWorld, type Item } from "./world";
@@ -61,16 +62,16 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
   const color = useStatusColor();
   const [stage, setStage] = useState<StageKey>(item.health.stages.every((s) => s.good === 0) ? "cutting" : "packing");
   const [date, setDate] = useState(TODAY);
-  const lines = linesFor(state.rows.productionReports, item.order.id, item.order.factoryId, stage);
+  const lines = linesFor(state.rows, item.order.id, item.order.factoryId, stage);
   const [chosen, setChosen] = useState("");
-  const lineId = lines.includes(chosen) ? chosen : lines[0];
+  const lineId = lines.includes(chosen) ? chosen : (lines[0] ?? "");
   const [values, setValues] = useState({ good: "", reject: "", rework: "", downtimeMin: "" });
   const [unusual, setUnusual] = useState("");
   const [correction, setCorrection] = useState("");
   const lineName = (id: string) => state.rows.lines.find((l) => l.id === id)?.name ?? id;
 
   const draft: ReportDraft = { stage, lineId, reportDate: date, good: Number(values.good), reject: Number(values.reject), rework: Number(values.rework), downtimeMin: Number(values.downtimeMin) };
-  const filled = values.good !== "" && date !== "";
+  const filled = values.good !== "" && date !== "" && lineId !== "";
   const checked = filled ? checkReport(state.rows, item.order, draft, TODAY) : null;
   const ok = checked && !checked.errors.length;
 
@@ -125,6 +126,7 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
           )}
         </Field>
       </div>
+      {!lineId && <Problem>This factory has no line for {stage}. The manager adds one in Setup.</Problem>}
       {number("good", "Good pieces", true)}
       <div className="grid grid-cols-3 gap-3">
         {number("reject", "Reject")}
@@ -182,11 +184,11 @@ function Change({ label, from, to }: { label: string; from: string; to: string }
   );
 }
 
-/** The lines that have reported this stage, or the factory's section for it. */
-function linesFor(reports: { orderId: string; stage: string; lineId: string }[], orderId: string, factoryId: string, stage: StageKey) {
-  const used = [...new Set(reports.filter((r) => r.orderId === orderId && r.stage === stage).map((r) => r.lineId))].sort();
-  if (used.length) return used;
-  return stage === "sewing" ? [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${factoryId}-L${n}`) : [`${factoryId}-${stage}`];
+/** The factory's lines for a stage, with those already on this order first. */
+function linesFor(rows: Rows, orderId: string, factoryId: string, stage: StageKey) {
+  const used = new Set(rows.productionReports.filter((r) => r.orderId === orderId && r.stage === stage).map((r) => r.lineId));
+  const all = rows.lines.filter((l) => l.factoryId === factoryId && l.stage === stage).map((l) => l.id);
+  return [...all.filter((id) => used.has(id)), ...all.filter((id) => !used.has(id))];
 }
 
 function Recent({ item }: { item: Item }) {

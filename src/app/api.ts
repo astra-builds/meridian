@@ -5,7 +5,7 @@ import type { AiMode, AiSource, Command } from "../../shared/commands.js";
 import type { OptionId } from "../../server/domain/options.js";
 import type { Rows } from "../../server/domain/rows.js";
 
-export type Snapshot = { version: string; minutes: number; ai: { mode: AiMode; configured: boolean }; rows: Rows };
+export type Snapshot = { version: string; minutes: number; own: boolean; ai: { mode: AiMode; configured: boolean }; rows: Rows };
 
 /* A public deployment can lock reset behind a key: open /app?demoKey=… once. */
 const demoKey = () => {

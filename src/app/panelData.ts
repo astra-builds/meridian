@@ -37,7 +37,7 @@ export function linesOf(rows: Rows, items: Item[], persona: Persona) {
         seen.add(r.lineId);
         const pace = Math.round((r.good / share) * 100);
         const status: Status = pace < 85 ? "risk" : pace < 92 ? "warn" : "ok";
-        return [{ id: r.lineId.split("-")[1], order: i.po, pace, status }];
+        return [{ id: rows.lines.find((l) => l.id === r.lineId)?.name.replace(/^Line /, "L") ?? "?", order: i.po, pace, status }];
       });
     })
     .sort((a, b) => a.id.localeCompare(b.id));

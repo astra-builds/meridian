@@ -79,7 +79,8 @@ test("an order entered by hand is planned, promised, worked on and projected", a
   const r = await rowsOf(ids.Salma);
   expect(r.materialEvents.map((e) => e.qty)).toEqual([7500, 4500, 64000]);
   const detail = async () => (await (await send(ids.Salma, "/orders/A-100")).json()) as { severity: string; projected: { likely: string | null } };
-  expect(await detail()).toMatchObject({ severity: "on_track" });
+  /* Cutting is planned for 26 January, so the projection follows the plan. */
+  expect(await detail()).toMatchObject({ severity: "on_track", projected: { likely: "2027-02-10" } });
   for (const m of r.materialRequirements) expect((await run(ids.Badol, { type: "arrival", requirementId: m.id, qty: m.item === "Buttons" ? 64000 : m.colour === "Blue" ? 7500 : 4500, note: "" })).status).toBe(200);
   const cutting = r.lines.find((l) => l.stage === "cutting")!;
   const line = r.lines.find((l) => l.name === "Line 2")!;

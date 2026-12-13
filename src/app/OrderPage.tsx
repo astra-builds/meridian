@@ -3,10 +3,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Link, useNavigate, useParams } from "react-router";
 import { Chip, OrdersPanel, fmt, useStatusColor } from "../components/panels";
 import { STAGES } from "../data";
-import { Source } from "../ui/controls";
+import { Button, Source } from "../ui/controls";
 import { dayName } from "../../server/domain/format.js";
 import { STAGE_KEYS } from "../../shared/enums.js";
-import { can } from "../../server/domain/permissions.js";
+import { can, may } from "../../server/domain/permissions.js";
 import DecisionPanel from "./DecisionPanel";
 import Dependencies from "./Dependencies";
 import Evidence from "./Evidence";
@@ -16,7 +16,7 @@ import { nameOf, panelOrder, stamp, useWorld, type Item } from "./world";
 const HIDDEN_FROM_FLOOR = new Set(["rate", "decision", "email", "condition"]);
 
 export default function OrderPage() {
-  const { items } = useWorld();
+  const { items, persona } = useWorld();
   const { po } = useParams();
   const navigate = useNavigate();
   const current = po ? items.find((i) => i.po === po) : items[0];
@@ -24,6 +24,11 @@ export default function OrderPage() {
     <div className="grid gap-3 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
       {/* on a phone the list and the order are two steps, not one long page */}
       <div className={`min-h-[280px] ${po ? "hidden lg:block" : ""}`}>
+        {may(persona, "edit_orders") && (
+          <Button look="outline" className="mb-3 w-full" onClick={() => navigate("/app/new")}>
+            New order
+          </Button>
+        )}
         <OrdersPanel tools orders={items.map(panelOrder)} selected={current?.po} onSelect={(id) => navigate(`/app/order/${id}`)} />
       </div>
       <AnimatePresence mode="wait">
@@ -37,7 +42,7 @@ export default function OrderPage() {
             <Workspace item={current} />
           </motion.div>
         ) : (
-          <p className="border hair-dark bg-coal p-6 text-ivory/70">Order not found. It may belong to someone else.</p>
+          <p className="border hair-dark bg-coal p-6 text-ivory/70">{items.length ? "Order not found. It may belong to someone else." : "No orders yet."}</p>
         )}
       </AnimatePresence>
     </div>
@@ -67,6 +72,11 @@ function Workspace({ item }: { item: Item }) {
             <p className="mt-2 text-[14px] text-ivory/70">
               {fmt(order.qty)} pcs · {item.factory} · ex-factory {dayName(order.exFactoryDate)}
             </p>
+            {can(persona, "edit_orders", order) && (
+              <Link to={`/app/order/${item.po}/edit`} className="mono mt-2 inline-block !text-[11px] text-amber underline-offset-4 hover:underline">
+                Edit this order
+              </Link>
+            )}
           </div>
           <div className="text-right">
             <Chip s={status} />

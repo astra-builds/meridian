@@ -228,7 +228,7 @@ export function NetworkPanel({ interactive, orders = ORDERS, graph }: { interact
   const curve = (x1: number, y1: number, x2: number, y2: number) => `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
   const label = (id: string, base: number) => (hov === id ? "#f09a4d" : `rgba(${fg},${base})`);
   return (
-    <Panel title="Network" kicker={`${suppliers.length} suppliers · ${factories.length} factories · ${buyers.length} buyers`}>
+    <Panel title="Network" kicker={`${suppliers.length} ${suppliers.length === 1 ? "supplier" : "suppliers"} · ${factories.length} ${factories.length === 1 ? "factory" : "factories"} · ${buyers.length} ${buyers.length === 1 ? "buyer" : "buyers"}`}>
       <svg viewBox="0 0 600 350" className="h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Suppliers, factories and buyers, with delays marked where they start">
         {supplied.map(([s, f, st], i) => (
           <path key={"a" + i} d={curve(X.s, rows.s[s], X.f, rows.f[f])} fill="none" stroke={stroke(st)} strokeWidth={st === "risk" ? 1.8 : 1} className={st === "risk" ? "flow" : ""} />
@@ -300,7 +300,7 @@ export function ProductionPanel({ lines = LINES, unit = "Dhaka · Unit 3", when 
             <span className="mono truncate !text-[11px] text-ivory/55">{l.order}</span>
           </div>
         ))}
-        <p className="mono !text-[11px] text-ivory/55">Output against plan · | marks the plan</p>
+        {lines.length === 0 ? <p className="text-[13px] text-ivory/60">No sewing reported for this day.</p> : <p className="mono !text-[11px] text-ivory/55">Output against plan · | marks the plan</p>}
       </div>
     </Panel>
   );

@@ -13,21 +13,24 @@ import type { AiMode, Command } from "../../shared/commands.js";
 import { call, sendCommand, useSnapshot, type Snapshot } from "./api";
 import Floor from "./Floor";
 import Materials from "./Materials";
+import OrderFormPage from "./OrderFormPage";
 import OrderPage from "./OrderPage";
+import Setup from "./Setup";
 import Today from "./Today";
 import { TODAY, WorldContext, assessAll, type World } from "./world";
 
-type ViewId = "today" | "orders" | "materials" | "floor";
+type ViewId = "today" | "orders" | "materials" | "floor" | "setup";
 const NAV: { id: ViewId; label: string; path: string; icon: ReactNode }[] = [
   { id: "today", label: "Today", path: "/app", icon: <path d="M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z" /> },
   { id: "orders", label: "Orders", path: "/app/order", icon: <path d="M4 5h16M4 10h16M4 15h10M4 20h6" /> },
   { id: "materials", label: "Materials", path: "/app/materials", icon: <path d="M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4" /> },
   { id: "floor", label: "Floor entry", path: "/app/floor", icon: <path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6" /> },
+  { id: "setup", label: "Setup", path: "/app/setup", icon: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M11 14v6" /> },
 ];
 type RoleId = "merchandiser" | "manager" | "operator";
 const ROLES: Record<RoleId, { label: string; q: string; views: ViewId[]; home: string; first: string }> = {
-  merchandiser: { label: "Merchandiser", q: "What is waiting on me?", views: ["today", "orders", "materials", "floor"], home: "/app", first: "nadia" },
-  manager: { label: "Manager", q: "Where is the business exposed?", views: ["today", "orders", "materials", "floor"], home: "/app", first: "manager" },
+  merchandiser: { label: "Merchandiser", q: "What is waiting on me?", views: ["today", "orders", "materials", "floor", "setup"], home: "/app", first: "nadia" },
+  manager: { label: "Manager", q: "Where is the business exposed?", views: ["today", "orders", "materials", "floor", "setup"], home: "/app", first: "manager" },
   operator: { label: "Operator", q: "What did the floor make?", views: ["floor", "orders", "materials", "today"], home: "/app/floor", first: "jahid" },
 };
 type Person = { id: string; name: string; role: RoleId; factoryId?: string | null };
@@ -49,6 +52,11 @@ export default function Product({ onExit }: { onExit: () => void }) {
   const [theme, setTheme] = useState<CCMode>(() => (read("mcc-theme", "dark") === "light" ? "light" : "dark"));
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   const timer = useRef(0);
+  /* Each screen opens at its top. */
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    main.current?.scrollTo(0, 0);
+  }, [pathname]);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     try {
@@ -71,13 +79,19 @@ export default function Product({ onExit }: { onExit: () => void }) {
     setPeople(data.rows.personas as Person[]);
     factories.current = Object.fromEntries(data.rows.factories.map((f) => [f.id, f.name]));
   }, [data]);
-  /* A remembered person who no longer exists. */
+  /* A remembered person who no longer exists: carry on as someone who does. */
+  const missing = !!snapshot.error?.message.startsWith("Choose a persona");
   useEffect(() => {
-    if (snapshot.error?.message.startsWith("Choose a persona") && who !== "nadia") {
-      setWho("nadia");
-      setRole("merchandiser");
-    }
-  }, [snapshot.error, who]);
+    if (!missing) return;
+    call<Person[]>(who, "/personas")
+      .then((all) => {
+        const next = all.find((p) => p.id === "nadia") ?? all.find((p) => p.role === "manager") ?? all[0];
+        if (!next) return;
+        setWho(next.id);
+        setRole(next.role);
+      })
+      .catch(() => undefined);
+  }, [missing, who]);
   const [busy, setBusy] = useState(false);
   const items = useMemo(() => (data ? assessAll(data.rows) : []), [data]);
   const flash = (text: string, ok = true) => {
@@ -118,14 +132,24 @@ export default function Product({ onExit }: { onExit: () => void }) {
 
   const cfg = ROLES[role];
   const views = cfg.views.map((id) => NAV.find((n) => n.id === id)!);
-  const shown: ViewId = pathname.startsWith("/app/order") ? "orders" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : "today";
-  const switchTo = (next: RoleId, id = ROLES[next].first) => {
+  const shown: ViewId = pathname.startsWith("/app/order") || pathname === "/app/new" ? "orders" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : pathname.startsWith("/app/setup") ? "setup" : "today";
+  const inRole = (r: RoleId) => people.find((p) => p.id === ROLES[r].first && p.role === r) ?? people.find((p) => p.role === r);
+  const switchTo = (next: RoleId, id = inRole(next)?.id) => {
+    if (!id) return;
     setRole(next);
     setWho(id);
     navigate(ROLES[next].home);
   };
   const colleagues = people.filter((p) => p.role === role);
+  const replaceData = async (how: "empty" | "sample") => {
+    if (!(await write(() => call(who, how === "empty" ? "/demo/empty" : "/demo/reset", { confirm: "delete my data" }), how === "empty" ? "Empty. Start with a factory." : "Sample data loaded"))) return;
+    setRole("manager");
+    setWho("manager");
+    navigate(how === "empty" ? "/app/setup" : "/app");
+  };
+  const added = !!data && !data.own && data.rows.events.some((e) => e.type === "order");
   const restart = async () => {
+    if (added && !window.confirm("Orders were added or edited. Reset deletes those changes. Continue?")) return;
     if (await write(() => call(who, "/demo/reset", {}), "Sample data reset to 09:41")) navigate(cfg.home);
   };
   const setAiMode = (mode: AiMode) => write(() => call(who, "/demo/ai-mode", { mode }), `AI mode: ${mode}`);
@@ -152,12 +176,18 @@ export default function Product({ onExit }: { onExit: () => void }) {
               ))}
             </nav>
             <div className="mono mt-auto border-t hair-dark p-5 !text-[11px] leading-relaxed text-ivory/55">
-              <p className="flex items-center gap-2 text-ivory/70">
-                <i aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber" /> Illustrative data
-              </p>
-              <button type="button" onClick={restart} className="mt-2 text-ivory/60 underline-offset-4 hover:text-ivory hover:underline">
-                Reset to 09:41
-              </button>
+              {data?.own ? (
+                <p className="text-ivory/70">Your own data</p>
+              ) : (
+                <>
+                  <p className="flex items-center gap-2 text-ivory/70">
+                    <i aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber" /> Illustrative data
+                  </p>
+                  <button type="button" onClick={restart} className="mt-2 text-ivory/60 underline-offset-4 hover:text-ivory hover:underline">
+                    Reset to 09:41
+                  </button>
+                </>
+              )}
               <div className="mt-3 flex items-center justify-between">
                 <span>Appearance</span>
                 <ThemeToggle theme={theme} onChange={setTheme} />
@@ -188,7 +218,7 @@ export default function Product({ onExit }: { onExit: () => void }) {
               <div className="flex flex-wrap items-center gap-3">
                 <div className="mono flex border hair-dark" role="group" aria-label="View as">
                   {(Object.keys(ROLES) as RoleId[]).map((id) => (
-                    <button key={id} type="button" onClick={() => switchTo(id)} aria-pressed={role === id} className={`px-3 py-2.5 !text-[11px] transition-colors ${role === id ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
+                    <button key={id} type="button" disabled={people.length > 0 && !inRole(id)} title={people.length > 0 && !inRole(id) ? "Nobody has this role yet" : undefined} onClick={() => switchTo(id)} aria-pressed={role === id} className={`px-3 py-2.5 !text-[11px] transition-colors disabled:opacity-35 ${role === id ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
                       {ROLES[id].label}
                     </button>
                   ))}
@@ -205,9 +235,11 @@ export default function Product({ onExit }: { onExit: () => void }) {
                 )}
                 <div className="flex items-center gap-2 lg:hidden">
                   <ThemeToggle theme={theme} onChange={setTheme} />
-                  <button type="button" onClick={restart} className="mono border hair-dark px-3 py-2.5 !text-[11px] text-ivory/70 hover:bg-ivory hover:text-ink">
-                    Reset
-                  </button>
+                  {!data?.own && (
+                    <button type="button" onClick={restart} className="mono border hair-dark px-3 py-2.5 !text-[11px] text-ivory/70 hover:bg-ivory hover:text-ink">
+                      Reset
+                    </button>
+                  )}
                   <button type="button" onClick={onExit} className="mono border hair-dark px-3 py-2.5 !text-[11px] text-ivory/70 hover:bg-ivory hover:text-ink">
                     Story
                   </button>
@@ -215,7 +247,7 @@ export default function Product({ onExit }: { onExit: () => void }) {
               </div>
             </header>
 
-            <main className="thin-scroll relative min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
+            <main ref={main} className="thin-scroll relative min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
               <motion.span key={shown} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] origin-left bg-amber" initial={{ scaleX: 0, opacity: 1 }} animate={{ scaleX: 1, opacity: [1, 1, 0] }} transition={{ duration: 0.6, times: [0, 0.6, 1], ease: [0.6, 0, 0.2, 1] }} />
               {/* out-of-date figures are never shown as current */}
               {snapshot.isError && data && (
@@ -231,6 +263,9 @@ export default function Product({ onExit }: { onExit: () => void }) {
                       <Route path="/app" element={<Today />} />
                       <Route path="/app/order" element={<OrderPage />} />
                       <Route path="/app/order/:po" element={<OrderPage />} />
+                      <Route path="/app/order/:po/edit" element={<OrderFormPage />} />
+                      <Route path="/app/new" element={<OrderFormPage />} />
+                      <Route path="/app/setup" element={<Setup replaceData={replaceData} />} />
                       <Route path="/app/materials" element={<Materials />} />
                       <Route path="/app/floor" element={<Floor />} />
                       <Route path="/app/*" element={<Navigate to="/app" replace />} />
@@ -254,7 +289,7 @@ export default function Product({ onExit }: { onExit: () => void }) {
               )}
             </main>
 
-            <nav className="grid grid-cols-4 border-t hair-dark bg-[color:var(--cc-rail)] lg:hidden" aria-label="Meridian">
+            <nav className="grid auto-cols-fr grid-flow-col border-t hair-dark bg-[color:var(--cc-rail)] lg:hidden" aria-label="Meridian">
               {views.map((n) => (
                 <button key={n.id} type="button" onClick={() => navigate(n.path)} aria-current={shown === n.id ? "page" : undefined} className={`flex flex-col items-center gap-1 py-2.5 ${shown === n.id ? "text-amber" : "text-ivory/60"}`}>
                   <Icon size={18}>{n.icon}</Icon>

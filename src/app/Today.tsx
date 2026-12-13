@@ -2,7 +2,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router";
 import { ChangesPanel, MaterialsPanel, NetworkPanel, OrdersPanel, ProductionPanel, ShipmentsPanel, useStatusColor } from "../components/panels";
-import { CtaMark, Kpi } from "../ui/controls";
+import { Button, CtaMark, Kpi } from "../ui/controls";
+import { may } from "../../server/domain/permissions.js";
 import type { Status } from "../data";
 import { current } from "../../server/domain/history.js";
 import { decisionOf, emailOf, inputsChanged } from "../../server/domain/decision.js";
@@ -54,6 +55,7 @@ export default function Today() {
   const orders = items.map(panelOrder);
   const scope = persona.role === "manager" ? "All factories" : persona.role === "operator" ? "Your factory" : "Your orders";
 
+  if (!items.length) return <FirstSteps />;
   return (
     <div className="space-y-3">
       <section aria-labelledby="today-h" className="cc-edge border hair-dark bg-coal">
@@ -110,5 +112,43 @@ export default function Today() {
         <div className="lg:col-span-12"><ShipmentsPanel shipments={shipmentsOf(state.rows, items)} /></div>
       </div>
     </div>
+  );
+}
+
+/** What an empty company needs, in order, ticked off from the records. */
+function FirstSteps() {
+  const { state, persona } = useWorld();
+  const navigate = useNavigate();
+  const { rows } = state;
+  const company = may(persona, "manage_company");
+  const steps = [
+    { ask: "Add a factory and its lines", done: rows.factories.length > 0, go: "/app/setup", mine: company },
+    { ask: "Add a merchandiser", done: rows.personas.some((p) => p.role === "merchandiser"), go: "/app/setup", mine: company },
+    { ask: "Add an operator for the factory", done: rows.personas.some((p) => p.role === "operator"), go: "/app/setup", mine: company },
+    { ask: "Enter the first order", done: false, go: "/app/new", mine: may(persona, "edit_orders") },
+  ];
+  const next = steps.find((s) => !s.done && s.mine);
+  return (
+    <section className="cc-edge mx-auto max-w-[720px] border hair-dark bg-coal p-6">
+      <h2 className="display text-[1.8rem] leading-none">No orders yet</h2>
+      <ol className="mt-5 space-y-3">
+        {steps.map((s, i) => (
+          <li key={s.ask} className={`flex items-center gap-3 text-[15px] ${s.done ? "text-ivory/50" : ""}`}>
+            <span aria-hidden className="flex h-6 w-6 items-center justify-center border hair-dark font-mono text-[11px]">
+              {s.done ? "✓" : i + 1}
+            </span>
+            {s.ask}
+            {s.done && <span className="sr-only">(done)</span>}
+          </li>
+        ))}
+      </ol>
+      {next ? (
+        <Button className="mt-6" onClick={() => navigate(next.go)}>
+          {next.ask}
+        </Button>
+      ) : (
+        <p className="mt-6 text-[13px] text-ivory/65">The manager or a merchandiser does these steps.</p>
+      )}
+    </section>
   );
 }

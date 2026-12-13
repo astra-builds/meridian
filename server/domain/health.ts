@@ -73,7 +73,10 @@ function calculate(rows: Rows, order: Order, today: string) {
   });
   const fabricPieces = allowed.cutting;
 
-  const input: ProjectionInput = { today, remaining, rates, holds };
+  /* Work that has not begun is not assumed to start before its planned date. */
+  const starts = perStage((k) => (remaining[k] === order.qty && planOf(k).plannedStart > today ? planOf(k).plannedStart : today));
+
+  const input: ProjectionInput = { today, starts, remaining, rates, holds };
   const likely = projectFinish(input);
   const best = projectFinish({ ...input, rates: perStage((k) => rates[k] * 1.05), inspectionDays: 0 });
   const worstRates = perStage((k) => (k === "sewing" && recent(k).length ? Math.min(...recent(k)) : rates[k]));
@@ -143,8 +146,9 @@ function calculate(rows: Rows, order: Order, today: string) {
 
   const severity: Severity = missesVessel ? "at_risk" : risks.length ? "watch" : "on_track";
   const assumptions = [
-    `Sewing keeps its last three days' average, ${num(Math.round(rates.sewing))} a day.`,
+    recent("sewing").length ? `Sewing keeps its last three days' average, ${num(Math.round(rates.sewing))} a day.` : `Sewing runs at its planned ${num(rates.sewing)} a day.`,
     "Cutting, finishing and packing run at their planned daily rates.",
+    ...(STAGE_KEYS.some((k) => starts[k] > today) ? ["A stage that has not begun starts on its planned date."] : []),
     ...(waiting.length && waiting.every((m) => m.coveredBy) ? [`Missing material arrives ${dayName(waiting.map((m) => m.coveredBy!).sort().at(-1)!)} and passes inspection the next working day.`] : []),
     "Fridays and 16 Dec are off.",
   ];
@@ -167,7 +171,7 @@ export function assess(rows: Rows, order: Order, today: string): Health {
       severity: "at_risk",
       slipDays: 0,
       projected: { likely: null, best: null, worst: null },
-      input: { today, remaining: zero, rates: zero, holds: { cutting: none, sewing: none, finishing: none, packing: none } },
+      input: { today, starts: { cutting: today, sewing: today, finishing: today, packing: today }, remaining: zero, rates: zero, holds: { cutting: none, sewing: none, finishing: none, packing: none } },
       assumptions: [],
       fabricPieces: 0,
       problem,

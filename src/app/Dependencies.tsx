@@ -15,7 +15,7 @@ const FIGURE_LABEL: Record<FigureName, string> = {
   kg_per_piece: "Chargeable kg per packed piece",
   air_rate_per_kg: "Air freight per kg ($)",
   sea_rate_per_kg: "Sea freight per kg ($)",
-  fabric_per_piece: "Fabric per piece (m)",
+  fabric_per_piece: "Fabric per piece, with wastage",
   regular_hours: "Regular hours a day",
   max_hours: "Most hours a day with overtime",
   overtime_cost_per_line_hour: "Overtime cost per line-hour ($)",
@@ -101,7 +101,7 @@ function Ready({ item }: { item: Item }) {
       <p className="mono text-amber">Ready to dispatch by the cut-off</p>
       <div className="mt-3 space-y-3">
         {colours.map((c) => {
-          const made = item.health.materials.find((m) => m.colour === c.colour)?.canMake ?? 0;
+          const made = item.health.materials.find((m) => m.colour === c.colour && m.canMake !== null)?.canMake ?? 0;
           const row = live.find((x) => x.colour === c.colour);
           return (
             <Field key={c.colour} label={`${c.colour} · ${fmt(c.qty)} ordered`} hint={`Could be made from fabric in hand: ${fmt(made)} (estimate, not finished goods)`}>

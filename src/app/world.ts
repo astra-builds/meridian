@@ -58,7 +58,7 @@ export const panelOrder = ({ order, buyer, factory, status, health }: Item): Pan
 });
 
 export type World = {
-  state: { rows: Rows };
+  state: { rows: Rows; /** The company's own records, not the sample. */ own: boolean };
   persona: Persona;
   items: Item[];
   /** "09:41" on the frozen demo clock. */
