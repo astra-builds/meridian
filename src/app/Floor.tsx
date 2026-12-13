@@ -4,7 +4,6 @@
 import { useState } from "react";
 import { Chip, Panel, fmt, useStatusColor } from "../components/panels";
 import { Button, Field, Problem, inputClass } from "../ui/controls";
-import { addWorkingDays } from "../../server/domain/calendar.js";
 import { dayName } from "../../server/domain/format.js";
 import { assess } from "../../server/domain/health.js";
 import { can } from "../../server/domain/permissions.js";
@@ -12,7 +11,7 @@ import { checkReport, type ReportDraft } from "../../server/domain/report.js";
 import type { Rows } from "../../server/domain/rows.js";
 import type { StageKey } from "../../shared/enums.js";
 import { STAGE_KEYS } from "../../shared/enums.js";
-import { STATUS_OF, TODAY, nameOf, stamp, useWorld, type Item } from "./world";
+import { STATUS_OF, nameOf, stamp, useWorld, type Item } from "./world";
 
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -58,10 +57,10 @@ export default function Floor() {
 }
 
 function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
-  const { state, persona, run, busy } = useWorld();
+  const { state, persona, run, busy, today, calendar } = useWorld();
   const color = useStatusColor();
   const [stage, setStage] = useState<StageKey>(item.health.stages.every((s) => s.good === 0) ? "cutting" : "packing");
-  const [date, setDate] = useState(TODAY);
+  const [date, setDate] = useState(today);
   const lines = linesFor(state.rows, item.order.id, item.order.factoryId, stage);
   const [chosen, setChosen] = useState("");
   const lineId = lines.includes(chosen) ? chosen : (lines[0] ?? "");
@@ -72,12 +71,12 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
 
   const draft: ReportDraft = { stage, lineId, reportDate: date, good: Number(values.good), reject: Number(values.reject), rework: Number(values.rework), downtimeMin: Number(values.downtimeMin) };
   const filled = values.good !== "" && date !== "" && lineId !== "";
-  const checked = filled ? checkReport(state.rows, item.order, draft, TODAY) : null;
+  const checked = filled ? checkReport(state.rows, item.order, draft, today) : null;
   const ok = checked && !checked.errors.length;
 
   /* The effect, computed on a copy before anything is saved. */
   const after = ok
-    ? assess({ ...state.rows, productionReports: [...state.rows.productionReports, { ...draft, id: "preview", orderId: item.order.id, reportedBy: persona.id, reportedAt: `${TODAY}T00:00:00+06:00`, correctsId: checked.duplicate?.id ?? null }] }, item.order, TODAY)
+    ? assess({ ...state.rows, productionReports: [...state.rows.productionReports, { ...draft, id: "preview", orderId: item.order.id, reportedBy: persona.id, reportedAt: `${today}T00:00:00+06:00`, correctsId: checked.duplicate?.id ?? null }] }, item.order, today)
     : null;
   const k = STAGE_KEYS.indexOf(stage);
   const ready = !busy && ok && (!checked.warnings.length || unusual.trim()) && (!checked.duplicate || correction.trim());
@@ -102,7 +101,7 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {pick}
-        <Field label="Date">{(id) => <input id={id} type="date" max={TODAY} min={addWorkingDays(TODAY, -10)} className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+        <Field label="Date">{(id) => <input id={id} type="date" max={today} min={calendar.addWorkingDays(today, -10)} className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
         <Field label="Stage">
           {(id) => (
             <select id={id} className={inputClass} value={stage} onChange={(e) => setStage(e.target.value as StageKey)}>

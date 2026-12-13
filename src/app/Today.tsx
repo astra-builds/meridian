@@ -6,15 +6,15 @@ import { Button, CtaMark, Kpi } from "../ui/controls";
 import { may } from "../../server/domain/permissions.js";
 import type { Status } from "../data";
 import { current } from "../../server/domain/history.js";
-import { decisionOf, emailOf, inputsChanged } from "../../server/domain/decision.js";
+import { decisionOf, emailOf, inputsChanged, type DecisionEffect } from "../../server/domain/decision.js";
 import { changesOf, linesOf, materialRowsOf, networkOf, shipmentsOf } from "./panelData";
-import { TODAY, panelOrder, useWorld, type Item, type World } from "./world";
+import { panelOrder, useWorld, type Item, type World } from "./world";
 
 type Task = { key: string; po: string; ask: string; detail: string; status: Status; state: "todo" | "waiting" | "done"; cta: string; go: string };
 const STATE_RANK = { todo: 0, waiting: 1, done: 2 } as const;
 
 /** The one thing this persona should do about an order, if any. */
-function taskFor(item: Item, { state, persona }: World): Task | null {
+function taskFor(item: Item, { state, persona, today }: World): Task | null {
   const { order, po, health, options, status } = item;
   const base = { key: order.id, po, status, go: `/app/order/${po}`, detail: health.risks[0]?.reasons[0]?.text ?? "" };
   const decision = decisionOf(state.rows, order.id);
@@ -23,11 +23,19 @@ function taskFor(item: Item, { state, persona }: World): Task | null {
     const title = decision.title.toLowerCase();
     if (decision.status === "pending_approval")
       return persona.role === "manager" ? { ...base, ask: `Approve: ${title}`, state: "todo", cta: "Review" } : { ...base, ask: `Suggested: ${title}`, state: "waiting", cta: "Open" };
-    if (inputsChanged(state.rows, order, decision, TODAY) && options.needed)
+    if (inputsChanged(state.rows, order, decision, today) && options.needed)
       return { ...base, ask: "Inputs changed since approval", state: persona.role === "operator" ? "waiting" : "todo", cta: "Review" };
     if (persona.role === "merchandiser" && !sent) return { ...base, ask: `Approve the buyer email: ${title}`, state: "todo", cta: "Draft" };
+    /* Approved and sent: the plan is not real until it is booked. */
+    if (decision.status === "approved" && (decision.effect as DecisionEffect).inputs.option !== "overtime" && options.needed)
+      return persona.role === "merchandiser" ? { ...base, ask: (decision.effect as DecisionEffect).inputs.buyer ? "Record the buyer's reply" : `Book it: ${title}`, state: "todo", cta: "Open" } : { ...base, ask: `Decided: ${title}`, state: "waiting", cta: "Open" };
     return { ...base, ask: options.needed ? `Decided: ${title}` : `No longer needed: ${title}`, state: "done", cta: "Open" };
   }
+  /* Packed and still here, or past its departure date. */
+  const packed = health.stages.at(-1)?.good ?? 0;
+  const shipment = state.rows.shipments.find((s) => s.orderId === order.id);
+  if (persona.role === "merchandiser" && packed > health.shipped && (packed >= order.qty || (shipment && shipment.etd <= today)))
+    return { ...base, ask: "Record what has left", detail: `${(packed - health.shipped).toLocaleString("en-US")} packed pieces are not recorded as shipped.`, state: "todo", cta: "Record" };
   if (options.needed) {
     const split = options.options.find((o) => o.id === "split");
     const confirmed = current(state.rows.dispatchConfirmations.filter((c) => c.orderId === order.id)).length > 0;
@@ -41,7 +49,7 @@ function taskFor(item: Item, { state, persona }: World): Task | null {
 export default function Today() {
   const world = useWorld();
   const navigate = useNavigate();
-  const { items, state, persona } = world;
+  const { items, shipped, state, persona, today } = world;
   const color = useStatusColor();
   const open = (po: string) => navigate(`/app/order/${po}`);
   const tasks = items
@@ -55,7 +63,7 @@ export default function Today() {
   const orders = items.map(panelOrder);
   const scope = persona.role === "manager" ? "All factories" : persona.role === "operator" ? "Your factory" : "Your orders";
 
-  if (!items.length) return <FirstSteps />;
+  if (!items.length && !shipped.length) return <FirstSteps />;
   return (
     <div className="space-y-3">
       <section aria-labelledby="today-h" className="cc-edge border hair-dark bg-coal">
@@ -97,19 +105,19 @@ export default function Today() {
       </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi i={0} label="Orders in flight" value={String(items.length)} sub={scope} />
+        <Kpi i={0} label="Orders in flight" value={String(items.length)} sub={shipped.length ? `${scope} · ${shipped.length} shipped` : scope} />
         <Kpi i={1} label="At risk" value={String(risk)} sub={`Watch ${watch}`} tone={risk ? "risk" : "ok"} />
         <Kpi i={2} label="Projected late" value={String(late)} sub="Estimated · ex-factory after promise" tone={late ? "warn" : "ok"} />
-        <Kpi i={3} label="Waiting for a decision" value={String(deciding)} sub="Booked vessel would be missed" tone={deciding ? "risk" : "ok"} />
+        <Kpi i={3} label="Waiting for a decision" value={String(deciding)} sub="What is booked would be missed" tone={deciding ? "risk" : "ok"} />
       </div>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <div className="lg:col-span-7"><OrdersPanel orders={orders} onSelect={open} compact /></div>
         <div className="min-h-[340px] lg:col-span-5"><NetworkPanel interactive orders={orders} graph={networkOf(state.rows, items)} /></div>
-        <div className="lg:col-span-4"><ProductionPanel {...linesOf(state.rows, items, persona)} /></div>
+        <div className="lg:col-span-4"><ProductionPanel {...linesOf(state.rows, items, persona, today)} /></div>
         <div className="lg:col-span-4"><MaterialsPanel materials={materialRowsOf(state.rows, items)} /></div>
-        <div className="lg:col-span-4"><ChangesPanel changes={changesOf(state.rows, items, persona)} kicker="Newest first" /></div>
-        <div className="lg:col-span-12"><ShipmentsPanel shipments={shipmentsOf(state.rows, items)} /></div>
+        <div className="lg:col-span-4"><ChangesPanel changes={changesOf(state.rows, [...items, ...shipped], persona, today)} kicker="Newest first" /></div>
+        <div className="lg:col-span-12"><ShipmentsPanel shipments={shipmentsOf(state.rows, items, today)} /></div>
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ import { stageDays, stageEnd, suggestPlan } from "../../server/domain/plan.js";
 import { OrderForm } from "../../shared/commands.js";
 import { STAGE_KEYS, type StageKey } from "../../shared/enums.js";
 import PickOrAdd from "./PickOrAdd";
-import { TODAY, useWorld, type Item } from "./world";
+import { useWorld, type Item } from "./world";
 
 type Colour = { colour: string; qty: string; perPiece: string };
 type Extra = { id: string | null; item: string; colour: string | null; unit: string; required: string; neededFor: StageKey; needBy: string; supplierId: string; promised: string };
@@ -70,7 +70,7 @@ function toDraft(was: OrderForm): Draft {
 }
 
 function Form({ item }: { item?: Item }) {
-  const { state, persona, run, busy } = useWorld();
+  const { state, persona, run, busy, today, calendar } = useWorld();
   const { rows } = state;
   const navigate = useNavigate();
   const color = useStatusColor();
@@ -90,7 +90,7 @@ function Form({ item }: { item?: Item }) {
   const merch = persona.role === "merchandiser";
 
   const qty = Number(d.qty);
-  const plan = d.stages ?? (qty > 0 && d.exFactoryDate ? suggestPlan(qty, d.exFactoryDate).map((s) => ({ ...s, daily: String(s.daily) })) : STAGE_KEYS.map((stage) => ({ stage, start: "", daily: "" })));
+  const plan = d.stages ?? (qty > 0 && d.exFactoryDate ? suggestPlan(calendar, qty, d.exFactoryDate).map((s) => ({ ...s, daily: String(s.daily) })) : STAGE_KEYS.map((stage) => ({ stage, start: "", daily: "" })));
   const startOf = (stage: StageKey) => plan.find((s) => s.stage === stage)!.start;
   const colours = d.colours.filter((c) => c.colour || c.qty || c.perPiece);
   const fabricNeedBy = d.fabric.needBy || startOf("cutting");
@@ -116,7 +116,7 @@ function Form({ item }: { item?: Item }) {
     ],
     stages: plan.map((s) => ({ stage: s.stage, start: s.start, daily: Number(s.daily) })),
     shipment: {
-      route: d.route.trim(), vessel: d.vessel.trim(), cutoff: d.cutoff, etd: d.etd,
+      route: d.route.trim(), vessel: d.vessel.trim(), cutoff: d.cutoff, etd: d.etd, mode: was?.shipment.mode ?? ("sea" as const), rest: was?.shipment.rest ?? null,
       next: d.nextVessel || d.nextCutoff || d.nextEtd ? { vessel: d.nextVessel.trim() || "To be named", cutoff: d.nextCutoff, etd: d.nextEtd } : null,
     },
   };
@@ -136,9 +136,9 @@ function Form({ item }: { item?: Item }) {
     ? [`Still empty: ${blanks.join(", ")}.`]
     : !parsed.success
       ? [...new Set(parsed.error.issues.map((i) => (/^Invalid|^Too|expected/i.test(i.message) ? `Check the value of ${i.path.join(" ")}.` : i.message)))]
-      : checkOrderForm(rows, persona, parsed.data, item?.order ?? null, TODAY);
+      : checkOrderForm(rows, persona, parsed.data, item?.order ?? null, today);
 
-  const ends = plan.map((s) => (s.start && qty > 0 && Number(s.daily) > 0 && stageDays(qty, Number(s.daily)) <= LONGEST_STAGE ? stageEnd(s.start, qty, Number(s.daily)) : null));
+  const ends = plan.map((s) => (s.start && qty > 0 && Number(s.daily) > 0 && stageDays(qty, Number(s.daily)) <= LONGEST_STAGE ? stageEnd(calendar, s.start, qty, Number(s.daily)) : null));
   const packed = ends.at(-1);
   const total = colours.reduce((sum, c) => sum + (Number(c.qty) || 0), 0);
 
@@ -296,7 +296,7 @@ function Form({ item }: { item?: Item }) {
         )}
       </Section>
 
-      <Section name="Shipment">
+      <Section name="Shipment" note={was?.shipment.rest ? `${fmt(was.shipment.rest.qty)} pieces fly by ${dayName(was.shipment.rest.by)}, as agreed` : was?.shipment.mode === "air" ? "Booked by air, as decided" : undefined}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {text("Route", d.route, (route) => set({ route }), { placeholder: "CGP → HAM" })}
           {text("Vessel", d.vessel, (vessel) => set({ vessel }))}

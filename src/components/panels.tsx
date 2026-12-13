@@ -80,7 +80,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 function ExfCell({ o }: { o: Order }) {
   const color = useStatusColor();
-  const left = daysUntil(o.exf);
+  const left = o.left ?? daysUntil(o.exf);
   const label = o.slip ? `Ex-factory ${o.exf}, projected ${o.slip} days late (estimated)` : `Ex-factory ${o.exf}, ${left} days left`;
   return (
     <span className="whitespace-nowrap font-mono text-[12px]" title={label}>
@@ -89,7 +89,7 @@ function ExfCell({ o }: { o: Order }) {
       {o.slip ? (
         <span aria-hidden style={{ color: color(o.status) }}>+{o.slip}d</span>
       ) : (
-        <span aria-hidden className="text-ivory/50">{left}d</span>
+        !o.shipped && <span aria-hidden className="text-ivory/50">{left}d</span>
       )}
     </span>
   );
@@ -105,7 +105,7 @@ export function OrdersPanel({ selected, onSelect, compact, tools, orders = ORDER
   const attention = orders.filter((o) => o.status !== "ok").length;
   const count = (f: Filter) => (f === "all" ? orders.length : orders.filter((o) => o.status === f).length);
   return (
-    <Panel title="Orders" kicker={`${orders.length} in flight`} right={<span className="mono whitespace-nowrap !text-[11px] text-ivory/60">{attention} need attention</span>}>
+    <Panel title="Orders" kicker={orders.length > 0 && orders.every((o) => o.shipped) ? `${orders.length} shipped` : `${orders.length} in flight`} right={<span className="mono whitespace-nowrap !text-[11px] text-ivory/60">{attention} need attention</span>}>
       {tools && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="mono flex flex-wrap gap-1" role="group" aria-label="Filter orders by status">
@@ -164,7 +164,7 @@ export function OrdersPanel({ selected, onSelect, compact, tools, orders = ORDER
             <span className="hidden @lg:block">
               <StageBars stages={o.stages} color={color(o.status)} />
             </span>
-            <Chip s={o.status} small />
+            {o.shipped ? <span className="mono !text-[11px] text-ivory/60">Shipped</span> : <Chip s={o.status} small />}
           </button>
         ))}
         {tools && <p className="mono mt-3 !text-[10.5px] normal-case tracking-normal text-ivory/50">Ex-factory: promised date, then days left. +Nd: projected days late, Estimated.</p>}

@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Mark } from "../components/Nav";
-import { CCTheme, useStatusColor, type CCMode } from "../components/panels";
+import { CCTheme, useStatusColor, useTick, type CCMode } from "../components/panels";
 import { ThemeToggle } from "../ui/controls";
 import ErrorBoundary from "../ui/ErrorBoundary";
 import { dayName } from "../../server/domain/format.js";
@@ -17,7 +17,9 @@ import OrderFormPage from "./OrderFormPage";
 import OrderPage from "./OrderPage";
 import Setup from "./Setup";
 import Today from "./Today";
-import { TODAY, WorldContext, assessAll, type World } from "./world";
+import { calendarOf } from "../../server/domain/calendar.js";
+import { dhakaNow } from "../../server/domain/clock.js";
+import { WorldContext, assessAll, type World } from "./world";
 
 type ViewId = "today" | "orders" | "materials" | "floor" | "setup";
 const NAV: { id: ViewId; label: string; path: string; icon: ReactNode }[] = [
@@ -93,14 +95,17 @@ export default function Product({ onExit }: { onExit: () => void }) {
       .catch(() => undefined);
   }, [missing, who]);
   const [busy, setBusy] = useState(false);
-  const items = useMemo(() => (data ? assessAll(data.rows) : []), [data]);
+  const all = useMemo(() => (data ? assessAll(data.rows, data.today) : []), [data]);
+  const items = useMemo(() => all.filter((i) => !i.health.closed), [all]);
   const flash = (text: string, ok = true) => {
     clearTimeout(timer.current);
     setToast({ text, ok });
     timer.current = window.setTimeout(() => setToast(null), ok ? 2800 : 5000);
   };
   const minutes = data?.minutes ?? 0;
-  const time = data ? `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}` : "--:--";
+  /* Own records run on the real clock, so the header keeps moving. */
+  useTick(20_000);
+  const time = data?.own ? dhakaNow(Date.now()).at.slice(11, 16) : data ? `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}` : "--:--";
 
   /* Any read in flight would show the old picture, so it is dropped before a write. */
   const write = async (send: () => Promise<unknown>, message: string) => {
@@ -123,7 +128,9 @@ export default function Product({ onExit }: { onExit: () => void }) {
         state: data,
         persona: data.rows.personas.find((p) => p.id === who) as Persona,
         items,
-        time,
+        shipped: all.filter((i) => i.health.closed),
+        today: data.today,
+        calendar: calendarOf(data.rows),
         busy,
         run: (command: Command, message: string) => write(() => sendCommand(who, command), message),
         warn: (text: string) => flash(text, false),
@@ -207,7 +214,7 @@ export default function Product({ onExit }: { onExit: () => void }) {
                 </div>
                 <div>
                   <p className="mono text-ivory/60">
-                    {dayName(TODAY)} · {time} · Dhaka
+                    {data ? `${dayName(data.today)} · ` : ""}{time} · Dhaka
                   </p>
                   <h1 className="display text-[1.6rem] leading-none md:text-[2rem]">
                     {NAV.find((n) => n.id === shown)!.label}

@@ -79,6 +79,9 @@ export type Order = {
   status: Status;
   why: string;
   story?: boolean;
+  /** The product passes its own count; the story counts from its fixed date. */
+  left?: number;
+  shipped?: boolean;
 };
 
 const STORY_ORDERS: Order[] = [

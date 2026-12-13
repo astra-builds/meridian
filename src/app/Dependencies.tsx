@@ -7,7 +7,7 @@ import { current } from "../../server/domain/history.js";
 import { CONDITION_LABELS, inputsOf, packableByCutoff, type ConditionKind } from "../../server/domain/options.js";
 import { can } from "../../server/domain/permissions.js";
 import { CONDITION_KINDS, CONDITION_STATES, FIGURE_NAMES } from "../../shared/enums.js";
-import { TODAY, nameOf, stamp, useWorld, type Item } from "./world";
+import { nameOf, stamp, useWorld, type Item } from "./world";
 
 type FigureName = (typeof FIGURE_NAMES)[number];
 const FIGURE_LABEL: Record<FigureName, string> = {
@@ -83,12 +83,12 @@ function Conditions({ item, rows }: { item: Item; rows: ReturnType<typeof inputs
 }
 
 function Ready({ item }: { item: Item }) {
-  const { persona, run, warn, busy, state } = useWorld();
+  const { persona, run, warn, busy, state, today } = useWorld();
   const { colours } = inputsOf(state.rows, item.order);
   const live = current(state.rows.dispatchConfirmations.filter((c) => c.orderId === item.order.id));
   const editable = can(persona, "confirm_ready", item.order);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(colours.map((c) => [c.colour, String(live.find((x) => x.colour === c.colour)?.qty ?? "")])));
-  const limit = packableByCutoff(state.rows, item.order, item.health, TODAY);
+  const limit = packableByCutoff(state.rows, item.order, item.health, today);
   return (
     <form
       className="p-5"

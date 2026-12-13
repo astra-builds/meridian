@@ -1,38 +1,38 @@
 /* Turns the records into the rows the shared read panels draw. */
 import type { Change, Shipment, Status } from "../data";
 import type { NetworkGraph } from "../components/panels";
-import { addWorkingDays } from "../../server/domain/calendar.js";
+import { calendarOf } from "../../server/domain/calendar.js";
 import { dayName, num } from "../../server/domain/format.js";
 import { effectiveReports } from "../../server/domain/progress.js";
 import type { Persona } from "../../server/domain/permissions.js";
 import type { Rows } from "../../server/domain/rows.js";
-import { TODAY, type Item } from "./world";
+import type { Item } from "./world";
 
-export function shipmentsOf(rows: Rows, items: Item[]): Shipment[] {
+export function shipmentsOf(rows: Rows, items: Item[], today: string): Shipment[] {
   return [...items]
-    .filter((i) => i.status !== "ok" || i.order.exFactoryDate <= addWorkingDays(TODAY, 10))
+    .filter((i) => i.status !== "ok" || i.order.exFactoryDate <= calendarOf(rows).addWorkingDays(today, 10))
     .flatMap((i) => {
       const s = rows.shipments.find((x) => x.orderId === i.order.id);
       if (!s) return [];
       const late = i.options.needed;
-      return [{ po: i.po, route: s.route, exf: dayName(i.order.exFactoryDate), cutoff: dayName(s.bookingCutoff), etd: dayName(s.etd), status: i.status, note: late ? "Projected to miss the booked vessel" : undefined }];
+      return [{ po: i.po, route: s.route, exf: dayName(i.order.exFactoryDate), cutoff: dayName(s.bookingCutoff), etd: dayName(s.etd), status: i.status, note: late ? "Projected to miss what is booked" : s.restQty && s.restBy ? `${num(s.restQty)} of these fly by ${dayName(s.restBy)}` : undefined }];
     });
 }
 
 /** Sewing lines of one factory on the last working day, against their share of the plan. */
-export function linesOf(rows: Rows, items: Item[], persona: Persona) {
+export function linesOf(rows: Rows, items: Item[], persona: Persona, today: string) {
   /* A manager sees the factory of the most urgent order. */
   const factory = persona.factoryId ?? items[0]?.order.factoryId;
-  const day = addWorkingDays(TODAY, -1);
+  const day = calendarOf(rows).addWorkingDays(today, -1);
   const seen = new Set<string>();
   const lines = items
     .filter((i) => i.order.factoryId === factory)
     .sort((a, b) => a.po.localeCompare(b.po))
     .flatMap((i) => {
       const reports = effectiveReports(rows.productionReports.filter((r) => r.orderId === i.order.id && r.stage === "sewing"));
-      const today = reports.filter((r) => r.reportDate === day);
-      const share = rows.orderStages.find((s) => s.orderId === i.order.id && s.stage === "sewing")!.dailyPlan / Math.max(1, today.length);
-      return today.flatMap((r) => {
+      const last = reports.filter((r) => r.reportDate === day);
+      const share = rows.orderStages.find((s) => s.orderId === i.order.id && s.stage === "sewing")!.dailyPlan / Math.max(1, last.length);
+      return last.flatMap((r) => {
         if (seen.has(r.lineId)) return [];
         seen.add(r.lineId);
         const pace = Math.round((r.good / share) * 100);
@@ -89,15 +89,15 @@ export function networkOf(rows: Rows, items: Item[]): NetworkGraph {
 }
 
 /** Money and buyer matters stay off the floor's feed. */
-const OPERATOR_HIDES = new Set(["rate", "decision", "email", "condition"]);
-export function changesOf(rows: Rows, items: Item[], persona: Persona): Change[] {
+const OPERATOR_HIDES = new Set(["rate", "decision", "email", "condition", "reply"]);
+export function changesOf(rows: Rows, items: Item[], persona: Persona, today: string): Change[] {
   const mine = new Map(items.map((i) => [i.order.id, i]));
   return rows.events
     .filter((e) => mine.has(e.orderId) && !(persona.role === "operator" && OPERATOR_HIDES.has(e.type)))
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
     .slice(0, 8)
     .map((e) => ({
-      t: e.occurredAt.slice(0, 10) === TODAY ? e.occurredAt.slice(11, 16) : dayName(e.occurredAt.slice(0, 10)).replace(/^\w+ /, ""),
+      t: e.occurredAt.slice(0, 10) === today ? e.occurredAt.slice(11, 16) : dayName(e.occurredAt.slice(0, 10)).replace(/^\w+ /, ""),
       text: e.summary,
       po: mine.get(e.orderId)!.po,
       status: mine.get(e.orderId)!.status,

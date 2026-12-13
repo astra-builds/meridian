@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import { Panel } from "../components/panels";
 import { Button, Field, inputClass } from "../ui/controls";
 import { may } from "../../server/domain/permissions.js";
-import type { SetupRecord } from "../../shared/commands.js";
+import { dayName } from "../../server/domain/format.js";
+import type { SETUP_KINDS, SetupRecord } from "../../shared/commands.js";
 import { ROLES, STAGE_KEYS, SUPPLIER_KINDS } from "../../shared/enums.js";
 import { useWorld } from "./world";
 
@@ -77,6 +78,15 @@ export default function Setup({ replaceData }: { replaceData: (how: "empty" | "s
             <AddPerson onAdd={(name, role, factoryId) => save({ kind: "person", id: null, name, role, factoryId })} />
           </Panel>
 
+          <Panel title="Holidays" kicker="Besides Fridays">
+            <List>
+              {rows.holidays.map((h) => (
+                <Entry key={h.id} kind="holiday" id={h.id} name={h.name} note={dayName(h.date)} rename={(name) => save({ kind: "holiday", id: h.id, name, date: h.date })} />
+              ))}
+            </List>
+            <AddHoliday onAdd={(name, date) => save({ kind: "holiday", id: null, name, date })} />
+          </Panel>
+
           <ReplaceData own={state.own} replace={replaceData} />
         </>
       )}
@@ -86,7 +96,7 @@ export default function Setup({ replaceData }: { replaceData: (how: "empty" | "s
 
 const List = ({ children }: { children: ReactNode }) => <ul>{children}</ul>;
 
-function Entry({ kind, id, name, note, rename, strong }: { kind: "buyer" | "supplier" | "factory" | "line" | "person"; id: string; name: string; note?: string; rename: (name: string) => Promise<boolean>; strong?: boolean }) {
+function Entry({ kind, id, name, note, rename, strong }: { kind: (typeof SETUP_KINDS)[number]; id: string; name: string; note?: string; rename: (name: string) => Promise<boolean>; strong?: boolean }) {
   const { run, busy } = useWorld();
   const [draft, setDraft] = useState<string | null>(null);
   const small = "mono !text-[10.5px] text-ivory/55 underline-offset-4 hover:text-amber hover:underline disabled:opacity-40";
@@ -189,6 +199,31 @@ function AddFactory({ onAdd }: { onAdd: (name: string, sewingLines: number) => P
   );
 }
 
+function AddHoliday({ onAdd }: { onAdd: (name: string, date: string) => Promise<boolean> }) {
+  const { busy } = useWorld();
+  const [name, setName] = useState("");
+  const [date, setDate] = useState("");
+  return (
+    <form
+      className="mt-4 flex flex-wrap items-end gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        /* The name stays: Eid runs over several days. */
+        if (await onAdd(name.trim(), date)) setDate("");
+      }}
+    >
+      <div className="min-w-[9rem] flex-1">
+        <Field label="New holiday">{(id) => <input id={id} className={inputClass} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+      </div>
+      <Field label="Date">{(id) => <input id={id} type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+      <Button type="submit" look="outline" disabled={busy || !name.trim() || !date}>
+        Add
+      </Button>
+      <p className="w-full text-[12px] text-ivory/55">Add Eid and the other moon-based holidays each year, one day at a time. Every projection follows this list.</p>
+    </form>
+  );
+}
+
 function AddPerson({ onAdd }: { onAdd: (name: string, role: (typeof ROLES)[number], factoryId: string | null) => Promise<boolean> }) {
   const { state, busy } = useWorld();
   const [name, setName] = useState("");
@@ -242,6 +277,11 @@ function ReplaceData({ own, replace }: { own: boolean; replace: (how: "empty" | 
   const { busy } = useWorld();
   const [typed, setTyped] = useState("");
   const sure = typed.trim().toLowerCase() === "delete";
+  /* Disarmed at once, so a second click cannot wipe again. */
+  const go = (how: "empty" | "sample") => {
+    setTyped("");
+    replace(how);
+  };
   return (
     <div className="lg:col-span-2">
       <Panel title="All records" kicker={own ? "Your own data" : "Sample data"}>
@@ -252,11 +292,11 @@ function ReplaceData({ own, replace }: { own: boolean; replace: (how: "empty" | 
           <div className="w-56">
             <Field label="Type delete to confirm">{(id) => <input id={id} className={inputClass} value={typed} autoComplete="off" onChange={(e) => setTyped(e.target.value)} />}</Field>
           </div>
-          <Button look="outline" disabled={busy || !sure} onClick={() => replace("empty")}>
+          <Button look="outline" disabled={busy || !sure} onClick={() => go("empty")}>
             Delete everything and start empty
           </Button>
           {own && (
-            <Button look="quiet" disabled={busy || !sure} onClick={() => replace("sample")}>
+            <Button look="quiet" disabled={busy || !sure} onClick={() => go("sample")}>
               Delete everything and load the sample
             </Button>
           )}

@@ -1,4 +1,5 @@
 /* The Orders list beside one order's workspace. */
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link, useNavigate, useParams } from "react-router";
 import { Chip, OrdersPanel, fmt, useStatusColor } from "../components/panels";
@@ -11,15 +12,18 @@ import DecisionPanel from "./DecisionPanel";
 import Dependencies from "./Dependencies";
 import Evidence from "./Evidence";
 import Options from "./Options";
+import Shipping from "./Shipping";
 import { nameOf, panelOrder, stamp, useWorld, type Item } from "./world";
 
-const HIDDEN_FROM_FLOOR = new Set(["rate", "decision", "email", "condition"]);
+const HIDDEN_FROM_FLOOR = new Set(["rate", "decision", "email", "condition", "reply"]);
 
 export default function OrderPage() {
-  const { items, persona } = useWorld();
+  const { items, shipped, persona } = useWorld();
   const { po } = useParams();
   const navigate = useNavigate();
-  const current = po ? items.find((i) => i.po === po) : items[0];
+  const current = po ? [...items, ...shipped].find((i) => i.po === po) : items[0];
+  const [past, setPast] = useState(!!current?.health.closed);
+  const list = past ? shipped : items;
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
       {/* on a phone the list and the order are two steps, not one long page */}
@@ -29,7 +33,16 @@ export default function OrderPage() {
             New order
           </Button>
         )}
-        <OrdersPanel tools orders={items.map(panelOrder)} selected={current?.po} onSelect={(id) => navigate(`/app/order/${id}`)} />
+        {shipped.length > 0 && (
+          <div className="mono mb-3 flex border hair-dark" role="group" aria-label="Which orders">
+            {[false, true].map((p) => (
+              <button key={String(p)} type="button" aria-pressed={past === p} onClick={() => setPast(p)} className={`flex-1 px-3 py-2.5 !text-[11px] transition-colors ${past === p ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
+                {p ? `Shipped · ${shipped.length}` : `In hand · ${items.length}`}
+              </button>
+            ))}
+          </div>
+        )}
+        <OrdersPanel tools key={String(past)} orders={list.map(panelOrder)} selected={current?.po} onSelect={(id) => navigate(`/app/order/${id}`)} />
       </div>
       <AnimatePresence mode="wait">
         {current ? (
@@ -72,15 +85,20 @@ function Workspace({ item }: { item: Item }) {
             <p className="mt-2 text-[14px] text-ivory/70">
               {fmt(order.qty)} pcs · {item.factory} · ex-factory {dayName(order.exFactoryDate)}
             </p>
-            {can(persona, "edit_orders", order) && (
+            {!health.closed && can(persona, "edit_orders", order) && (
               <Link to={`/app/order/${item.po}/edit`} className="mono mt-2 inline-block !text-[11px] text-amber underline-offset-4 hover:underline">
                 Edit this order
               </Link>
             )}
           </div>
           <div className="text-right">
-            <Chip s={status} />
-            {health.problem ? (
+            {!health.closed && <Chip s={status} />}
+            {health.closed ? (
+              <>
+                <p className="display mt-1 text-[2.4rem] leading-none">Shipped</p>
+                <p className="mono mt-1 text-ivory/60">{fmt(health.shipped)} of {fmt(order.qty)} pieces</p>
+              </>
+            ) : health.problem ? (
               <p className="mono mt-2 text-ivory/70">Cannot be calculated</p>
             ) : health.slipDays > 0 || !likely ? (
               <>
@@ -116,7 +134,7 @@ function Workspace({ item }: { item: Item }) {
           })}
         </div>
 
-        <div className="grid md:grid-cols-2">
+        {!health.closed && <div className="grid md:grid-cols-2">
           <div className="border-b hair-dark p-5 md:border-b-0 md:border-r">
             <p className="mono text-amber">Why</p>
             {health.risks.length === 0 && <p className="mt-3 text-[14px] text-ivory/75">No rule has fired. Meridian watches pace, materials and dates.</p>}
@@ -150,14 +168,15 @@ function Workspace({ item }: { item: Item }) {
             </ul>
             {shipment && (
               <p className="mono mt-3 !text-[11px] normal-case tracking-normal text-ivory/70">
-                {shipment.route} · Cut-off {dayName(shipment.bookingCutoff)} · ETD {dayName(shipment.etd)}
+                {shipment.route} · {shipment.mode === "air" ? `By air, ${dayName(shipment.etd)}` : `Cut-off ${dayName(shipment.bookingCutoff)} · ETD ${dayName(shipment.etd)}`}
+                {shipment.restQty && shipment.restBy && ` · ${fmt(shipment.restQty)} pcs by air, ${dayName(shipment.restBy)}`}
               </p>
             )}
           </div>
-        </div>
+        </div>}
       </section>
 
-      <section className="border hair-dark bg-coal p-5">
+      {health.materials.length > 0 && <section className="border hair-dark bg-coal p-5">
         <p className="mono text-amber">Materials</p>
         <ul className="mt-3 space-y-2">
           {health.materials.map((m) => (
@@ -173,11 +192,16 @@ function Workspace({ item }: { item: Item }) {
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
 
-      {money && <Options item={item} />}
-      <Dependencies item={item} />
+      {!health.closed && (
+        <>
+          {money && <Options item={item} />}
+          <Dependencies item={item} />
+        </>
+      )}
       {money && <DecisionPanel item={item} />}
+      <Shipping key={health.shipped} item={item} />
 
       <section className="border hair-dark bg-coal p-5">
         <p className="mono text-amber">Timeline</p>
