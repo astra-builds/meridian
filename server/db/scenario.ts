@@ -27,6 +27,7 @@ const FACTORIES = { dhk3: "Dhaka · Unit 3", gzp1: "Gazipur · Unit 1", ctg2: "C
 type BuyerId = keyof typeof BUYERS;
 type FactoryId = keyof typeof FACTORIES;
 const STAGES: StageKey[] = ["cutting", "sewing", "finishing", "packing"];
+const OPERATORS: Record<FactoryId, string> = { dhk3: "jahid", gzp1: "sumi", ctg2: "tanvir", nar4: "rumana" };
 
 type Spec = {
   po: string;
@@ -103,6 +104,9 @@ export function buildSeed(): Rows {
       { id: "nadia", name: "Nadia", role: "merchandiser" as const, factoryId: null },
       { id: "rafi", name: "Rafi", role: "merchandiser" as const, factoryId: null },
       { id: "jahid", name: "Jahid", role: "operator" as const, factoryId: "dhk3" },
+      { id: "sumi", name: "Sumi", role: "operator" as const, factoryId: "gzp1" },
+      { id: "tanvir", name: "Tanvir", role: "operator" as const, factoryId: "ctg2" },
+      { id: "rumana", name: "Rumana", role: "operator" as const, factoryId: "nar4" },
     ],
     orders: [] as (typeof s.orders.$inferInsert)[],
     orderStages: [] as (typeof s.orderStages.$inferInsert)[],
@@ -154,7 +158,7 @@ export function buildSeed(): Rows {
         const lineIds = stage === "sewing" ? o.sewingLines.map((n) => `${o.factory}-L${n}`) : [`${o.factory}-${stage}`];
         const split = story && d < 3 ? [970, 930, 740] : lineIds.map((_, n) => Math.floor(qty / lineIds.length) + (n < qty % lineIds.length ? 1 : 0));
         lineIds.forEach((lineId, n) => {
-          rows.productionReports.push({ id: `rep-${id}-${stage}-${lineId}-${date}`, orderId: id, stage, lineId, reportDate: date, good: split[n], reportedBy: "jahid", reportedAt: `${date}T18:00:00+06:00` });
+          rows.productionReports.push({ id: `rep-${id}-${stage}-${lineId}-${date}`, orderId: id, stage, lineId, reportDate: date, good: split[n], reportedBy: OPERATORS[o.factory], reportedAt: `${date}T18:00:00+06:00` });
         });
       });
     });
@@ -169,7 +173,7 @@ export function buildSeed(): Rows {
   const need = (po: string, key: string, item: string, colour: string | null, unit: string, required: number | null, needBy: string, supplierId: string, received: number, promise?: { qty: number; date: string }) => {
     const id = `mat-${po}-${key}`;
     rows.materialRequirements.push({ id, orderId: po, item, colour, unit, requiredQty: required, needBy, supplierId });
-    if (received) rows.materialEvents.push({ id: `${id}-in`, requirementId: id, kind: "receipt", qty: received, date: day(-9), state: "confirmed", sourceType: "store", actorId: "jahid", recordedAt: at(-9, "11:00") });
+    if (received) rows.materialEvents.push({ id: `${id}-in`, requirementId: id, kind: "receipt", qty: received, date: day(-9), state: "confirmed", sourceType: "store", actorId: OPERATORS[rows.orders.find((o) => o.id === po)!.factoryId as FactoryId], recordedAt: at(-9, "11:00") });
     if (promise) rows.materialEvents.push({ id: `${id}-eta`, requirementId: id, kind: "commitment", qty: promise.qty, date: promise.date, state: "confirmed", sourceType: "purchase_order", actorId: "nadia", recordedAt: at(-12, "15:00") });
   };
   need("po-2048", "olive", "Shell fabric · twill", "Olive", "m", null, day(1), "alba", 10000, { qty: 4000, date: day(1) });

@@ -193,3 +193,50 @@ test("with no model at all, the saved answers still cover every step of the demo
   const offline = createApp(db, { llm: null });
   expect(new Set(await playStory(offline))).toEqual(new Set(["cache"]));
 });
+
+describe("every order, not only the story", () => {
+  const late: Command = { type: "promise", requirementId: "mat-po-2066-denim", qty: 1800, date: "2027-01-12", via: "email", note: "", replaces: "mat-po-2066-denim-eta" };
+  const figure = (name: "kg_per_piece" | "air_rate_per_kg" | "sea_rate_per_kg", value: number): Command => ({ type: "figure", po: "PO-2066", name, colour: "", value });
+
+  test("a second order goes late, gets its first figures, is costed, decided and emailed", async () => {
+    expect((await run("nadia", late)).status).toBe(200);
+    expect((await detail("nadia", "PO-2066")).severity).toBe("at_risk");
+    for (const c of [figure("kg_per_piece", 0.9), figure("air_rate_per_kg", 4), figure("sea_rate_per_kg", 0.5)]) expect((await run("nadia", c)).status).toBe(200);
+    expect((await run("manager", { type: "decision", po: "PO-2066", option: "air" })).status).toBe(200);
+    const { rows } = await state("nadia");
+    const order = rows.orders.find((o) => o.id === "po-2066")!;
+    const { departures } = (rows.actions[0].effect as { inputs: { departures: { qty: number; how: string; date: string }[] } }).inputs;
+    const seen = emailText(draftEmail({ order, buyer: "Halden & Co", sender: "Nadia", option: "air", departures, buyerAgreed: false }));
+    expect((await run("nadia", { type: "email", po: "PO-2066", opening: null, seen })).status).toBe(200);
+  });
+
+  test("each factory's operator records its own orders, including one not yet started", async () => {
+    expect((await run("jahid", { type: "arrival", requirementId: "mat-po-2066-denim", qty: 100, note: "" })).status).toBe(404);
+    expect((await run("tanvir", { type: "arrival", requirementId: "mat-po-2066-denim", qty: 100, note: "" })).status).toBe(200);
+    const first: Command = { type: "report", po: "PO-2063", draft: { stage: "cutting", lineId: "gzp1-cutting", reportDate: "2026-12-21", good: 3000, reject: 0, rework: 0, downtimeMin: 0 } };
+    expect((await run("sumi", first)).status).toBe(200);
+  });
+
+  test("a wrong arrival is corrected by a new record, once, with a reason", async () => {
+    await run("tanvir", { type: "arrival", requirementId: "mat-po-2066-denim", qty: 1800, note: "" });
+    const receipt = (await state("tanvir")).rows.materialEvents.find((e) => e.requirementId === "mat-po-2066-denim" && e.qty === 1800 && e.kind === "receipt")!;
+    const fix = (qty: number, reason: string): Command => ({ type: "correct_arrival", requirementId: "mat-po-2066-denim", eventId: receipt.id!, qty, reason });
+    expect((await run("tanvir", fix(180, ""))).status).toBe(400);
+    expect((await run("nadia", fix(180, "typo"))).status).toBe(403);
+    expect((await run("tanvir", fix(180, "typo"))).status).toBe(200);
+    expect((await run("tanvir", fix(100, "again"))).status).toBe(409);
+    const kept = (await state("tanvir")).rows.materialEvents.filter((e) => e.requirementId === "mat-po-2066-denim" && e.kind === "receipt");
+    expect(kept.map((e) => e.qty)).toEqual([20700, 1800, 180]);
+  });
+
+  test("a manager can reject a suggestion, and only a waiting one", async () => {
+    await run("nadia", slip);
+    await run("nadia", { type: "decision", po: "PO-2048", option: "air" });
+    const reject = (reason: string): Command => ({ type: "reject", po: "PO-2048", reason });
+    expect((await run("nadia", reject("no"))).status).toBe(403);
+    expect((await run("manager", reject(""))).status).toBe(400);
+    expect((await run("manager", reject("too costly"))).status).toBe(200);
+    expect((await run("manager", reject("again"))).status).toBe(400);
+    expect((await state("nadia")).rows.actions.map((a) => a.status)).toEqual(["rejected"]);
+  });
+});

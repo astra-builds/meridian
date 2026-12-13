@@ -64,7 +64,7 @@ export function packableByCutoff(rows: Rows, order: Order, health: Health, today
 export function buildOptions(rows: Rows, order: Order, health: Health, today: string) {
   const { figure, conditions, confirmations, colours, shipment } = inputsOf(rows, order);
   const likely = health.projected.likely;
-  const needed = !likely || likely > order.shipCutoff;
+  const needed = !health.problem && (!likely || likely > order.shipCutoff);
   const state = (kind: ConditionKind) => conditions.find((c) => c.kind === kind)?.state ?? "unknown";
   const cutoff = dayName(order.shipCutoff);
   const booked = shipment?.etd ?? order.shipCutoff;

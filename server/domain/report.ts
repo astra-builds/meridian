@@ -37,8 +37,8 @@ export function checkReport(rows: Rows, order: Order, draft: ReportDraft, today:
   const average = recent.length ? sum(recent.map((r) => r.good)) / recent.length : 0;
   if (average && draft.good > average * UNUSUAL_FACTOR) warnings.push(`${num(draft.good)} is ${(draft.good / average).toFixed(1)} times the recent average of ${num(Math.round(average))}.`);
   if (draft.stage === "cutting") {
-    const { fabricPieces } = assess(rows, order, today);
-    if (total("cutting") > fabricPieces) warnings.push(`The received fabric is estimated to make only ${num(fabricPieces)} pieces.`);
+    const { fabricPieces, problem } = assess(rows, order, today);
+    if (!problem && total("cutting") > fabricPieces) warnings.push(`The received fabric is estimated to make only ${num(fabricPieces)} pieces.`);
   }
   return { errors, warnings, duplicate };
 }

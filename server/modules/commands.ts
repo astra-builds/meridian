@@ -34,7 +34,7 @@ export function execute(rows: Rows, persona: Persona, command: Command, { today,
   if (!order || !canSeeOrder(persona, order)) return fail("Order not found.", 404);
 
   const permission: Permission = {
-    report: "report", promise: "promise", arrival: "arrival", figure: "rates", condition: "conditions", ready: "confirm_ready",
+    report: "report", promise: "promise", arrival: "arrival", correct_arrival: "arrival", reject: "decide", figure: "rates", condition: "conditions", ready: "confirm_ready",
     decision: persona.role === "manager" ? "decide" : "suggest", email: "approve_email",
   }[command.type] as Permission;
   if (!can(persona, permission, order)) return fail("Your role cannot do this on this order.", 403);
@@ -82,6 +82,27 @@ export function execute(rows: Rows, persona: Persona, command: Command, { today,
       const supplier = rows.suppliers.find((s) => s.id === m.supplierId)!.name;
       change.insert.materialEvents = [{ id, requirementId: m.id, kind: "commitment", qty: command.qty, date: command.date, state: "confirmed", sourceType: command.via, note: command.note || null, actorId: persona.id, recordedAt: at, supersedesId: old?.id ?? null }];
       event("supplier_promise", `${supplier} ${old ? `moved ${name} from ${dayName(old.date)} to ${dayName(command.date)}` : `promised ${num(command.qty)} ${m.unit} of ${name} for ${dayName(command.date)}`} (${command.via.replace("_", " ")})`, "material_event", id);
+      return done();
+    }
+    case "correct_arrival": {
+      const m = materialsOf(rows, order).find((x) => x.id === command.requirementId)!;
+      const old = current(m.events).find((e) => e.id === command.eventId && e.kind === "receipt");
+      if (!old) return fail("That arrival was already corrected. Reload and try again.", 409);
+      if (!command.reason.trim()) return fail("Say why you are correcting it.");
+      if (command.qty === old.qty) return fail("That is the quantity already recorded.");
+      const most = Math.ceil((m.outstanding + old.qty) * 1.05);
+      if (command.qty > most) return fail(`At most ${num(most)} can have arrived.`);
+      const id = newId();
+      change.insert.materialEvents = [{ id, requirementId: m.id, kind: "receipt", qty: command.qty, date: old.date, state: "confirmed", sourceType: "store", note: command.reason, actorId: persona.id, recordedAt: at, supersedesId: old.id }];
+      event("fabric_arrival", `Corrected an arrival of ${materialName(m.colour, m.item)}: ${num(old.qty)} → ${num(command.qty)} ${m.unit} (${command.reason})`, "material_event", id);
+      return done();
+    }
+    case "reject": {
+      const standing = decisionOf(rows, order.id);
+      if (standing?.status !== "pending_approval") return fail("There is no suggestion waiting.");
+      if (!command.reason.trim()) return fail("Say why you are rejecting it.");
+      change.rejectActions = [standing.id!];
+      event("decision", `${standing.title} rejected: ${command.reason}`, "action", standing.id!);
       return done();
     }
     case "figure": {

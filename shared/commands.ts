@@ -15,6 +15,9 @@ export const Command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("report"), po, draft: ReportDraft, unusual: text.optional(), correction: text.optional() }),
   z.strictObject({ type: z.literal("promise"), requirementId: id, qty: count.min(1), date, via: z.enum(["phone", "email", "in_person"]), note: text, replaces: id.nullable() }),
   z.strictObject({ type: z.literal("arrival"), requirementId: id, qty: count.min(1), note: text }),
+  /* A wrong arrival is replaced by a new record; zero means it never arrived. */
+  z.strictObject({ type: z.literal("correct_arrival"), requirementId: id, eventId: id, qty: count, reason: text }),
+  z.strictObject({ type: z.literal("reject"), po, reason: text }),
   z.strictObject({ type: z.literal("figure"), po, name: z.enum(FIGURE_NAMES), colour: z.string().max(40), value: z.number().positive().max(1_000_000) }),
   z.strictObject({ type: z.literal("condition"), po, kind: z.enum(CONDITION_KINDS), state: z.enum(CONDITION_STATES) }),
   z.strictObject({ type: z.literal("ready"), po, quantities: z.record(z.string().max(40), count) }),

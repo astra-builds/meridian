@@ -39,7 +39,7 @@ export function materialsOf(rows: Rows, order: Order) {
 }
 export type Material = ReturnType<typeof materialsOf>[number];
 
-export function assess(rows: Rows, order: Order, today: string) {
+function calculate(rows: Rows, order: Order, today: string) {
   const reports = effectiveReports(rows.productionReports.filter((r) => r.orderId === order.id));
   const plan = rows.orderStages.filter((x) => x.orderId === order.id);
   const stages = stageProgress(plan, reports);
@@ -112,7 +112,8 @@ export function assess(rows: Rows, order: Order, today: string) {
   const stale = stages.flatMap((st) => {
     const last = reports.filter((r) => r.stage === st.stage).map((r) => r.reportDate).sort().at(-1);
     if (st.good <= 0 || st.good >= st.target || !last || last >= yesterday) return [];
-    return [{ text: `No ${st.stage} report since ${dayName(last)}.`, source: "Floor reports", evidence: { type: "production_report" as const, id: "" } }];
+    const newest = reports.filter((r) => r.stage === st.stage && r.reportDate === last)[0];
+    return [{ text: `No ${st.stage} report since ${dayName(last)}.`, source: "Floor reports", evidence: { type: "production_report" as const, id: newest.id } }];
   });
   if (stale.length) risks.push({ rule: "STALE_REPORT", title: "A floor report is overdue", owner: "operator", reasons: stale });
 
@@ -140,6 +141,28 @@ export function assess(rows: Rows, order: Order, today: string) {
     ...(waiting.length && fabricEta ? [`Missing material arrives ${dayName(fabricEta)} and passes inspection the next working day.`] : []),
     "Fridays and 16 Dec are off.",
   ];
-  return { stages, materials, risks, severity, slipDays, projected: { likely, best, worst }, input, assumptions, fabricPieces };
+  return { stages, materials, risks, severity, slipDays, projected: { likely, best, worst }, input, assumptions, fabricPieces, problem: null as string | null };
 }
-export type Health = ReturnType<typeof assess>;
+export type Health = ReturnType<typeof calculate>;
+
+/** An order that cannot be calculated is shown as such, never as on track (invariant 12). */
+export function assess(rows: Rows, order: Order, today: string): Health {
+  try {
+    return calculate(rows, order, today);
+  } catch (error) {
+    const problem = `This order cannot be calculated. ${(error as Error).message}`;
+    const zero = { cutting: 0, sewing: 0, finishing: 0, packing: 0 };
+    return {
+      stages: stageProgress(rows.orderStages.filter((x) => x.orderId === order.id), rows.productionReports.filter((r) => r.orderId === order.id)),
+      materials: [],
+      risks: [{ rule: "DELIVERY_SLIP", title: "Cannot be calculated", owner: "merchandiser", reasons: [{ text: problem, source: "Calculation", evidence: { type: "projection", id: order.id } }] }],
+      severity: "at_risk",
+      slipDays: 0,
+      projected: { likely: null, best: null, worst: null },
+      input: { today, remaining: zero, rates: zero, cuttableNow: 0, fabricEta: null },
+      assumptions: [],
+      fabricPieces: 0,
+      problem,
+    };
+  }
+}

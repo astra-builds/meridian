@@ -32,6 +32,24 @@ test("before the slip PO-2048 is on Watch and needs no decision", () => {
   expect(buildOptions(rows, order, health, TODAY).needed).toBe(false);
 });
 
+test("overtime is costed when longer days can still make the vessel", () => {
+  const { rows, order } = story();
+  /* Packing at 1,400 a day misses the cut-off; at 10 hours instead of 8 it makes it. */
+  rows.orderStages.find((s) => s.orderId === "po-2048" && s.stage === "packing")!.dailyPlan = 1400;
+  const overtime = buildOptions(rows, order, assess(rows, order, TODAY), TODAY).options.find((o) => o.id === "overtime")!;
+  /* 2 extra hours × 3 sewing lines × 7 working days × $25 */
+  expect([overtime.status, overtime.addedCost]).toEqual(["available", 2 * 3 * 7 * 25]);
+});
+
+test("an order that cannot be calculated is never shown as on track", () => {
+  const { rows, order } = story();
+  rows.figures = rows.figures.filter((f) => f.name !== "fabric_per_piece");
+  const health = assess(rows, order, TODAY);
+  expect(health.severity).toBe("at_risk");
+  expect(health.problem).toMatch(/cannot be calculated/);
+  expect(buildOptions(rows, order, health, TODAY).needed).toBe(false);
+});
+
 test("a later fabric date never brings the projected date earlier", () => {
   const dates = ["2026-12-22", "2026-12-24", "2026-12-28", "2027-01-04"].map((date) => {
     const { rows, order } = story();
