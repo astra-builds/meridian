@@ -13,3 +13,20 @@ export function canSeeOrder(p: Persona, order: { merchandiserId: string; factory
       return order.factoryId === p.factoryId;
   }
 }
+
+/* The permission table in docs/PLAN.md, one row per action. */
+export const ALLOWED = {
+  report: ["operator"],
+  arrival: ["operator"],
+  confirm_ready: ["operator"],
+  promise: ["merchandiser"],
+  conditions: ["merchandiser"],
+  rates: ["manager", "merchandiser"],
+  see_money: ["manager", "merchandiser"],
+  suggest: ["merchandiser"],
+  decide: ["manager"],
+  approve_email: ["merchandiser"],
+} satisfies Record<string, Role[]>;
+export type Permission = keyof typeof ALLOWED;
+
+export const can = (p: Persona, action: Permission, order: Parameters<typeof canSeeOrder>[1]) => (ALLOWED[action] as Role[]).includes(p.role) && canSeeOrder(p, order);

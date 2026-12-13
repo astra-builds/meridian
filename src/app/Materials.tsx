@@ -1,0 +1,192 @@
+/* One cross-order view: required, received, promised, outstanding and risk.
+   Promises and arrivals are separate records; neither overwrites the other. */
+import { useState } from "react";
+import { Link } from "react-router";
+import { Panel, fmt, useStatusColor } from "../components/panels";
+import type { Status } from "../data";
+import { Button, Field, inputClass } from "../ui/controls";
+import { dayName } from "../../server/domain/format.js";
+import { current } from "../../server/domain/history.js";
+import type { Material } from "../../server/domain/health.js";
+import { can } from "../../server/domain/permissions.js";
+import { recordArrival, recordPromise } from "./store";
+import { nameOf, stamp, useWorld, type Item } from "./world";
+
+type Row = { item: Item; m: Material; status: Status; label: string };
+type Filter = "outstanding" | "short" | "all";
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "outstanding", label: "Outstanding" },
+  { id: "short", label: "Short by need date" },
+  { id: "all", label: "All" },
+];
+const RANK: Record<Status, number> = { risk: 0, warn: 1, ok: 2 };
+const COLS = "grid-cols-[minmax(0,1fr)_6rem] md:grid-cols-[4.6rem_minmax(0,1fr)_5rem_5rem_5rem_5rem_4.5rem_6rem]";
+const VIA = { phone: "By phone", email: "By email", in_person: "In person", purchase_order: "Purchase order", store: "Store" } as const;
+
+export default function Materials() {
+  const { items, state } = useWorld();
+  const [filter, setFilter] = useState<Filter>("outstanding");
+  /* PO-2048 stays listed so a recorded arrival can be seen. */
+  const [open, setOpen] = useState<string | null>(null);
+  const all: Row[] = items.flatMap((item) =>
+    item.health.materials.map((m) => {
+      const status: Status = m.shortByNeedBy > 0 ? "risk" : m.outstanding > 0 ? "warn" : "ok";
+      return { item, m, status, label: status === "risk" ? "Short" : status === "warn" ? "Due" : "Covered" };
+    }),
+  );
+  const match = (f: Filter) => (r: Row) => (f === "all" ? true : f === "short" ? r.status === "risk" : r.status !== "ok" || r.m.id === open);
+  const rows = all.filter(match(filter)).sort((a, b) => RANK[a.status] - RANK[b.status] || a.m.needBy.localeCompare(b.m.needBy));
+  return (
+    <Panel title="Materials" kicker="Required · received · promised">
+      <div className="mono mb-3 flex flex-wrap gap-1" role="group" aria-label="Filter materials">
+        {FILTERS.map((f) => (
+          <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} className={`border px-2.5 py-1.5 !text-[11px] transition-colors ${filter === f.id ? "border-ivory bg-ivory text-ink" : "hair-dark text-ivory/65 hover:text-ivory"}`}>
+            {f.label} <span className="opacity-60">{all.filter(match(f.id)).length}</span>
+          </button>
+        ))}
+      </div>
+      <div className={`mono hidden gap-3 border-b hair-dark pb-2 !text-[11px] text-ivory/55 md:grid ${COLS}`}>
+        <span>PO</span>
+        <span>Material · Supplier</span>
+        <span className="text-right">Required</span>
+        <span className="text-right">Received</span>
+        <span className="text-right">Promised</span>
+        <span className="text-right">Outstanding</span>
+        <span>Needed</span>
+        <span>Status</span>
+      </div>
+      {rows.length === 0 && <p className="py-6 text-center text-[13px] text-ivory/55">Nothing here. Every requirement in this view is covered.</p>}
+      {rows.map((r) => (
+        <Line key={r.m.id} row={r} supplier={state.rows.suppliers.find((s) => s.id === r.m.supplierId)!.name} open={open === r.m.id} toggle={() => setOpen(open === r.m.id ? null : r.m.id)} />
+      ))}
+    </Panel>
+  );
+}
+
+function Line({ row, supplier, open, toggle }: { row: Row; supplier: string; open: boolean; toggle: () => void }) {
+  const { item, m, status, label } = row;
+  const color = useStatusColor();
+  const promised = Math.min(m.committed, m.outstanding);
+  const name = `${m.item}${m.colour ? ` · ${m.colour}` : ""}`;
+  const n = "hidden text-right font-mono text-[12px] md:block";
+  return (
+    <div className={`border-b hair-dark ${open ? "bg-ivory/[0.04]" : ""}`}>
+      <button type="button" onClick={toggle} aria-expanded={open} className={`grid w-full items-center gap-3 py-2.5 text-left transition-colors hover:bg-ivory/[0.04] ${COLS}`}>
+        <span className="hidden font-mono text-[12px] md:block">{item.po}</span>
+        <span className="min-w-0 text-[13px]">
+          <span className="block truncate">{name}</span>
+          <span className="block truncate text-ivory/55">
+            <span className="md:hidden">{item.po} · {fmt(m.outstanding)} {m.unit} outstanding · </span>
+            {supplier}
+          </span>
+        </span>
+        <span className={`${n} text-ivory/75`}>{fmt(m.required)}</span>
+        <span className={`${n} text-ivory/75`}>{fmt(m.received)}</span>
+        <span className={`${n} text-ivory/75`}>{promised ? fmt(promised) : "—"}</span>
+        <span className={n} style={{ color: m.outstanding ? color(status) : undefined }}>{m.outstanding ? fmt(m.outstanding) : "—"}</span>
+        <span className="hidden font-mono text-[12px] text-ivory/65 md:block">{dayName(m.needBy).replace(/^\w+ /, "")}</span>
+        <span className="mono flex items-center gap-1.5 !text-[11px]" style={{ color: color(status) }}>
+          <i aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: color(status) }} />
+          {label}
+        </span>
+      </button>
+      {open && <Detail item={item} m={m} />}
+    </div>
+  );
+}
+
+function Detail({ item, m }: { item: Item; m: Material }) {
+  const { state, persona } = useWorld();
+  const live = current(m.events);
+  const promise = m.promises.at(-1);
+  return (
+    <div className="grid gap-5 border-t hair-dark p-4 lg:grid-cols-2">
+      <div>
+        <p className="mono text-amber">History · {m.unit}</p>
+        <ol className="mt-2 space-y-1.5">
+          {[...m.events]
+            .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))
+            .map((e) => (
+              <li key={e.id} className={`text-[13px] leading-snug ${live.includes(e) ? "text-ivory/85" : "text-ivory/45 line-through"}`}>
+                {e.kind === "receipt" ? `Received ${fmt(e.qty)}` : `Promised ${fmt(e.qty)} for ${dayName(e.date)}`}
+                <span className="block text-[11.5px] text-ivory/55">
+                  {VIA[e.sourceType as keyof typeof VIA] ?? e.sourceType} · {nameOf(state.rows, e.actorId)}, {stamp(e.recordedAt)}
+                  {e.note && ` · ${e.note}`}
+                </span>
+              </li>
+            ))}
+          {m.events.length === 0 && <li className="text-[13px] text-ivory/60">Nothing recorded yet.</li>}
+        </ol>
+        <p className="mt-3 text-[12px] text-ivory/55">
+          Crossed-out rows were replaced and are kept. <Link to={`/app/order/${item.po}`} className="text-amber underline-offset-4 hover:underline">Open {item.po}</Link>
+        </p>
+      </div>
+      {can(persona, "promise", item.order) && m.outstanding > 0 && <PromiseForm key={promise?.id ?? "new"} m={m} replaces={promise ?? null} />}
+      {can(persona, "arrival", item.order) && m.outstanding > 0 && <ArrivalForm key={m.received} m={m} />}
+      {!can(persona, "promise", item.order) && !can(persona, "arrival", item.order) && <p className="self-center text-[13px] text-ivory/60">The merchandiser records supplier promises. The operator records arrivals.</p>}
+      {m.outstanding === 0 && <p className="self-center text-[13px] text-ivory/60">Fully received. Nothing more to record.</p>}
+    </div>
+  );
+}
+
+function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promises"][number] | null }) {
+  const { persona, done } = useWorld();
+  const [qty, setQty] = useState(String(replaces?.qty ?? m.outstanding));
+  const [date, setDate] = useState("");
+  const [via, setVia] = useState("phone");
+  const [note, setNote] = useState("");
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        done(recordPromise(persona, m.id, { qty: Number(qty), date, via, note }, replaces?.id ?? null), "Supplier promise recorded");
+      }}
+    >
+      <p className="mono text-amber">{replaces ? "Revise the supplier promise" : "Record a supplier promise"}</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={`Quantity (${m.unit})`}>{(id) => <input id={id} type="number" min="1" className={inputClass} value={qty} onChange={(e) => setQty(e.target.value)} />}</Field>
+        <Field label="Arrives on">{(id) => <input id={id} type="date" required className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+        <Field label="How you heard">
+          {(id) => (
+            <select id={id} className={inputClass} value={via} onChange={(e) => setVia(e.target.value)}>
+              <option value="phone">By phone</option>
+              <option value="email">By email</option>
+              <option value="in_person">In person</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Note (optional)">{(id) => <input id={id} className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+      </div>
+      <Button type="submit" className="w-full" disabled={!date}>
+        Save promise
+      </Button>
+    </form>
+  );
+}
+
+function ArrivalForm({ m }: { m: Material }) {
+  const { persona, done } = useWorld();
+  const [qty, setQty] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        done(recordArrival(persona, m.id, Number(qty), m.outstanding, note), "Arrival recorded");
+      }}
+    >
+      <p className="mono text-amber">Record an arrival</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={`Received today (${m.unit})`} hint={`${fmt(m.outstanding)} outstanding`}>
+          {(id) => <input id={id} type="number" min="1" required className={inputClass} value={qty} onChange={(e) => setQty(e.target.value)} />}
+        </Field>
+        <Field label="Gate pass or note">{(id) => <input id={id} className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+      </div>
+      <Button type="submit" className="w-full" disabled={!qty}>
+        Save arrival
+      </Button>
+    </form>
+  );
+}

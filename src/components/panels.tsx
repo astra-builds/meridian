@@ -189,7 +189,7 @@ const BUYERS = [
 ];
 const ROW = [70, 145, 220, 295];
 
-export function NetworkPanel({ interactive, orders = ORDERS }: { interactive?: boolean; orders?: Order[] }) {
+export function NetworkPanel({ interactive, orders = ORDERS, supplierStatus }: { interactive?: boolean; orders?: Order[]; supplierStatus?: Record<string, Status> }) {
   const [hov, setHov] = useState<string | null>(null);
   const fg = useFgRGB();
   const color = useStatusColor();
@@ -218,6 +218,9 @@ export function NetworkPanel({ interactive, orders = ORDERS }: { interactive?: b
     [1, 3, "ok"],
     [3, 2, "ok"],
   ];
+  // in the product, a supplier's link is coloured by its own late material, not by the order
+  const supplierIds = ["alba", "kumo", "pearl", "sahin"];
+  if (supplierStatus) edgesSF.forEach((e) => (e[2] = supplierStatus[supplierIds[e[0]]] ?? "ok"));
   const stroke = (st: Status) => (st === "ok" ? edgeOk : color(st));
   const curve = (x1: number, y1: number, x2: number, y2: number) => `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
   const label = (id: string, base: number) => (hov === id ? "#f09a4d" : `rgba(${fg},${base})`);
@@ -275,11 +278,11 @@ export function NetworkPanel({ interactive, orders = ORDERS }: { interactive?: b
 }
 
 /* ---------------- Production ---------------- */
-export function ProductionPanel({ lines = LINES, unit = "Dhaka · Unit 3" }: { lines?: typeof LINES; unit?: string }) {
+export function ProductionPanel({ lines = LINES, unit = "Dhaka · Unit 3", when }: { lines?: typeof LINES; unit?: string; when?: string }) {
   const fg = useFgRGB();
   const color = useStatusColor();
   return (
-    <Panel title="Production" kicker={`${unit} · today`} right={<span className="mono whitespace-nowrap !text-[11px] text-ivory/55">Reported 09:12</span>}>
+    <Panel title="Production" kicker={when ? unit : `${unit} · today`} right={<span className="mono whitespace-nowrap !text-[11px] text-ivory/55">{when ?? "Reported 09:12"}</span>}>
       <div className="flex h-full flex-col justify-between gap-2.5">
         {lines.map((l) => (
           <div key={l.id} className="grid grid-cols-[1.8rem_1fr_3.2rem_4.6rem] items-center gap-2">
@@ -384,10 +387,10 @@ export function ExceptionsPanel({ onOpen, exceptions = EXCEPTIONS }: { onOpen?: 
 }
 
 /* ---------------- Changes feed ---------------- */
-export function ChangesPanel({ changes = CHANGES }: { changes?: Change[] }) {
+export function ChangesPanel({ changes = CHANGES, kicker = "Today · newest first" }: { changes?: Change[]; kicker?: string }) {
   const color = useStatusColor();
   return (
-    <Panel title="Changes" kicker="Today · newest first">
+    <Panel title="Changes" kicker={kicker}>
       <div className="flex h-full flex-col gap-2 overflow-hidden">
         {changes.length === 0 && <p className="text-[13px] text-ivory/60">No changes today.</p>}
         {changes.slice(0, 7).map((c, i) => (

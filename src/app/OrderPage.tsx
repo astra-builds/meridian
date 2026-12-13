@@ -1,0 +1,183 @@
+/* The Orders list beside one order's workspace. */
+import { AnimatePresence, motion } from "framer-motion";
+import { Link, useNavigate, useParams } from "react-router";
+import { Chip, OrdersPanel, fmt, useStatusColor } from "../components/panels";
+import { STAGES } from "../data";
+import { Source } from "../ui/controls";
+import { dayName } from "../../server/domain/format.js";
+import { can } from "../../server/domain/permissions.js";
+import DecisionPanel from "./DecisionPanel";
+import Dependencies from "./Dependencies";
+import Options from "./Options";
+import { nameOf, panelOrder, stamp, useWorld, type Item } from "./world";
+
+const HIDDEN_FROM_FLOOR = new Set(["rate", "decision", "email", "condition"]);
+
+export default function OrderPage() {
+  const { items } = useWorld();
+  const { po } = useParams();
+  const navigate = useNavigate();
+  const current = po ? items.find((i) => i.po === po) : items[0];
+  return (
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+      {/* on a phone the list and the order are two steps, not one long page */}
+      <div className={`min-h-[280px] ${po ? "hidden lg:block" : ""}`}>
+        <OrdersPanel tools orders={items.map(panelOrder)} selected={current?.po} onSelect={(id) => navigate(`/app/order/${id}`)} />
+      </div>
+      <AnimatePresence mode="wait">
+        {current ? (
+          <motion.div key={current.po} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className={`min-w-0 space-y-3 ${po ? "" : "hidden lg:block"}`}>
+            {po && (
+              <Link to="/app/order" className="mono block !text-[11px] text-amber lg:hidden">
+                ← All orders
+              </Link>
+            )}
+            <Workspace item={current} />
+          </motion.div>
+        ) : (
+          <p className="border hair-dark bg-coal p-6 text-ivory/70">Order not found. It may belong to someone else.</p>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Workspace({ item }: { item: Item }) {
+  const { persona, state } = useWorld();
+  const color = useStatusColor();
+  const { order, health, status } = item;
+  const money = can(persona, "see_money", order);
+  const shipment = state.rows.shipments.find((s) => s.orderId === order.id);
+  const events = state.rows.events
+    .filter((e) => e.orderId === order.id && !(persona.role === "operator" && HIDDEN_FROM_FLOOR.has(e.type)))
+    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  const { likely, best, worst } = health.projected;
+
+  return (
+    <>
+      <section className="border hair-dark bg-coal">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b hair-dark p-5">
+          <div>
+            <p className="mono text-ivory/60">
+              {item.buyer} · {order.style}
+            </p>
+            <h2 className="display mt-1 whitespace-nowrap text-[2.8rem] leading-none">{item.po}</h2>
+            <p className="mt-2 text-[14px] text-ivory/70">
+              {fmt(order.qty)} pcs · {item.factory} · ex-factory {dayName(order.exFactoryDate)}
+            </p>
+          </div>
+          <div className="text-right">
+            <Chip s={status} />
+            {health.slipDays > 0 || !likely ? (
+              <>
+                <p className="display mt-1 text-[3.2rem] leading-none" style={{ color: color(status) }}>
+                  {likely ? `+${health.slipDays} ${health.slipDays === 1 ? "day" : "days"}` : "No date"}
+                </p>
+                <p className="mono text-ivory/60">Projected slip · Estimated</p>
+              </>
+            ) : (
+              <p className="mono mt-2 text-ivory/60">{status === "ok" ? "On plan" : "Being watched"}</p>
+            )}
+          </div>
+        </div>
+
+        {/* four stage bars, never one average (invariant 1) */}
+        <div className="grid grid-cols-2 gap-x-6 gap-y-3 border-b hair-dark p-5 sm:grid-cols-4">
+          {STAGES.map((name, i) => {
+            const s = health.stages[i];
+            return (
+              <div key={name}>
+                <div className="flex items-baseline justify-between">
+                  <span className="mono !text-[11px] text-ivory/65">{name}</span>
+                  <span className="font-mono text-[12px] text-ivory/85">{s.pct}%</span>
+                </div>
+                <div className="mt-1.5 h-[6px] bg-ivory/10">
+                  <motion.i initial={{ width: 0 }} animate={{ width: `${s.pct}%` }} transition={{ duration: 0.8, delay: 0.1 + i * 0.08 }} className="block h-full" style={{ background: s.pct >= 100 ? "color-mix(in oklab, var(--color-ivory) 55%, transparent)" : color(status) }} />
+                </div>
+                <Source label={`${fmt(s.good)} pcs`}>
+                  {fmt(s.good)} good of {fmt(s.target)}, summed from floor reports.
+                </Source>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="grid md:grid-cols-2">
+          <div className="border-b hair-dark p-5 md:border-b-0 md:border-r">
+            <p className="mono text-amber">Why</p>
+            {health.risks.length === 0 && <p className="mt-3 text-[14px] text-ivory/75">No rule has fired. Meridian watches pace, materials and dates.</p>}
+            <ol className="mt-3 space-y-3">
+              {health.risks
+                .flatMap((r) => r.reasons)
+                .map((r, i) => (
+                  <motion.li key={r.text} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.1 }} className="flex gap-3 text-[14px] leading-snug text-ivory/85">
+                    <span className="mono mt-0.5 text-ivory/55">{String(i + 1).padStart(2, "0")}</span>
+                    <span>
+                      {r.text}
+                      <span className="mono mt-1 block !text-[10.5px] normal-case tracking-normal text-ivory/55">{r.source}</span>
+                    </span>
+                  </motion.li>
+                ))}
+            </ol>
+          </div>
+          <div className="p-5">
+            <p className="mono text-amber">Projection · Estimated</p>
+            <p className="display mt-2 text-[2rem] leading-none">{likely ? dayName(likely) : "Cannot be estimated"}</p>
+            {likely && best && worst && (
+              <p className="mt-1 text-[13px] text-ivory/70">
+                Packed between {dayName(best)} and {dayName(worst)}.
+              </p>
+            )}
+            <ul className="mt-3 space-y-1 text-[12px] leading-snug text-ivory/60">
+              {health.assumptions.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+            {shipment && (
+              <p className="mono mt-3 !text-[11px] normal-case tracking-normal text-ivory/70">
+                {shipment.route} · Cut-off {dayName(shipment.bookingCutoff)} · ETD {dayName(shipment.etd)}
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="border hair-dark bg-coal p-5">
+        <p className="mono text-amber">Materials</p>
+        <ul className="mt-3 space-y-2">
+          {health.materials.map((m) => (
+            <li key={m.id} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b hair-dark pb-2 text-[13px] last:border-0">
+              <span>
+                {m.item}
+                {m.colour && <span className="text-ivory/55"> · {m.colour}</span>}
+              </span>
+              <span className="font-mono text-[12px] text-ivory/75">
+                {fmt(m.received)} of {fmt(m.required)} {m.unit} in
+                {m.outstanding > 0 && <span style={{ color: color(m.shortByNeedBy > 0 ? "risk" : "warn") }}> · {m.coveredBy ? `rest promised ${dayName(m.coveredBy)}` : "rest not promised"}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {money && <Options item={item} />}
+      <Dependencies item={item} />
+      {money && <DecisionPanel item={item} />}
+
+      <section className="border hair-dark bg-coal p-5">
+        <p className="mono text-amber">Timeline</p>
+        <ol className="mt-3 space-y-2">
+          {events.length === 0 && <li className="text-[13px] text-ivory/60">Nothing recorded beyond the daily floor reports.</li>}
+          {events.map((e) => (
+            <li key={e.id} className="grid grid-cols-[6.5rem_1fr] gap-3 text-[13px] leading-snug">
+              <span className="font-mono text-[11.5px] text-ivory/55">{stamp(e.occurredAt)}</span>
+              <span className="text-ivory/80">
+                {e.summary} <span className="text-ivory/50">· {nameOf(state.rows, e.actorId)}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
+  );
+}

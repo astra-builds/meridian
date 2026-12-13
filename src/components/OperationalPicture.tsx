@@ -2,8 +2,7 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionValue, useMotionValueEvent, useScroll, useSpring, useTransform } from "framer-motion";
 import { useViewport } from "../lib";
 import { ChangesPanel, ExceptionsPanel, MaterialsPanel, NetworkPanel, OrdersPanel, ProductionPanel, ShipmentsPanel } from "./panels";
-import { ORDERS } from "../data";
-import { byUrgency } from "../scenario";
+import { ORDERS, byUrgency } from "../data";
 
 const SORTED = [...ORDERS].sort(byUrgency);
 

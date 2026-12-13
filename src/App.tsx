@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { MotionConfig, motion } from "framer-motion";
+import { useLocation, useNavigate } from "react-router";
 import Hero from "./components/Hero";
 import Nav from "./components/Nav";
 import Fragmentation from "./components/Fragmentation";
@@ -12,46 +13,46 @@ import Intelligence from "./components/Intelligence";
 import Roles from "./components/Roles";
 import Loop from "./components/Loop";
 import Finale from "./components/Finale";
-import CommandCenter from "./components/CommandCenter";
+import Product from "./app/Product";
 
 type Phase = "story" | "entering" | "command";
 
-/* #command opens the Command Center directly: a fast path for the presenter
-   and a link that survives a reload. */
-const wantsCommand = () => typeof window !== "undefined" && window.location.hash === "#command";
-
+/* The story lives at / and the product at /app. Entering plays the transition
+   while the address has already changed, so a reload stays in the product. */
 export default function App() {
-  const [phase, setPhase] = useState<Phase>(() => (wantsCommand() ? "command" : "story"));
+  const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
+  const inApp = pathname.startsWith("/app");
+  const [entering, setEntering] = useState(false);
+  const phase: Phase = entering ? "entering" : inApp ? "command" : "story";
   const [origin, setOrigin] = useState({ x: 0, y: 0, scrollY: 0 });
 
-  const enter = useCallback((x: number, y: number) => {
-    setOrigin({ x, y, scrollY: window.scrollY });
-    setPhase("entering");
-  }, []);
+  const enter = useCallback(
+    (x: number, y: number) => {
+      setOrigin({ x, y, scrollY: window.scrollY });
+      setEntering(true);
+      navigate("/app");
+    },
+    [navigate],
+  );
+
+  /* Old links used #command. */
+  useEffect(() => {
+    if (hash === "#command") navigate("/app", { replace: true });
+  }, [hash, navigate]);
 
   useEffect(() => {
-    const onHash = () => setPhase(wantsCommand() ? "command" : "story");
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
-
-  useEffect(() => {
-    if (phase === "command" && !wantsCommand()) history.replaceState(null, "", "#command");
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase !== "entering") return;
+    if (!entering) return;
     document.body.style.overflow = "hidden";
     const t = window.setTimeout(() => {
-      setPhase("command");
+      setEntering(false);
       document.body.style.overflow = "";
     }, 1500);
     return () => clearTimeout(t);
-  }, [phase]);
+  }, [entering]);
 
   const exit = () => {
-    history.replaceState(null, "", window.location.pathname + window.location.search);
-    setPhase("story");
+    navigate("/");
     requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight)));
   };
 
@@ -63,7 +64,7 @@ export default function App() {
       {showStory && (
         <>
           <a href="#command" className="skip-link mono">
-            Skip to the Command Center
+            Skip to the product
           </a>
           <Nav onEnter={enter} />
           <motion.main
@@ -96,7 +97,7 @@ export default function App() {
             animate={{ clipPath: `circle(${R}px at ${origin.x}px ${origin.y}px)` }}
             transition={{ duration: 1.25, delay: 0.2, ease: [0.7, 0, 0.2, 1] }}
           >
-            <CommandCenter onExit={exit} />
+            <Product onExit={exit} />
           </motion.div>
           {phase === "entering" && (
             <motion.div

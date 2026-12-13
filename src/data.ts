@@ -18,9 +18,9 @@ export const day = (d: number, m = 12, y = 2026) => {
   return `${WD[t.getUTCDay()]} ${t.getUTCDate()} ${MO[t.getUTCMonth()]}`;
 };
 
-/** Demo clock: Mon 14 Dec 2026, 09:41, Dhaka. */
-export const CLOCK = { date: day(14), time: "09:41", city: "Dhaka", minutes: 9 * 60 + 41 };
-const CLOCK_UTC = Date.UTC(2026, 11, 14);
+/** Demo clock: Mon 21 Dec 2026, 09:41, Dhaka. */
+export const CLOCK = { date: day(21), time: "09:41", city: "Dhaka", minutes: 9 * 60 + 41 };
+const CLOCK_UTC = Date.UTC(2026, 11, 21);
 
 /** Whole days from the demo date to a date written by day(): "Sat 19 Dec" → 5.
     The sample runs from December 2026 into early 2027, so January and later
@@ -51,18 +51,18 @@ export const PO = {
   fabric: "Shell fabric · olive twill",
   fabricShort: "4,000 m",
   fabricCover: 86,
-  etaWas: day(15),
-  etaNow: day(17),
-  cuttingStops: day(15),
+  etaWas: day(22),
+  etaNow: day(24),
+  cuttingStops: day(22),
   line7: 74,
-  exf: day(19),
-  exfProj: day(23),
+  exf: day(26),
+  exfProj: day(30),
   slip: 4,
-  cutoff: day(22),
-  etd: day(24),
-  nextEtd: day(31),
+  cutoff: day(29),
+  etd: day(31),
+  nextEtd: day(38),
   route: "Chattogram → Hamburg",
-  assumes: `Assumes the fabric arrives ${day(17)} and Line 7 stays at 74% of plan.`,
+  assumes: `Assumes the fabric arrives ${day(24)} and Line 7 stays at 74% of plan.`,
 } as const;
 
 /* ------------------------------ Orders ------------------------------ */
@@ -86,29 +86,29 @@ export type Order = {
 
 const STORY_ORDERS: Order[] = [
   { id: "PO-2048", buyer: PO.buyer, style: PO.style, qty: PO.qty, factory: PO.factory, exf: PO.exf, proj: PO.exfProj, slip: PO.slip, stages: [80, 72, 58, 35], status: "risk", story: true, why: `Fabric now due ${PO.etaNow}. Cutting stops ${PO.cuttingStops}, and Line 7 is at 74% of plan.` },
-  { id: "PO-2051", buyer: "Halden & Co", style: "Rib tee", qty: 32400, factory: "Gazipur · Unit 1", exf: day(22), stages: [100, 55, 40, 20], status: "warn", story: true, why: "Buyer's fit comment has waited 26 h. Sewing on 3 lines waits for the reply." },
-  { id: "PO-2057", buyer: "Mareno", style: "Chino", qty: 18000, factory: "Chattogram · Unit 2", exf: day(21), stages: [100, 100, 96, 88], status: "ok", story: true, why: `Packing ahead of plan. Final inspection ${day(19)}.` },
-  { id: "PO-2060", buyer: "Northgate Apparel", style: "Fleece zip", qty: 36000, factory: "Dhaka · Unit 3", exf: day(29), stages: [90, 48, 30, 10], status: "ok", story: true, why: "On pace. Shares Unit 3 with PO-2048 and has 3 days of buffer." },
-  { id: "PO-2063", buyer: "Solstice", style: "Poplin shirt", qty: 24000, factory: "Gazipur · Unit 1", exf: day(6, 1, 2027), stages: [0, 0, 0, 0], status: "ok", story: true, why: `Cutting starts ${day(15)}. All trims received.` },
-  { id: "PO-2066", buyer: "Halden & Co", style: "Denim jacket", qty: 12600, factory: "Chattogram · Unit 2", exf: day(29), stages: [70, 40, 10, 0], status: "warn", story: true, why: "Pearl Laundry's dryer is down for 2 to 3 days. Washing buffer drops to 1 day or less." },
+  { id: "PO-2051", buyer: "Halden & Co", style: "Rib tee", qty: 32400, factory: "Gazipur · Unit 1", exf: day(29), stages: [100, 55, 40, 20], status: "warn", story: true, why: "Buyer's fit comment has waited 26 h. Sewing on 3 lines waits for the reply." },
+  { id: "PO-2057", buyer: "Mareno", style: "Chino", qty: 18000, factory: "Chattogram · Unit 2", exf: day(28), stages: [100, 100, 96, 88], status: "ok", story: true, why: `Packing ahead of plan. Final inspection ${day(26)}.` },
+  { id: "PO-2060", buyer: "Northgate Apparel", style: "Fleece zip", qty: 36000, factory: "Dhaka · Unit 3", exf: day(36), stages: [90, 48, 30, 10], status: "ok", story: true, why: "On pace. Shares Unit 3 with PO-2048 and has 3 days of buffer." },
+  { id: "PO-2063", buyer: "Solstice", style: "Poplin shirt", qty: 24000, factory: "Gazipur · Unit 1", exf: day(13, 1, 2027), stages: [0, 0, 0, 0], status: "ok", story: true, why: `Cutting starts ${day(22)}. All trims received.` },
+  { id: "PO-2066", buyer: "Halden & Co", style: "Denim jacket", qty: 12600, factory: "Chattogram · Unit 2", exf: day(36), stages: [70, 40, 10, 0], status: "warn", story: true, why: "Pearl Laundry's dryer is down for 2 to 3 days. Washing buffer drops to 1 day or less." },
 ];
 
 /* Fourteen background orders, as in the seed plan: on track, no story. */
 const BG: [string, string, number, string, number, number, Stages][] = [
-  ["Northgate Apparel", "Cargo trouser", 22000, "Dhaka · Unit 3", 2, 1, [60, 30, 12, 0]],
-  ["Mareno", "Oxford shirt", 15000, "Chattogram · Unit 2", 23, 12, [100, 92, 80, 64]],
-  ["Solstice", "Linen shirt", 9600, "Gazipur · Unit 1", 28, 12, [100, 66, 40, 18]],
-  ["Halden & Co", "Crew sweatshirt", 27000, "Narayanganj · Unit 4", 26, 12, [100, 74, 52, 30]],
-  ["Mareno", "Shorts", 30000, "Narayanganj · Unit 4", 4, 1, [72, 40, 16, 0]],
-  ["Northgate Apparel", "Quilted vest", 14400, "Dhaka · Unit 3", 9, 1, [24, 0, 0, 0]],
-  ["Solstice", "Polo", 38000, "Gazipur · Unit 1", 30, 12, [100, 70, 48, 22]],
-  ["Halden & Co", "Jogger", 21000, "Narayanganj · Unit 4", 7, 1, [44, 18, 0, 0]],
-  ["Mareno", "Overshirt", 11200, "Chattogram · Unit 2", 11, 1, [30, 0, 0, 0]],
-  ["Northgate Apparel", "Rain shell", 16800, "Dhaka · Unit 3", 13, 1, [12, 0, 0, 0]],
-  ["Solstice", "Dress", 8400, "Gazipur · Unit 1", 24, 12, [100, 96, 86, 70]],
-  ["Halden & Co", "Hoodie", 25200, "Narayanganj · Unit 4", 16, 1, [8, 0, 0, 0]],
-  ["Mareno", "Knit tee", 42000, "Chattogram · Unit 2", 2, 1, [80, 52, 30, 8]],
-  ["Northgate Apparel", "Field jacket", 12000, "Dhaka · Unit 3", 20, 1, [0, 0, 0, 0]],
+  ["Northgate Apparel", "Cargo trouser", 22000, "Dhaka · Unit 3", 9, 1, [60, 30, 12, 0]],
+  ["Mareno", "Oxford shirt", 15000, "Chattogram · Unit 2", 30, 12, [100, 92, 80, 64]],
+  ["Solstice", "Linen shirt", 9600, "Gazipur · Unit 1", 35, 12, [100, 66, 40, 18]],
+  ["Halden & Co", "Crew sweatshirt", 27000, "Narayanganj · Unit 4", 33, 12, [100, 74, 52, 30]],
+  ["Mareno", "Shorts", 30000, "Narayanganj · Unit 4", 11, 1, [72, 40, 16, 0]],
+  ["Northgate Apparel", "Quilted vest", 14400, "Dhaka · Unit 3", 16, 1, [24, 0, 0, 0]],
+  ["Solstice", "Polo", 38000, "Gazipur · Unit 1", 37, 12, [100, 70, 48, 22]],
+  ["Halden & Co", "Jogger", 21000, "Narayanganj · Unit 4", 14, 1, [44, 18, 0, 0]],
+  ["Mareno", "Overshirt", 11200, "Chattogram · Unit 2", 18, 1, [30, 0, 0, 0]],
+  ["Northgate Apparel", "Rain shell", 16800, "Dhaka · Unit 3", 20, 1, [12, 0, 0, 0]],
+  ["Solstice", "Dress", 8400, "Gazipur · Unit 1", 31, 12, [100, 96, 86, 70]],
+  ["Halden & Co", "Hoodie", 25200, "Narayanganj · Unit 4", 23, 1, [8, 0, 0, 0]],
+  ["Mareno", "Knit tee", 42000, "Chattogram · Unit 2", 9, 1, [80, 52, 30, 8]],
+  ["Northgate Apparel", "Field jacket", 12000, "Dhaka · Unit 3", 27, 1, [0, 0, 0, 0]],
 ];
 
 export const ORDERS: Order[] = [
@@ -143,9 +143,9 @@ export const REASONS: Record<string, Reason[]> = {
     { text: "Pearl Laundry's dryer is down for 2 to 3 days", src: "WhatsApp · Imran · 08:55" },
     { text: "Washing had 3 days of buffer before ex-factory", src: "Production plan" },
   ],
-  "PO-2057": [{ text: `Packing ahead of plan. Final inspection booked for ${day(19)}`, src: "QC calendar" }],
+  "PO-2057": [{ text: `Packing ahead of plan. Final inspection booked for ${day(26)}`, src: "QC calendar" }],
   "PO-2060": [{ text: "Cutting complete for 8 of 9 sizes. Shares Unit 3 with PO-2048", src: "Cutting report · 07:44" }],
-  "PO-2063": [{ text: `All trims received. Cutting starts ${day(15)}`, src: "Store report · 08:05" }],
+  "PO-2063": [{ text: `All trims received. Cutting starts ${day(22)}`, src: "Store report · 08:05" }],
 };
 
 /* Mitigation options with their calculated effect (glossary: overtime, split
@@ -155,7 +155,7 @@ export const OPTIONS: Record<string, { approval: boolean; list: Option[] }> = {
   "PO-2048": {
     approval: true,
     list: [
-      { id: "overtime", t: "Overtime", detail: `2 h a day on Lines 5 to 8 from ${day(17)} to ${day(21)}. Line 8 moves over from PO-2060.`, cost: "≈ $1,600", effect: `Ex-factory ${day(21)}. Makes the ${PO.cutoff} cut-off. PO-2060 keeps 2 days of buffer.`, meets: "yes", proj: day(21), done: [`Overtime booked · Lines 5 to 8 · ${day(17)} to ${day(21)}`, `Line 8 moves from PO-2060 on ${day(17)}`, `Northgate told: ex-factory ${day(21)}, same vessel ${PO.etd}`], buyerNote: `Ex-factory moves to ${day(21)}. Your goods stay on the ${PO.etd} vessel.` },
+      { id: "overtime", t: "Overtime", detail: `2 h a day on Lines 5 to 8 from ${day(24)} to ${day(28)}. Line 8 moves over from PO-2060.`, cost: "≈ $1,600", effect: `Ex-factory ${day(28)}. Makes the ${PO.cutoff} cut-off. PO-2060 keeps 2 days of buffer.`, meets: "yes", proj: day(28), done: [`Overtime booked · Lines 5 to 8 · ${day(24)} to ${day(28)}`, `Line 8 moves from PO-2060 on ${day(24)}`, `Northgate told: ex-factory ${day(28)}, same vessel ${PO.etd}`], buyerNote: `Ex-factory moves to ${day(28)}. Your goods stay on the ${PO.etd} vessel.` },
       { id: "split", t: "Split shipment", detail: `14,400 pcs sail ${PO.etd} as booked. The last 3,600 pcs follow on ${PO.nextEtd}.`, cost: "≈ $900 · extra freight and documents", effect: "80% on time, 20% one week late. Needs Northgate's agreement.", meets: "part", done: ["Split shipment request sent to Northgate", `Second booking drafted for ${PO.nextEtd}`], buyerNote: "Request: ship 80% on time and 20% one week later. Please reply." },
       { id: "extension", t: "Extension request", detail: `Ask Northgate to move ex-factory to ${PO.exfProj}. The order sails ${PO.nextEtd}.`, cost: "No direct cost · buyer may claim a late-delivery discount", effect: "Whole order one week late. Needs Northgate's agreement.", meets: "no", done: ["Extension request sent to Northgate"], buyerNote: `Request: move ex-factory to ${PO.exfProj}. Please reply.` },
     ],
@@ -163,7 +163,7 @@ export const OPTIONS: Record<string, { approval: boolean; list: Option[] }> = {
   "PO-2051": {
     approval: false,
     list: [
-      { id: "reply", t: "Send the reply from the template", detail: "Confirms the fit change is in sample 3.", cost: "No cost", effect: `Sewing starts on 3 lines ${day(15)}.`, meets: "yes", done: ["Reply sent to Anika · fit change in sample 3", `Sewing release planned for ${day(15)}`], buyerNote: "Fit change confirmed in sample 3." },
+      { id: "reply", t: "Send the reply from the template", detail: "Confirms the fit change is in sample 3.", cost: "No cost", effect: `Sewing starts on 3 lines ${day(22)}.`, meets: "yes", done: ["Reply sent to Anika · fit change in sample 3", `Sewing release planned for ${day(22)}`], buyerNote: "Fit change confirmed in sample 3." },
       { id: "call", t: "Call Anika, then log the call", detail: "Faster if she picks up. The call note goes on the order.", cost: "No cost", effect: `Same, if she confirms today.`, meets: "yes", done: ["Call logged on PO-2051"], buyerNote: "Fit change confirmed by phone." },
     ],
   },
@@ -171,7 +171,7 @@ export const OPTIONS: Record<string, { approval: boolean; list: Option[] }> = {
     approval: true,
     list: [
       { id: "laundry", t: "Send 2 days of washing to a second laundry", detail: "Narayanganj laundry has capacity on 20 to 21 Dec.", cost: "≈ $900", effect: "Washing buffer back to 3 days.", meets: "yes", done: ["Washing for 2 days booked at the Narayanganj laundry"], buyerNote: "No change to your ex-factory date." },
-      { id: "extension", t: "Extension request", detail: `Keep Pearl Laundry and ask Halden & Co to move ex-factory to ${day(31)}.`, cost: "No direct cost · buyer may claim a discount", effect: `Ex-factory ${day(31)}, 2 days late.`, meets: "no", proj: day(31), done: ["Extension request sent to Halden & Co"], buyerNote: `Request: move ex-factory to ${day(31)}. Please reply.` },
+      { id: "extension", t: "Extension request", detail: `Keep Pearl Laundry and ask Halden & Co to move ex-factory to ${day(38)}.`, cost: "No direct cost · buyer may claim a discount", effect: `Ex-factory ${day(38)}, 2 days late.`, meets: "no", proj: day(38), done: ["Extension request sent to Halden & Co"], buyerNote: `Request: move ex-factory to ${day(38)}. Please reply.` },
     ],
   },
 };
@@ -193,7 +193,7 @@ export const MATERIALS = [
   { name: PO.fabric, order: "PO-2048", have: PO.fabricCover, eta: `${PO.etaWas} → ${PO.etaNow}`, status: "risk" as Status, note: `−${PO.fabricShort}` },
   { name: "Interlining", order: "PO-2048", have: 100, eta: "In house", status: "ok" as Status, note: "Covered" },
   { name: "Rib knit · navy", order: "PO-2051", have: 100, eta: "In house", status: "ok" as Status, note: "Covered" },
-  { name: "Denim 12 oz · indigo", order: "PO-2066", have: 92, eta: day(20), status: "warn" as Status, note: "−1,800 m" },
+  { name: "Denim 12 oz · indigo", order: "PO-2066", have: 92, eta: day(27), status: "warn" as Status, note: "−1,800 m" },
   { name: "Buttons and labels", order: "PO-2063", have: 100, eta: "Received 08:05", status: "ok" as Status, note: "Covered" },
 ];
 
@@ -201,10 +201,10 @@ export const MATERIALS = [
 export type Shipment = { po: string; route: string; exf: string; cutoff: string; etd: string; status: Status; note?: string };
 export const SHIPMENTS: Shipment[] = [
   { po: "PO-2048", route: "CGP → HAM", exf: PO.exf, cutoff: PO.cutoff, etd: PO.etd, status: "risk", note: `Projected ex-factory ${PO.exfProj} misses the cut-off` },
-  { po: "PO-2057", route: "CGP → RTM", exf: day(21), cutoff: day(22), etd: day(24), status: "ok" },
-  { po: "PO-2051", route: "CGP → FXT", exf: day(22), cutoff: day(23), etd: day(27), status: "warn", note: "Sewing release waits for the buyer's reply" },
-  { po: "PO-2060", route: "CGP → HAM", exf: day(29), cutoff: day(30), etd: day(2, 1, 2027), status: "ok" },
-  { po: "PO-2066", route: "CGP → HAM", exf: day(29), cutoff: day(30), etd: day(2, 1, 2027), status: "warn", note: "Washing buffer at 1 day or less" },
+  { po: "PO-2057", route: "CGP → RTM", exf: day(28), cutoff: day(29), etd: day(31), status: "ok" },
+  { po: "PO-2051", route: "CGP → FXT", exf: day(29), cutoff: day(30), etd: day(34), status: "warn", note: "Sewing release waits for the buyer's reply" },
+  { po: "PO-2060", route: "CGP → HAM", exf: day(36), cutoff: day(37), etd: day(9, 1, 2027), status: "ok" },
+  { po: "PO-2066", route: "CGP → HAM", exf: day(36), cutoff: day(37), etd: day(9, 1, 2027), status: "warn", note: "Washing buffer at 1 day or less" },
 ];
 
 /* ask: the next step in plain words, for the "Needs you today" list. due: why it can't wait. */
@@ -220,7 +220,7 @@ export const CHANGES: Change[] = [
   { t: "09:43", text: `Fabric ETA moved ${PO.etaWas} → ${PO.etaNow} · confirmed`, po: "PO-2048", status: "risk" },
   { t: "09:12", text: "Line 7 output 74% of plan", po: "PO-2048", status: "warn" },
   { t: "09:02", text: "Pearl Laundry dryer down · confirmed", po: "PO-2066", status: "warn" },
-  { t: "08:50", text: `Final inspection booked for ${day(19)}`, po: "PO-2057", status: "ok" },
+  { t: "08:50", text: `Final inspection booked for ${day(26)}`, po: "PO-2057", status: "ok" },
   { t: "08:05", text: "Trims received in full · confirmed", po: "PO-2063", status: "ok" },
   { t: "07:44", text: "Cutting complete · 8 of 9 sizes", po: "PO-2060", status: "ok" },
 ];
@@ -248,3 +248,7 @@ export const MESSAGES: Message[] = [
   { id: "m3", from: "Anika · Halden & Co", ch: "Buyer", via: "Email", t: "Sun 07:40", text: "Please confirm the fit change is in the next sample.", po: "PO-2051", fields: [["Category", "Buyer request"], ["Order", "PO-2051 · sample 3"], ["Waiting", "26 h without a reply"]], confirmedAt: "Sun 08:10" },
   { id: "m4", from: "Karim · Kumo Trims", ch: "Supplier", via: "WhatsApp", t: "07:52", text: "Buttons and labels for the Solstice shirts are in your store. Gate pass 1187.", po: "PO-2063", fields: [["Category", "Trims received"], ["Order", "PO-2063 · buttons and labels"], ["Quantity", "Full"]], confirmedAt: "08:05" },
 ];
+
+/* Orders sorted so the ones about to move sit at the top. */
+const RANK: Record<Status, number> = { risk: 0, warn: 1, ok: 2 };
+export const byUrgency = (a: Order, b: Order) => RANK[a.status] - RANK[b.status] || (b.slip ?? 0) - (a.slip ?? 0) || Number(!!b.story) - Number(!!a.story);
