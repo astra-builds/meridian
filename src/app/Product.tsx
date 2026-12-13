@@ -106,7 +106,13 @@ export default function Product({ session, changed, onExit }: { session: Extract
   /* Signed out elsewhere, or access was taken away. */
   const signedOut = (snapshot.error as ApiError | null)?.status === 401;
   useEffect(() => {
-    if (signedOut) changed();
+    if (!signedOut) return;
+    try {
+      sessionStorage.removeItem("meridian-persona");
+    } catch {
+      /* storage unavailable */
+    }
+    changed();
   }, [signedOut, changed]);
   const [busy, setBusy] = useState(false);
   const all = useMemo(() => (data ? assessAll(data.rows, data.today) : []), [data]);

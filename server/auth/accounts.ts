@@ -13,7 +13,25 @@ const LIMITS = { pair: 5, username: 20, ip: 30 };
 
 /* ---------- passwords ---------- */
 const COST = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
-const derive = (password: string, salt: Buffer) => new Promise<Buffer>((resolve, reject) => scrypt(password.normalize("NFKC"), salt, 32, COST, (error, key) => (error ? reject(error) : resolve(key))));
+const MAX_SCRYPT = 4;
+let scryptActive = 0;
+const scryptQueue: (() => void)[] = [];
+const acquireScrypt = () =>
+  scryptActive < MAX_SCRYPT
+    ? Promise.resolve(void scryptActive++)
+    : new Promise<void>((resolve) => scryptQueue.push(() => { scryptActive++; resolve(); }));
+const releaseScrypt = () => {
+  scryptActive--;
+  scryptQueue.shift()?.();
+};
+const derive = async (password: string, salt: Buffer) => {
+  await acquireScrypt();
+  try {
+    return await new Promise<Buffer>((resolve, reject) => scrypt(password.normalize("NFKC"), salt, 32, COST, (error, key) => (error ? reject(error) : resolve(key))));
+  } finally {
+    releaseScrypt();
+  }
+};
 
 export async function hashPassword(password: string) {
   const salt = randomBytes(16);
@@ -58,10 +76,9 @@ export type SignIn = { ok: true; token: string } | { ok: false; status: 401 | 42
 export async function signIn(db: Db, { username, password, ip }: { username: string; password: string; ip: string }, now: number): Promise<SignIn> {
   const name = username.trim().toLowerCase();
   const id = crypto.randomUUID();
-  /* Counted before the password is checked, so a burst of guesses counts in full. */
-  const [, , [count]] = await db.batch([
+  /* Check existing attempts before inserting so rejected 429 retries do not extend lockouts or let one IP hit the global username cap. */
+  const [, [count]] = await db.batch([
     db.delete(signInAttempts).where(lt(signInAttempts.at, now - DAY)),
-    db.insert(signInAttempts).values({ id, username: name, ip, at: now }),
     db
       .select({
         pair: sql<number>`count(*) filter (where ${signInAttempts.username} = ${name} and ${signInAttempts.ip} = ${ip})`,
@@ -71,7 +88,10 @@ export async function signIn(db: Db, { username, password, ip }: { username: str
       .from(signInAttempts)
       .where(gt(signInAttempts.at, now - WINDOW)),
   ]);
-  if (count.pair > LIMITS.pair || count.username > LIMITS.username || count.ip > LIMITS.ip) return { ok: false, status: 429, error: "Too many attempts. Wait 15 minutes and try again." };
+  if (count.pair >= LIMITS.pair || count.username >= LIMITS.username || count.ip >= LIMITS.ip) {
+    return { ok: false, status: 429, error: "Too many attempts. Wait 15 minutes and try again." };
+  }
+  await db.insert(signInAttempts).values({ id, username: name, ip, at: now });
 
   const [account] = await db.select().from(accounts).where(eq(accounts.username, name));
   const right = await matches(password, account?.passwordHash ?? (await (decoy ??= hashPassword("decoy"))));
@@ -92,14 +112,42 @@ export async function giveAccess(db: Db, personaId: string, username: string) {
 }
 export const takeAccess = (db: Db, personaId: string) => db.batch([db.update(accounts).set({ disabled: true }).where(eq(accounts.personaId, personaId)), db.delete(sessions).where(eq(sessions.personaId, personaId))]);
 
-export async function changePassword(db: Db, { persona }: SignedIn, token: string, currentPassword: string, next: string): Promise<string | null> {
+export type PasswordChangeError = { status: 400 | 429; error: string };
+
+export async function changePassword(
+  db: Db,
+  { persona, username }: SignedIn,
+  token: string,
+  currentPassword: string,
+  next: string,
+  { ip, now }: { ip: string; now: number },
+): Promise<PasswordChangeError | null> {
+  const pwKey = `pw:${username}`;
+  const [, [count]] = await db.batch([
+    db.delete(signInAttempts).where(lt(signInAttempts.at, now - DAY)),
+    db
+      .select({
+        pair: sql<number>`count(*) filter (where ${signInAttempts.username} = ${pwKey} and ${signInAttempts.ip} = ${ip})`,
+        username: sql<number>`count(*) filter (where ${signInAttempts.username} = ${pwKey})`,
+        ip: sql<number>`count(*) filter (where ${signInAttempts.ip} = ${ip})`,
+      })
+      .from(signInAttempts)
+      .where(gt(signInAttempts.at, now - WINDOW)),
+  ]);
+  if (count.pair >= LIMITS.pair || count.username >= 10 || count.ip >= LIMITS.ip) {
+    return { status: 429, error: "Too many attempts. Wait 15 minutes and try again." };
+  }
   const [account] = await db.select().from(accounts).where(eq(accounts.personaId, persona.id));
-  if (!account || !(await matches(currentPassword, account.passwordHash))) return "The current password is not right.";
-  if (next === currentPassword || next.toLowerCase() === account.username) return "Choose a password that is new and is not your username.";
+  if (!account || !(await matches(currentPassword, account.passwordHash))) {
+    await db.insert(signInAttempts).values({ id: crypto.randomUUID(), username: pwKey, ip, at: now });
+    return { status: 400, error: "The current password is not right." };
+  }
+  if (next === currentPassword || next.toLowerCase() === account.username) return { status: 400, error: "Choose a password that is new and is not your username." };
   await db.batch([
     db.update(accounts).set({ passwordHash: await hashPassword(next), mustChange: false }).where(eq(accounts.personaId, persona.id)),
     /* Anyone else signed in as this person is signed out. */
     db.delete(sessions).where(and(eq(sessions.personaId, persona.id), ne(sessions.tokenHash, digest(token)))),
+    db.delete(signInAttempts).where(and(eq(signInAttempts.username, pwKey), eq(signInAttempts.ip, ip))),
   ]);
   return null;
 }

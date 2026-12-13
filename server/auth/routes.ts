@@ -27,6 +27,7 @@ const said = (result: { error: z.ZodError }) => result.error.issues[0]?.message 
 
 export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, openSetup, identify }: AuthOptions) {
   const read = async (c: Context<Env>) => c.req.json().catch(() => null);
+  const clientIp = (c: Context<Env>) => (c.req.header("x-real-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0] ?? "local").trim();
   const keep = (c: Context<Env>, token: string) =>
     setCookie(c, COOKIE, token, { httpOnly: true, sameSite: "Strict", path: "/", maxAge: SESSION_DAYS * 86_400, secure: (c.req.header("x-forwarded-proto") ?? new URL(c.req.url).protocol).startsWith("https") });
 
@@ -46,8 +47,7 @@ export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, open
   app.post("/sign-in", async (c) => {
     const body = z.object({ username: z.string().max(60), password: z.string().max(200) }).safeParse(await read(c));
     if (!body.success) return c.json({ error: "Enter a username and password." }, 400);
-    const ip = (c.req.header("x-real-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0] ?? "local").trim();
-    const result = await signIn(db, { ...body.data, ip }, now());
+    const result = await signIn(db, { ...body.data, ip: clientIp(c) }, now());
     if (!result.ok) return c.json({ error: result.error }, result.status);
     keep(c, result.token);
     return c.json({ ok: true });
@@ -98,8 +98,8 @@ export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, open
   app.post("/password", async (c) => {
     const body = z.object({ current: z.string().max(200), next: Password }).safeParse(await read(c));
     if (!body.success) return c.json({ error: said(body) }, 400);
-    const problem = await changePassword(db, c.var.signedIn!, getCookie(c, COOKIE)!, body.data.current, body.data.next);
-    return problem ? c.json({ error: problem }, 400) : c.json({ ok: true });
+    const problem = await changePassword(db, c.var.signedIn!, getCookie(c, COOKIE)!, body.data.current, body.data.next, { ip: clientIp(c), now: now() });
+    return problem ? c.json({ error: problem.error }, problem.status) : c.json({ ok: true });
   });
 
   /* The manager looks after everyone's access. */

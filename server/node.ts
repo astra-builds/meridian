@@ -16,7 +16,14 @@ if (existsSync(".env.local")) {
   }
 }
 
-const root = new Hono().route("/", createApp(await setupDb(), { openSetup: isLocal() }));
+const root = new Hono();
+root.use("*", async (c, next) => {
+  await next();
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("X-Frame-Options", "DENY");
+  c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+});
+root.route("/", createApp(await setupDb(), { openSetup: isLocal() }));
 if (process.env.NODE_ENV === "production") {
   root.use("*", serveStatic({ root: "./dist" }));
   root.get("*", serveStatic({ path: "./dist/index.html" }));

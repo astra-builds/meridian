@@ -24,6 +24,6 @@ export type Change = {
 };
 export type Failure = { status: 400 | 403 | 404 | 409; error: string };
 export type Outcome = ({ ok: true } & { change: Change }) | ({ ok: false } & Failure);
-export type Context = { today: string; at: string; newId: () => string };
+export type Context = { today: string; at: string; newId: () => string; accountId?: string };
 
 export const fail = (error: string, status: Failure["status"] = 400): Outcome => ({ ok: false, status, error });

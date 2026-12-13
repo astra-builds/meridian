@@ -1,5 +1,5 @@
 /* Nobody reaches the product without signing in. */
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Mark } from "../components/Nav";
 import { CCTheme, type CCMode } from "../components/panels";
@@ -26,6 +26,17 @@ function Door({ onExit }: { onExit: () => void }) {
     await client.refetchQueries({ queryKey: ["session"] });
   }, [client]);
   const s = session.data;
+  useEffect(() => {
+    if (s && !s.signedIn) {
+      try {
+        sessionStorage.removeItem("meridian-persona");
+      } catch {
+        /* storage unavailable */
+      }
+      client.removeQueries({ queryKey: ["state"] });
+      client.removeQueries({ queryKey: ["accounts"] });
+    }
+  }, [s, client]);
   if (!s)
     return (
       <Frame onExit={onExit} title={session.isError ? "No connection" : "One moment"}>
