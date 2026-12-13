@@ -6,6 +6,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router"
 import { Mark } from "../components/Nav";
 import { CCTheme, useStatusColor, type CCMode } from "../components/panels";
 import { ThemeToggle } from "../ui/controls";
+import ErrorBoundary from "../ui/ErrorBoundary";
 import { dayName } from "../../server/domain/format.js";
 import type { Persona } from "../../server/domain/permissions.js";
 import type { AiMode, Command } from "../../shared/commands.js";
@@ -23,11 +24,13 @@ const NAV: { id: ViewId; label: string; path: string; icon: ReactNode }[] = [
   { id: "materials", label: "Materials", path: "/app/materials", icon: <path d="M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4" /> },
   { id: "floor", label: "Floor entry", path: "/app/floor", icon: <path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6" /> },
 ];
-const PERSONAS: Record<string, { label: string; q: string; views: ViewId[]; home: string }> = {
-  nadia: { label: "Merchandiser", q: "What is waiting on me?", views: ["today", "orders", "materials", "floor"], home: "/app" },
-  manager: { label: "Manager", q: "Where is the business exposed?", views: ["today", "orders", "materials", "floor"], home: "/app" },
-  jahid: { label: "Operator", q: "What did the floor make?", views: ["floor", "orders", "materials", "today"], home: "/app/floor" },
+type RoleId = "merchandiser" | "manager" | "operator";
+const ROLES: Record<RoleId, { label: string; q: string; views: ViewId[]; home: string; first: string }> = {
+  merchandiser: { label: "Merchandiser", q: "What is waiting on me?", views: ["today", "orders", "materials", "floor"], home: "/app", first: "nadia" },
+  manager: { label: "Manager", q: "Where is the business exposed?", views: ["today", "orders", "materials", "floor"], home: "/app", first: "manager" },
+  operator: { label: "Operator", q: "What did the floor make?", views: ["floor", "orders", "materials", "today"], home: "/app/floor", first: "jahid" },
 };
+type Person = { id: string; name: string; role: RoleId; factoryId?: string | null };
 
 const read = (key: string, fallback: string) => {
   try {
@@ -41,7 +44,8 @@ export default function Product({ onExit }: { onExit: () => void }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   /* Per window, so two windows can show two roles. */
-  const [who, setWho] = useState(() => (PERSONAS[read("meridian-persona", "")] ? read("meridian-persona", "") : "nadia"));
+  const [who, setWho] = useState(() => read("meridian-persona", "nadia"));
+  const [role, setRole] = useState<RoleId>(() => (read("meridian-role", "merchandiser") in ROLES ? (read("meridian-role", "merchandiser") as RoleId) : "merchandiser"));
   const [theme, setTheme] = useState<CCMode>(() => (read("mcc-theme", "dark") === "light" ? "light" : "dark"));
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   const timer = useRef(0);
@@ -50,14 +54,30 @@ export default function Product({ onExit }: { onExit: () => void }) {
     try {
       localStorage.setItem("mcc-theme", theme);
       sessionStorage.setItem("meridian-persona", who);
+      sessionStorage.setItem("meridian-role", role);
     } catch {
       /* storage unavailable: the choice lasts for this window */
     }
-  }, [theme, who]);
+  }, [theme, who, role]);
 
   const client = useQueryClient();
   const snapshot = useSnapshot(who);
   const data = snapshot.data;
+  /* The list of people is kept while the next person's records load. */
+  const [people, setPeople] = useState<Person[]>([]);
+  const factories = useRef<Record<string, string>>({});
+  useEffect(() => {
+    if (!data) return;
+    setPeople(data.rows.personas as Person[]);
+    factories.current = Object.fromEntries(data.rows.factories.map((f) => [f.id, f.name]));
+  }, [data]);
+  /* A remembered person who no longer exists. */
+  useEffect(() => {
+    if (snapshot.error?.message.startsWith("Choose a persona") && who !== "nadia") {
+      setWho("nadia");
+      setRole("merchandiser");
+    }
+  }, [snapshot.error, who]);
   const [busy, setBusy] = useState(false);
   const items = useMemo(() => (data ? assessAll(data.rows) : []), [data]);
   const flash = (text: string, ok = true) => {
@@ -96,13 +116,15 @@ export default function Product({ onExit }: { onExit: () => void }) {
       }
     : null;
 
-  const cfg = PERSONAS[who];
+  const cfg = ROLES[role];
   const views = cfg.views.map((id) => NAV.find((n) => n.id === id)!);
   const shown: ViewId = pathname.startsWith("/app/order") ? "orders" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : "today";
-  const switchTo = (id: string) => {
+  const switchTo = (next: RoleId, id = ROLES[next].first) => {
+    setRole(next);
     setWho(id);
-    navigate(PERSONAS[id].home);
+    navigate(ROLES[next].home);
   };
+  const colleagues = people.filter((p) => p.role === role);
   const restart = async () => {
     if (await write(() => call(who, "/demo/reset", {}), "Sample data reset to 09:41")) navigate(cfg.home);
   };
@@ -165,12 +187,22 @@ export default function Product({ onExit }: { onExit: () => void }) {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <div className="mono flex border hair-dark" role="group" aria-label="View as">
-                  {Object.entries(PERSONAS).map(([id, p]) => (
-                    <button key={id} type="button" onClick={() => switchTo(id)} aria-pressed={who === id} className={`px-3 py-2.5 !text-[11px] transition-colors ${who === id ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
-                      {p.label}
+                  {(Object.keys(ROLES) as RoleId[]).map((id) => (
+                    <button key={id} type="button" onClick={() => switchTo(id)} aria-pressed={role === id} className={`px-3 py-2.5 !text-[11px] transition-colors ${role === id ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
+                      {ROLES[id].label}
                     </button>
                   ))}
                 </div>
+                {colleagues.length > 1 && (
+                  <select aria-label={`Which ${cfg.label.toLowerCase()}`} value={who} onChange={(e) => switchTo(role, e.target.value)} className="mono border hair-dark bg-coal px-2 py-2.5 !text-[11px] text-ivory">
+                    {colleagues.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {p.factoryId && ` · ${factories.current[p.factoryId] ?? ""}`}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <div className="flex items-center gap-2 lg:hidden">
                   <ThemeToggle theme={theme} onChange={setTheme} />
                   <button type="button" onClick={restart} className="mono border hair-dark px-3 py-2.5 !text-[11px] text-ivory/70 hover:bg-ivory hover:text-ink">
@@ -194,6 +226,7 @@ export default function Product({ onExit }: { onExit: () => void }) {
               {world ? (
                 <WorldContext.Provider value={world}>
                   <motion.div key={shown + who} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.22 }}>
+                    <ErrorBoundary>
                     <Routes>
                       <Route path="/app" element={<Today />} />
                       <Route path="/app/order" element={<OrderPage />} />
@@ -202,6 +235,7 @@ export default function Product({ onExit }: { onExit: () => void }) {
                       <Route path="/app/floor" element={<Floor />} />
                       <Route path="/app/*" element={<Navigate to="/app" replace />} />
                     </Routes>
+                    </ErrorBoundary>
                   </motion.div>
                 </WorldContext.Provider>
               ) : (

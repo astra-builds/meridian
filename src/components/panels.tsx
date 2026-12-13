@@ -187,82 +187,85 @@ const BUYERS = [
   { id: "Mareno", name: "Mareno" },
   { id: "Solstice", name: "Solstice" },
 ];
-const ROW = [70, 145, 220, 295];
+export type NetworkGraph = {
+  suppliers: string[];
+  factories: { id: string; name: string }[];
+  buyers: { id: string; name: string }[];
+  /** [supplier, factory, status] and [factory, buyer, status], by position. */
+  supplied: [number, number, Status][];
+  sold: [number, number, Status][];
+};
 
-export function NetworkPanel({ interactive, orders = ORDERS, supplierStatus }: { interactive?: boolean; orders?: Order[]; supplierStatus?: Record<string, Status> }) {
+/* The story's network. The product passes one built from its records. */
+const storyGraph = (orders: Order[]): NetworkGraph => {
+  const of = (po: string): Status => orders.find((o) => o.id === po)?.status ?? "ok";
+  return {
+    suppliers: SUPPLIERS,
+    factories: FACTORIES,
+    buyers: BUYERS,
+    supplied: [[0, 0, of("PO-2048") === "risk" ? "risk" : "ok"], [1, 0, "ok"], [1, 1, "ok"], [2, 2, "ok"], [3, 3, "ok"], [0, 3, "ok"]],
+    sold: [[0, 0, of("PO-2048")], [1, 1, of("PO-2051")], [2, 1, of("PO-2066")], [2, 2, "ok"], [1, 3, "ok"], [3, 2, "ok"]],
+  };
+};
+
+/* Four nodes keep the original spacing; other counts share the same height. */
+const rowsFor = (n: number) => (n === 1 ? [182] : Array.from({ length: n }, (_, i) => 70 + (i * 225) / (n - 1)));
+
+export function NetworkPanel({ interactive, orders = ORDERS, graph }: { interactive?: boolean; orders?: Order[]; graph?: NetworkGraph }) {
   const [hov, setHov] = useState<string | null>(null);
   const fg = useFgRGB();
   const color = useStatusColor();
   const nodeFill = useContext(CCTheme) === "light" ? "#e5dfd0" : "#0f0e0c";
   const edgeOk = `rgba(${fg},0.22)`;
-  const of = (po: string): Status => orders.find((o) => o.id === po)?.status ?? "ok";
   const worst = (factory: string): Status => {
     const s = orders.filter((o) => o.factory === factory).map((o) => o.status);
     return s.includes("risk") ? "risk" : s.includes("warn") ? "warn" : "ok";
   };
   const X = { s: 140, f: 300, b: 460 };
-  // supplier → factory and factory → buyer links; the story orders set their colour
-  const edgesSF: [number, number, Status][] = [
-    [0, 0, of("PO-2048") === "risk" ? "risk" : "ok"],
-    [1, 0, "ok"],
-    [1, 1, "ok"],
-    [2, 2, of("PO-2066")],
-    [3, 3, "ok"],
-    [0, 3, "ok"],
-  ];
-  const edgesFB: [number, number, Status][] = [
-    [0, 0, of("PO-2048")],
-    [1, 1, of("PO-2051")],
-    [2, 1, of("PO-2066")],
-    [2, 2, "ok"],
-    [1, 3, "ok"],
-    [3, 2, "ok"],
-  ];
-  // in the product, a supplier's link is coloured by its own late material, not by the order
-  const supplierIds = ["alba", "kumo", "pearl", "sahin"];
-  if (supplierStatus) edgesSF.forEach((e) => (e[2] = supplierStatus[supplierIds[e[0]]] ?? "ok"));
+  const { suppliers, factories, buyers, supplied, sold } = graph ?? storyGraph(orders);
+  const rows = { s: rowsFor(suppliers.length), f: rowsFor(factories.length), b: rowsFor(buyers.length) };
   const stroke = (st: Status) => (st === "ok" ? edgeOk : color(st));
   const curve = (x1: number, y1: number, x2: number, y2: number) => `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
   const label = (id: string, base: number) => (hov === id ? "#f09a4d" : `rgba(${fg},${base})`);
   return (
-    <Panel title="Network" kicker="4 suppliers · 4 factories · 4 buyers">
+    <Panel title="Network" kicker={`${suppliers.length} suppliers · ${factories.length} factories · ${buyers.length} buyers`}>
       <svg viewBox="0 0 600 350" className="h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Suppliers, factories and buyers, with delays marked where they start">
-        {edgesSF.map(([s, f, st], i) => (
-          <path key={"a" + i} d={curve(X.s, ROW[s], X.f, ROW[f])} fill="none" stroke={stroke(st)} strokeWidth={st === "risk" ? 1.8 : 1} className={st === "risk" ? "flow" : ""} />
+        {supplied.map(([s, f, st], i) => (
+          <path key={"a" + i} d={curve(X.s, rows.s[s], X.f, rows.f[f])} fill="none" stroke={stroke(st)} strokeWidth={st === "risk" ? 1.8 : 1} className={st === "risk" ? "flow" : ""} />
         ))}
-        {edgesFB.map(([f, b, st], i) => (
-          <path key={"b" + i} d={curve(X.f, ROW[f], X.b, ROW[b])} fill="none" stroke={stroke(st)} strokeWidth={st === "risk" ? 1.8 : 1} className={st === "risk" ? "flow" : ""} />
+        {sold.map(([f, b, st], i) => (
+          <path key={"b" + i} d={curve(X.f, rows.f[f], X.b, rows.b[b])} fill="none" stroke={stroke(st)} strokeWidth={st === "risk" ? 1.8 : 1} className={st === "risk" ? "flow" : ""} />
         ))}
-        {SUPPLIERS.map((id, i) => (
+        {suppliers.map((id, i) => (
           <g key={id} onMouseEnter={() => interactive && setHov(id)} onMouseLeave={() => setHov(null)}>
-            <rect x={X.s - 4} y={ROW[i] - 4} width="8" height="8" fill={nodeFill} stroke={`rgba(${fg},0.7)`} />
-            <text x={X.s - 12} y={ROW[i] + 4} textAnchor="end" className="mono" fill={label(id, 0.7)} style={{ fontSize: 11 }}>
+            <rect x={X.s - 4} y={rows.s[i] - 4} width="8" height="8" fill={nodeFill} stroke={`rgba(${fg},0.7)`} />
+            <text x={X.s - 12} y={rows.s[i] + 4} textAnchor="end" className="mono" fill={label(id, 0.7)} style={{ fontSize: 11 }}>
               {id.toUpperCase()}
             </text>
           </g>
         ))}
-        {FACTORIES.map((f, i) => {
+        {factories.map((f, i) => {
           const s = worst(f.name);
           return (
             <g key={f.id} onMouseEnter={() => interactive && setHov(f.id)} onMouseLeave={() => setHov(null)}>
-              <circle cx={X.f} cy={ROW[i]} r="9" fill={nodeFill} stroke={color(s)} strokeWidth="1.6" />
-              <circle cx={X.f} cy={ROW[i]} r="3" fill={color(s)} />
+              <circle cx={X.f} cy={rows.f[i]} r="9" fill={nodeFill} stroke={color(s)} strokeWidth="1.6" />
+              <circle cx={X.f} cy={rows.f[i]} r="3" fill={color(s)} />
               {s === "risk" && (
-                <circle cx={X.f} cy={ROW[i]} r="14" fill="none" stroke={color("risk")} strokeWidth="1">
+                <circle cx={X.f} cy={rows.f[i]} r="14" fill="none" stroke={color("risk")} strokeWidth="1">
                   <animate attributeName="r" values="10;22" dur="2s" repeatCount="indefinite" />
                   <animate attributeName="opacity" values="0.9;0" dur="2s" repeatCount="indefinite" />
                 </circle>
               )}
-              <text x={X.f} y={ROW[i] - 17} textAnchor="middle" className="mono" fill={label(f.id, 0.85)} style={{ fontSize: 11 }}>
+              <text x={X.f} y={rows.f[i] - 17} textAnchor="middle" className="mono" fill={label(f.id, 0.85)} style={{ fontSize: 11 }}>
                 {f.id.toUpperCase()}
               </text>
             </g>
           );
         })}
-        {BUYERS.map((b, i) => (
+        {buyers.map((b, i) => (
           <g key={b.id} onMouseEnter={() => interactive && setHov(b.id)} onMouseLeave={() => setHov(null)}>
-            <path d={`M${X.b},${ROW[i] - 5} L${X.b + 5},${ROW[i]} L${X.b},${ROW[i] + 5} L${X.b - 5},${ROW[i]}Z`} fill={nodeFill} stroke={`rgba(${fg},0.7)`} />
-            <text x={X.b + 12} y={ROW[i] + 4} className="mono" fill={label(b.id, 0.7)} style={{ fontSize: 11 }}>
+            <path d={`M${X.b},${rows.b[i] - 5} L${X.b + 5},${rows.b[i]} L${X.b},${rows.b[i] + 5} L${X.b - 5},${rows.b[i]}Z`} fill={nodeFill} stroke={`rgba(${fg},0.7)`} />
+            <text x={X.b + 12} y={rows.b[i] + 4} className="mono" fill={label(b.id, 0.7)} style={{ fontSize: 11 }}>
               {b.id.toUpperCase()}
             </text>
           </g>

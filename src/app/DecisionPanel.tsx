@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SOURCE_LABEL, askOpening } from "./api";
 import { useStatusColor } from "../components/panels";
-import { Button } from "../ui/controls";
+import { Button, Field, inputClass } from "../ui/controls";
 import { buyerAgreed, decisionOf, emailOf, inputsChanged, type DecisionEffect, type EmailEffect } from "../../server/domain/decision.js";
 import { draftEmail, emailText, templateOpening } from "../../server/domain/email.js";
 import { OPTION_TITLES } from "../../server/domain/options.js";
@@ -11,7 +11,7 @@ import { can } from "../../server/domain/permissions.js";
 import { TODAY, nameOf, stamp, useWorld, type Item } from "./world";
 
 export default function DecisionPanel({ item }: { item: Item }) {
-  const { state, persona, run, busy } = useWorld();
+  const { state, persona } = useWorld();
   const color = useStatusColor();
   const decision = decisionOf(state.rows, item.order.id);
   if (!decision) return null;
@@ -26,11 +26,7 @@ export default function DecisionPanel({ item }: { item: Item }) {
         {approved ? `Approved by ${nameOf(state.rows, decision.decidedBy)}, ${stamp(decision.decidedAt!)}` : `Suggested by ${nameOf(state.rows, decision.createdBy)}, waiting for the manager`}
         {decision.body === "to_propose" && " · to propose to the buyer"}
       </p>
-      {!approved && can(persona, "decide", item.order) && (
-        <Button className="mt-3" disabled={busy} onClick={() => run({ type: "decision", po: item.po, option: was.option }, `${OPTION_TITLES[was.option]} approved`)}>
-          Approve the suggestion
-        </Button>
-      )}
+      {!approved && can(persona, "decide", item.order) && <Verdict item={item} option={was.option} />}
       {stale ? (
         <p role="alert" className="mt-3 border-l-2 pl-3 text-[13px]" style={{ borderColor: color("warn"), color: color("warn") }}>
           {item.options.needed ? "Inputs changed, review. The figures or dates behind this decision are no longer the same." : "No longer needed: the order is now projected to make the booked vessel."}
@@ -39,6 +35,32 @@ export default function DecisionPanel({ item }: { item: Item }) {
         approved && <EmailDraft key={decision.id + String(buyerAgreed(state.rows, item.order.id, was.option))} item={item} decisionId={decision.id} />
       )}
     </section>
+  );
+}
+
+function Verdict({ item, option }: { item: Item; option: DecisionEffect["inputs"]["option"] }) {
+  const { persona, run, busy } = useWorld();
+  const [reason, setReason] = useState("");
+  return (
+    <div className="mt-3 space-y-3">
+      <Button disabled={busy} onClick={() => run({ type: "decision", po: item.po, option }, `${OPTION_TITLES[option]} approved`)}>
+        Approve the suggestion
+      </Button>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (can(persona, "decide", item.order)) run({ type: "reject", po: item.po, reason }, "Suggestion rejected");
+        }}
+      >
+        <div className="min-w-[14rem] flex-1">
+          <Field label="Or reject it, saying why">{(id) => <input id={id} className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
+        </div>
+        <Button type="submit" look="quiet" disabled={busy || !reason.trim()}>
+          Reject
+        </Button>
+      </form>
+    </div>
   );
 }
 

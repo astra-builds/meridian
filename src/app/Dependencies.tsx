@@ -24,22 +24,29 @@ const STATE_LABEL = { unknown: "Unknown", confirmed: "Confirmed", not_allowed: "
 
 export default function Dependencies({ item }: { item: Item }) {
   const { state, persona } = useWorld();
-  const { colours, figures, conditions, confirmations } = inputsOf(state.rows, item.order);
+  const { colours, figure, conditions, confirmations } = inputsOf(state.rows, item.order);
   const money = can(persona, "see_money", item.order);
-  if (!item.options.needed || (!colours.length && !money)) return null;
+  const needed = item.options.needed;
+  if (!money && !(needed && colours.length)) return null;
+  /* Every figure that applies to this order, entered or not. */
+  const slots = [
+    ...FIGURE_NAMES.filter((name) => name !== "fabric_per_piece").map((name) => ({ name, colour: "" })),
+    ...colours.map((c) => ({ name: "fabric_per_piece" as const, colour: c.colour })),
+  ].map((slot) => ({ ...slot, row: figure(slot.name, slot.colour) }));
+  const missing = slots.filter((x) => !x.row).length;
   return (
     <section className="grid border hair-dark bg-coal md:grid-cols-2">
-      {money && <Conditions item={item} rows={conditions} />}
-      {colours.length > 0 && <Ready key={confirmations.map((c) => c.id).join()} item={item} />}
+      {needed && money && <Conditions item={item} rows={conditions} />}
+      {needed && colours.length > 0 && <Ready key={confirmations.map((c) => c.id).join()} item={item} />}
       {money && (
-        <details className="border-t hair-dark p-5 md:col-span-2">
-          <summary className="mono cursor-pointer !text-[11px] text-amber">Entered figures · {figures.length}</summary>
+        <details key={String(needed && missing > 0)} open={needed && missing > 0} className={`p-5 md:col-span-2 ${needed ? "border-t hair-dark" : ""}`}>
+          <summary className="mono cursor-pointer !text-[11px] text-amber">
+            Entered figures · {slots.length - missing} of {slots.length}
+          </summary>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {figures
-              .sort((a, b) => FIGURE_NAMES.indexOf(a.name) - FIGURE_NAMES.indexOf(b.name) || (a.colour ?? "").localeCompare(b.colour ?? ""))
-              .map((f) => (
-                <Figure key={f.id} item={item} name={f.name} colour={f.colour ?? ""} value={f.value} source={`Entered by ${nameOf(state.rows, f.enteredBy)}, ${stamp(f.enteredAt)}`} />
-              ))}
+            {slots.map(({ name, colour, row }) => (
+              <Figure key={row?.id ?? name + colour} item={item} name={name} colour={colour} value={row?.value} source={row ? `Entered by ${nameOf(state.rows, row.enteredBy)}, ${stamp(row.enteredAt)}` : "Not entered yet"} />
+            ))}
           </div>
         </details>
       )}
@@ -124,16 +131,16 @@ function Ready({ item }: { item: Item }) {
   );
 }
 
-function Figure({ item, name, colour, value, source }: { item: Item; name: FigureName; colour: string; value: number; source: string }) {
+function Figure({ item, name, colour, value, source }: { item: Item; name: FigureName; colour: string; value?: number; source: string }) {
   const { persona, run, busy } = useWorld();
-  const [draft, setDraft] = useState(String(value));
+  const [draft, setDraft] = useState(String(value ?? ""));
   const editable = can(persona, "rates", item.order);
-  const changed = draft !== String(value);
+  const changed = draft !== "" && draft !== String(value ?? "");
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        run({ type: "figure", po: item.po, name, colour, value: Number(draft) }, "Figure updated. The old value is kept.");
+        run({ type: "figure", po: item.po, name, colour, value: Number(draft) }, value === undefined ? "Figure saved" : "Figure updated. The old value is kept.");
       }}
     >
       <Field label={`${FIGURE_LABEL[name]}${colour && ` · ${colour}`}`} hint={source}>

@@ -25,7 +25,7 @@ const VIA = { phone: "By phone", email: "By email", in_person: "In person", purc
 export default function Materials() {
   const { items, state } = useWorld();
   const [filter, setFilter] = useState<Filter>("outstanding");
-  /* PO-2048 stays listed so a recorded arrival can be seen. */
+  /* The open row stays listed, so what was just recorded can be seen. */
   const [open, setOpen] = useState<string | null>(null);
   const all: Row[] = items.flatMap((item) =>
     item.health.materials.map((m) => {
@@ -112,6 +112,7 @@ function Detail({ item, m }: { item: Item; m: Material }) {
                   {VIA[e.sourceType as keyof typeof VIA] ?? e.sourceType} · {nameOf(state.rows, e.actorId)}, {stamp(e.recordedAt)}
                   {e.note && ` · ${e.note}`}
                 </span>
+                {e.kind === "receipt" && live.includes(e) && can(persona, "arrival", item.order) && <Correct requirementId={m.id} event={e} />}
               </li>
             ))}
           {m.events.length === 0 && <li className="text-[13px] text-ivory/60">Nothing recorded yet.</li>}
@@ -125,6 +126,37 @@ function Detail({ item, m }: { item: Item; m: Material }) {
       {!can(persona, "promise", item.order) && !can(persona, "arrival", item.order) && <p className="self-center text-[13px] text-ivory/60">The merchandiser records supplier promises. The operator records arrivals.</p>}
       {m.outstanding === 0 && <p className="self-center text-[13px] text-ivory/60">Fully received. Nothing more to record.</p>}
     </div>
+  );
+}
+
+function Correct({ requirementId, event }: { requirementId: string; event: Material["events"][number] }) {
+  const { run, busy } = useWorld();
+  const [open, setOpen] = useState(false);
+  const [qty, setQty] = useState(String(event.qty));
+  const [reason, setReason] = useState("");
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="mono !text-[10.5px] text-ivory/55 underline-offset-4 hover:text-amber hover:underline">
+        Wrong quantity? Correct it
+      </button>
+    );
+  return (
+    <form
+      className="mt-2 grid grid-cols-2 gap-2 border-l hair-dark pl-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (await run({ type: "correct_arrival", requirementId, eventId: event.id!, qty: Number(qty), reason }, "Arrival corrected. The original is kept.")) setOpen(false);
+      }}
+    >
+      <Field label="What really arrived">{(id) => <input id={id} type="number" min="0" required className={inputClass} value={qty} onChange={(e) => setQty(e.target.value)} />}</Field>
+      <Field label="Why">{(id) => <input id={id} required className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
+      <Button type="submit" disabled={busy || !reason.trim()}>
+        Save correction
+      </Button>
+      <Button look="quiet" onClick={() => setOpen(false)}>
+        Cancel
+      </Button>
+    </form>
   );
 }
 

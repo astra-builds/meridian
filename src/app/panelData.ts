@@ -1,5 +1,6 @@
 /* Turns the records into the rows the shared read panels draw. */
 import type { Change, Shipment, Status } from "../data";
+import type { NetworkGraph } from "../components/panels";
 import { addWorkingDays } from "../../server/domain/calendar.js";
 import { dayName, num } from "../../server/domain/format.js";
 import { effectiveReports } from "../../server/domain/progress.js";
@@ -20,7 +21,8 @@ export function shipmentsOf(rows: Rows, items: Item[]): Shipment[] {
 
 /** Sewing lines of one factory on the last working day, against their share of the plan. */
 export function linesOf(rows: Rows, items: Item[], persona: Persona) {
-  const factory = persona.factoryId ?? "dhk3";
+  /* A manager sees the factory of the most urgent order. */
+  const factory = persona.factoryId ?? items[0]?.order.factoryId;
   const day = addWorkingDays(TODAY, -1);
   const seen = new Set<string>();
   const lines = items
@@ -39,14 +41,14 @@ export function linesOf(rows: Rows, items: Item[], persona: Persona) {
       });
     })
     .sort((a, b) => a.id.localeCompare(b.id));
-  return { lines, unit: rows.factories.find((f) => f.id === factory)!.name, when: `Reported ${dayName(day).replace(/^\w+ /, "")}` };
+  return { lines, unit: rows.factories.find((f) => f.id === factory)?.name ?? "No factory", when: `Reported ${dayName(day).replace(/^\w+ /, "")}` };
 }
 
 export function materialRowsOf(rows: Rows, items: Item[]) {
   return items
     .flatMap((i) => i.health.materials.map((m) => ({ i, m })))
-    .filter(({ i, m }) => m.outstanding > 0 || i.po === "PO-2048")
-    .sort((a, b) => b.m.shortByNeedBy - a.m.shortByNeedBy || Number(b.i.po === "PO-2048") - Number(a.i.po === "PO-2048") || b.m.outstanding - a.m.outstanding)
+    .filter(({ m }) => m.outstanding > 0)
+    .sort((a, b) => b.m.shortByNeedBy - a.m.shortByNeedBy || a.m.needBy.localeCompare(b.m.needBy))
     .slice(0, 5)
     .map(({ i, m }) => ({
       name: `${m.item}${m.colour ? ` · ${m.colour.toLowerCase()}` : ""} · ${rows.suppliers.find((s) => s.id === m.supplierId)!.name}`,
@@ -58,10 +60,32 @@ export function materialRowsOf(rows: Rows, items: Item[]) {
     }));
 }
 
-export function supplierStatusOf(items: Item[]): Record<string, Status> {
-  const out: Record<string, Status> = {};
-  for (const i of items) for (const m of i.health.materials) if (m.shortByNeedBy > 0) out[m.supplierId] = "risk";
-  return out;
+const RANK: Record<Status, number> = { ok: 0, warn: 1, risk: 2 };
+
+/** Who supplies which factory, and which factory sells to whom, coloured by the worst case on each link. */
+export function networkOf(rows: Rows, items: Item[]): NetworkGraph {
+  /* Kept in record order, so nodes do not move when urgency changes. */
+  const used = (list: { id: string }[], ids: string[]) => list.map((x) => x.id).filter((id) => ids.includes(id));
+  const supplierIds = used(rows.suppliers, items.flatMap((i) => i.health.materials.map((m) => m.supplierId)));
+  const factoryIds = used(rows.factories, items.map((i) => i.order.factoryId));
+  const buyerIds = used(rows.buyers, items.map((i) => i.order.buyerId));
+  const links = (pairs: [number, number, Status][]) => {
+    const worst = new Map<string, [number, number, Status]>();
+    for (const [a, b, status] of pairs) {
+      const before = worst.get(`${a}-${b}`);
+      if (!before || RANK[status] > RANK[before[2]]) worst.set(`${a}-${b}`, [a, b, status]);
+    }
+    return [...worst.values()];
+  };
+  const factory = (id: string) => rows.factories.find((f) => f.id === id)!.name;
+  const buyer = (id: string) => rows.buyers.find((b) => b.id === id)!.name;
+  return {
+    suppliers: supplierIds.map((id) => rows.suppliers.find((s) => s.id === id)!.name),
+    factories: factoryIds.map((id) => ({ id: factory(id).replace("Unit ", "U"), name: factory(id) })),
+    buyers: buyerIds.map((id) => ({ id: buyer(id).replace(/ Apparel$/, ""), name: buyer(id) })),
+    supplied: links(items.flatMap((i) => i.health.materials.map((m): [number, number, Status] => [supplierIds.indexOf(m.supplierId), factoryIds.indexOf(i.order.factoryId), m.shortByNeedBy > 0 ? "risk" : "ok"]))),
+    sold: links(items.map((i) => [factoryIds.indexOf(i.order.factoryId), buyerIds.indexOf(i.order.buyerId), i.status])),
+  };
 }
 
 /** Money and buyer matters stay off the floor's feed. */

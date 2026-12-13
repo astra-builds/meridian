@@ -6,7 +6,7 @@ import { CtaMark, Kpi } from "../ui/controls";
 import type { Status } from "../data";
 import { current } from "../../server/domain/history.js";
 import { decisionOf, emailOf, inputsChanged } from "../../server/domain/decision.js";
-import { changesOf, linesOf, materialRowsOf, shipmentsOf, supplierStatusOf } from "./panelData";
+import { changesOf, linesOf, materialRowsOf, networkOf, shipmentsOf } from "./panelData";
 import { TODAY, panelOrder, useWorld, type Item, type World } from "./world";
 
 type Task = { key: string; po: string; ask: string; detail: string; status: Status; state: "todo" | "waiting" | "done"; cta: string; go: string };
@@ -103,7 +103,7 @@ export default function Today() {
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <div className="lg:col-span-7"><OrdersPanel orders={orders} onSelect={open} compact /></div>
-        <div className="min-h-[340px] lg:col-span-5"><NetworkPanel interactive orders={orders} supplierStatus={supplierStatusOf(items)} /></div>
+        <div className="min-h-[340px] lg:col-span-5"><NetworkPanel interactive orders={orders} graph={networkOf(state.rows, items)} /></div>
         <div className="lg:col-span-4"><ProductionPanel {...linesOf(state.rows, items, persona)} /></div>
         <div className="lg:col-span-4"><MaterialsPanel materials={materialRowsOf(state.rows, items)} /></div>
         <div className="lg:col-span-4"><ChangesPanel changes={changesOf(state.rows, items, persona)} kicker="Newest first" /></div>

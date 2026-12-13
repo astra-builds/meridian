@@ -5,9 +5,11 @@ import { Chip, OrdersPanel, fmt, useStatusColor } from "../components/panels";
 import { STAGES } from "../data";
 import { Source } from "../ui/controls";
 import { dayName } from "../../server/domain/format.js";
+import { STAGE_KEYS } from "../../shared/enums.js";
 import { can } from "../../server/domain/permissions.js";
 import DecisionPanel from "./DecisionPanel";
 import Dependencies from "./Dependencies";
+import Evidence from "./Evidence";
 import Options from "./Options";
 import { nameOf, panelOrder, stamp, useWorld, type Item } from "./world";
 
@@ -68,7 +70,9 @@ function Workspace({ item }: { item: Item }) {
           </div>
           <div className="text-right">
             <Chip s={status} />
-            {health.slipDays > 0 || !likely ? (
+            {health.problem ? (
+              <p className="mono mt-2 text-ivory/70">Cannot be calculated</p>
+            ) : health.slipDays > 0 || !likely ? (
               <>
                 <p className="display mt-1 text-[3.2rem] leading-none" style={{ color: color(status) }}>
                   {likely ? `+${health.slipDays} ${health.slipDays === 1 ? "day" : "days"}` : "No date"}
@@ -83,8 +87,8 @@ function Workspace({ item }: { item: Item }) {
 
         {/* four stage bars, never one average (invariant 1) */}
         <div className="grid grid-cols-2 gap-x-6 gap-y-3 border-b hair-dark p-5 sm:grid-cols-4">
-          {STAGES.map((name, i) => {
-            const s = health.stages[i];
+          {health.stages.map((s, i) => {
+            const name = STAGES[STAGE_KEYS.indexOf(s.stage)];
             return (
               <div key={name}>
                 <div className="flex items-baseline justify-between">
@@ -115,6 +119,7 @@ function Workspace({ item }: { item: Item }) {
                     <span>
                       {r.text}
                       <span className="mono mt-1 block !text-[10.5px] normal-case tracking-normal text-ivory/55">{r.source}</span>
+                      <Evidence reference={r.evidence} health={health} />
                     </span>
                   </motion.li>
                 ))}

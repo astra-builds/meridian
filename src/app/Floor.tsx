@@ -17,9 +17,9 @@ const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export default function Floor() {
   const { items, persona } = useWorld();
-  const running = items.filter((i) => i.health.stages.some((s) => s.good > 0 && s.good < s.target));
-  const list = running.length ? running : items;
-  const [po, setPo] = useState("PO-2048");
+  /* Every unfinished order, started or not; the most urgent first. */
+  const list = items.filter((i) => i.health.stages.some((s) => s.good < s.target));
+  const [po, setPo] = useState("");
   const item = list.find((i) => i.po === po) ?? list[0];
   if (!item) return <p className="mono p-6 text-ivory/60">No orders in this view.</p>;
   const pick = (
@@ -59,7 +59,7 @@ export default function Floor() {
 function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
   const { state, persona, run, busy } = useWorld();
   const color = useStatusColor();
-  const [stage, setStage] = useState<StageKey>("packing");
+  const [stage, setStage] = useState<StageKey>(item.health.stages.every((s) => s.good === 0) ? "cutting" : "packing");
   const [date, setDate] = useState(TODAY);
   const lines = linesFor(state.rows.productionReports, item.order.id, item.order.factoryId, stage);
   const [chosen, setChosen] = useState("");

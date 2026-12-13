@@ -52,10 +52,9 @@ export const panelOrder = ({ order, buyer, factory, status, health }: Item): Pan
   exf: dayName(order.exFactoryDate),
   proj: health.slipDays ? dayName(health.projected.likely!) : undefined,
   slip: health.slipDays || undefined,
-  stages: health.stages.map((s) => s.pct) as Stages,
+  stages: [0, 1, 2, 3].map((i) => health.stages[i]?.pct ?? 0) as Stages,
   status,
   why: health.risks[0]?.reasons[0]?.text ?? "On plan.",
-  story: order.poNumber === "PO-2048",
 });
 
 export type World = {
