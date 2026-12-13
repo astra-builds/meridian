@@ -47,7 +47,7 @@ export default function DecisionPanel({ item }: { item: Item }) {
       ) : (
         approved && <EmailDraft key={decision.id + String(buyerAgreed(state.rows, item.order.id, was.buyer))} item={item} decisionId={decision.id} />
       )}
-      {approved && item.options.needed && can(persona, "settle", item.order) && (was.option === "overtime" ? <p className="mt-4 text-[13px] text-ivory/65">Overtime keeps the booked dates. The order stays At risk until the floor reports show the faster pace.</p> : <Settle key={decision.id} item={item} inputs={was} />)}
+      {approved && !stale && item.options.needed && can(persona, "settle", item.order) && (was.option === "overtime" ? <p className="mt-4 text-[13px] text-ivory/65">Overtime keeps the booked dates. The order stays At risk until the floor reports show the faster pace.</p> : <Settle key={decision.id} item={item} inputs={was} />)}
     </section>
   );
 }

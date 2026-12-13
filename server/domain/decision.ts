@@ -14,9 +14,10 @@ export const emailOf = (rows: Rows, decisionId: string) => rows.actions.filter((
 
 export function inputsChanged(rows: Rows, order: Order, decision: Rows["actions"][number], today: string) {
   const health = assess(rows, order, today);
-  const was = (decision.effect as DecisionEffect).inputs;
+  const was = (decision.effect as Partial<DecisionEffect> | null)?.inputs;
+  if (!was?.option) return true;
   const option = buildOptions(rows, order, health, today).options.find((o) => o.id === was.option);
-  return !option || JSON.stringify(snapshot(rows, order, health, option)) !== JSON.stringify(was);
+  return !option || (option.status !== "available" && option.status !== "to_propose") || JSON.stringify(snapshot(rows, order, health, option)) !== JSON.stringify(was);
 }
 
 export function buyerAgreed(rows: Rows, orderId: string, kind: ConditionKind | null) {

@@ -52,7 +52,7 @@ export function saveSetup(rows: Rows, persona: Persona, { record }: Extract<Comm
 }
 
 /** Only something no record points at can go; the rest is history. */
-export function removeSetup(rows: Rows, persona: Persona, { kind, id }: Extract<Command, { type: "remove" }>): Outcome {
+export function removeSetup(rows: Rows, persona: Persona, { kind, id }: Extract<Command, { type: "remove" }>, context?: Pick<Context, "accountId">): Outcome {
   if (!permitted(persona, kind)) return fail("Your role cannot change this list.", 403);
   const entry = (rows[LIST[kind]] as { id: string; name: string }[]).find((x) => x.id === id);
   if (!entry) return fail("That entry no longer exists.", 404);
@@ -64,7 +64,10 @@ export function removeSetup(rows: Rows, persona: Persona, { kind, id }: Extract<
     factory: () => rows.orders.some((o) => o.factoryId === id) || rows.personas.some((p) => p.factoryId === id) || rows.lines.some((l) => l.factoryId === id && reported.has(l.id)),
     line: () => reported.has(id),
     person: () =>
-      id === persona.id || rows.orders.some((o) => o.merchandiserId === id) || rows.productionReports.some((r) => r.reportedBy === id) || rows.materialEvents.some((e) => e.actorId === id) ||
+      id === persona.id ||
+      (context?.accountId !== undefined && id === context.accountId) ||
+      (rows.personas.find((p) => p.id === id)?.role === "manager" && rows.personas.filter((p) => p.role === "manager").length <= 1) ||
+      rows.orders.some((o) => o.merchandiserId === id) || rows.productionReports.some((r) => r.reportedBy === id) || rows.materialEvents.some((e) => e.actorId === id) ||
       rows.figures.some((f) => f.enteredBy === id) || rows.conditions.some((c) => c.recordedBy === id) || rows.dispatchConfirmations.some((c) => c.confirmedBy === id) ||
       rows.departures.some((d) => d.recordedBy === id) || rows.actions.some((a) => a.createdBy === id || a.decidedBy === id) || rows.events.some((e) => e.actorId === id),
   }[kind]();

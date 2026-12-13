@@ -61,7 +61,7 @@ export const SetupRecord = z.discriminatedUnion("kind", [
 export type SetupRecord = z.infer<typeof SetupRecord>;
 export const SETUP_KINDS = ["buyer", "supplier", "factory", "line", "person", "holiday"] as const;
 
-export const ReportDraft = z.strictObject({ stage: z.enum(STAGE_KEYS), lineId: id, reportDate: date, good: z.number(), reject: z.number(), rework: z.number(), downtimeMin: z.number() });
+export const ReportDraft = z.strictObject({ stage: z.enum(STAGE_KEYS), lineId: id, reportDate: date, good: z.number().finite().max(10_000_000), reject: z.number().finite().max(10_000_000), rework: z.number().finite().max(10_000_000), downtimeMin: z.number().finite().max(10_000_000) });
 
 export const Command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("report"), po, draft: ReportDraft, unusual: text.optional(), correction: text.optional() }),

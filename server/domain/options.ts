@@ -39,6 +39,7 @@ export const CONDITION_LABELS: Record<ConditionKind, string> = {
   buyer_agrees_later: "Buyer agrees to the later date",
 };
 const BUYER: ConditionKind[] = ["buyer_agrees_split", "buyer_agrees_later"];
+/* Bangladesh Labour Act 2006, §§ 100, 102 & 108: 8 h regular, 10 h max/day (60 h/week, 56 h/week yearly average). */
 export const LEGAL_MAX_HOURS = 10;
 
 export function inputsOf(rows: Rows, order: Order) {
@@ -141,11 +142,25 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
     if (!colours.length) return impossible("split", "Pieces per colour have not been recorded for this order.");
     if (!likely) return impossible("split", "No date can be estimated for the second part.");
     const estimate = health.materials.reduce((total, m) => total + (m.canMake ?? 0), 0);
-    const confirmed = colours.every((c) => confirmations.some((x) => x.colour === c.colour));
-    const first = Math.min(order.qty, confirmed ? confirmations.reduce((total, x) => total + x.qty, 0) : Math.min(estimate, packableByCutoff(rows, order, health, today)));
+    const confirmedByColour = new Map(confirmations.map((x) => [x.colour, x.qty]));
+    const hasAll = colours.every((c) => confirmedByColour.has(c.colour));
+    const confirmedTotal = hasAll ? colours.reduce((total, c) => total + confirmedByColour.get(c.colour)!, 0) : 0;
+    const packLimit = packableByCutoff(rows, order, health, today);
+    const exceeded =
+      hasAll &&
+      (colours.some((c) => confirmedByColour.get(c.colour)! > (health.materials.find((m) => m.colour === c.colour && m.canMake !== null)?.canMake ?? 0)) ||
+        confirmedTotal > packLimit);
+    const confirmed = hasAll && !exceeded;
+    const first = Math.min(order.qty, confirmed ? confirmedTotal : Math.min(estimate, packLimit));
     const rest = order.qty - first;
     if (first <= 0 || rest <= 0) return impossible("split", "There is nothing to split: all or none of the order can make the vessel.");
-    const missing = confirmed ? [] : ["The floor has not confirmed how much of each colour can be ready by the cut-off."];
+    const missing = confirmed
+      ? []
+      : [
+          exceeded
+            ? "The floor's confirmed quantity is now above what fabric or packing can support by the cut-off. Ask the floor to confirm again."
+            : "The floor has not confirmed how much of each colour can be ready by the cut-off.",
+        ];
     return {
       ...make("split", [{ qty: first, how: "Sea, booked vessel", date: booked }, { qty: rest, how: "Air, when packed", date: likely }], airCost(rest), airFormula(rest), gate(["lc_partial_shipment", "packing_split"], "buyer_agrees_split", [...missing, ...noRates])),
       estimate: !confirmed,
