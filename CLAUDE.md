@@ -2,12 +2,11 @@
 
 Meridian is an order-risk and decision desk for ready-made-garment (RMG) manufacturing. From floor reports, supplier promises and fabric arrivals it shows **which orders are at risk → why → what each way out costs → what a person decides**, then drafts the buyer email.
 
-**Hackathon goal:** the smallest coherent version that makes that loop feel real. One scripted story (PO-2048), on seeded data, that is **demo-safe**: it runs end to end with AI switched off.
+**Goal (13 Dec):** one garment company runs its own orders in Meridian, from new order to shipped. The seeded PO-2048 story stays **demo-safe**: it runs end to end with AI switched off. The phase plan is "The whole product" in `docs/PLAN.md`.
 
 ## Status
 
-- **Current phase: 3 — Decide.** The screens run on the API. Left for this phase: two timed rehearsals with AI off, then going public.
-- When a phase's Done line holds, tick it in the Roadmap below and move this line forward.
+- **Current phase: 1 — every order works** ("The whole product" in `docs/PLAN.md`).
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
   - Feature freeze: Sat 19 Dec.
@@ -53,11 +52,11 @@ The factory pays; the merchandiser is the daily user. Build **one loop deep**: r
 - messages, an inbox, pasted text, email intake, WhatsApp, Bangla/Banglish, voice notes;
 - chat, natural-language querying, text-to-SQL, RAG, agents, AI-written risk explanations;
 - roll, lot, warehouse or stock allocation;
-- multi-tenancy, real auth, ERP, Sheets or carrier integrations;
+- serving several separate companies (multi-tenancy), ERP, Sheets or carrier integrations;
 - queues, websockets, Docker, microservices;
 - planning and scheduling optimisation, ML prediction, "on-time probability", ROI;
 - size matrices, production tracked per colour, many-to-many containers;
-- settings, admin, rule-editor screens, notifications, uploads, i18n, a mobile app.
+- rule-editor screens, notifications, uploads, i18n, a mobile app.
 
 New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 
@@ -125,14 +124,14 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 ## Roadmap
 
 - [x] **0 Plan + pitch** (to 5 Dec). Round 1 submitted; team confirmed as finalists.
-- [x] **1 Foundation** (12–13 Dec). Done when a deployed URL serves DB data only, a merchandiser gets 404 on another merchandiser's order, reset works, and typecheck, test and build all pass.
-- [x] **2 Operational loop** (14–15 Dec). Done when:
-  - a floor report, a promise and an arrival each update explained risk in a second window within 5 s;
-  - resubmitting the same report doesn't double count, and an impossible value is rejected;
-  - rule tests that don't depend on the seed are green.
-- [ ] **3 Decide** (16–17 Dec, **demo-safe**). Done when the four options match hand calculations, the permission table has a test per row, and the full demo runs twice after reset with `AI_MODE=off` in under 8 minutes.
-- [ ] **4 AI** (18 Dec). Done when both tasks show their source label, a draft never contains a cost, model text with digits falls back, and the demo completes with the network off.
-- [ ] **5 Polish + demo** (19–20 Dec). Done when features are frozen, three rehearsals are clean, and a backup video exists.
+- [x] **Story loop** (12–13 Dec). One seeded order runs from floor report to approved buyer email on the API.
+- [ ] **1 Every order works** (13–14 Dec)
+- [ ] **2 Your own data** (14–15 Dec)
+- [ ] **3 Close the loop** (15–16 Dec)
+- [ ] **4 Accounts and safety** (16–17 Dec)
+- [ ] **5 Harden and release** (17–19 Dec)
+
+Each phase's items and Done line are in `docs/PLAN.md`.
 
 ## Cut rules
 

@@ -84,31 +84,52 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 
 **History is never overwritten.** A correction, rate change, condition change or revised promise is a new row pointing at the old one, with who, when and (for corrections) why. An approved decision keeps a copy of the inputs it used; if any of them change later it is marked **Inputs changed, review**.
 
-## Build
-**Remove:** buyer role and persona (`shared/enums.ts`, `server/domain/permissions.ts`, `server/modules/orders.ts`, `server/db/seed.ts`); `messages` and `proposals` tables with enums, DTOs and seed rows. The buyer 404 test becomes a merchandiser-to-merchandiser 404 test.
+## The whole product (agreed 13 Dec)
 
-**Schema** (`server/db/schema.ts`, one new migration): colour quantities; fabric per piece; cost rates; shipment conditions; dispatch confirmations; next vessel on shipments; correction reason; note on material events. Decisions reuse `actions`.
+The PO-2048 story works end to end on the API. The target is now wider: **one garment company runs its own orders in Meridian, from new order to shipped**, with real sign-in. Serving several separate companies stays out.
 
-**Domain** (pure, tested): `projection.ts`, `risk.ts`, `options.ts`. Reuse `coverage()`, `stageProgress()`, `addWorkingDays()`, `canSeeOrder()`.
+### Phase 1: every order works (13–14 Dec)
+- Enter rates, weights, prices and hours for any order.
+- An operator for every factory.
+- Orders not yet started appear in Floor entry.
+- The manager can reject a suggestion.
+- A wrong fabric arrival can be corrected.
+- Each risk reason opens its record; a failed calculation says so instead of breaking the page.
+- The network diagram is drawn from the records.
 
-**Screens:** reuse `src/components/panels.tsx` and the views in `CommandCenter.tsx`.
+*Done when any order can go late, be costed, decided and emailed.*
 
-**AI** (`server/ai/`): one LLM, cache in `ai_calls`, template fallback, `live` / `cached` / `off`.
+### Phase 2: your own data (14–15 Dec)
+- Create and edit orders: colours, stage plan, materials and shipment.
+- Manage buyers, suppliers and lines.
 
-## Schedule
-| Date | Work |
-|---|---|
-| Sun 13 | Docs and commit; remove buyer and messages; migration |
-| Mon 14 | Projection, risk rules; report, correction, promise and arrival writes; Today and Order on the API |
-| Tue 15 | Floor entry; Materials view |
-| Wed 16 | Options, rates, conditions, confirmation. LLM key needed |
-| Thu 17 | Decision, approval, template emails; **full demo twice with AI off**; go public |
-| Fri 18 | AI tasks and checks; interview result |
-| Sat 19 | Feature freeze; fix states |
-| Sun 20 | Rehearse, backup video, README |
-| Mon 21 | Code freeze 14:00 |
+*Done when an empty database can be filled entirely through the app.*
 
-**Cut order:** overtime option; then split becomes estimate-only; then AI explanation. No stretch features. Without industry confirmation by 18 Dec, split leaves the headline.
+### Phase 3: close the loop (15–16 Dec)
+- Record the buyer's reply; on agreement, rebook the dates and clear the risk.
+- Mark orders shipped so they leave the active list.
+- Today's real date, keeping the fixed clock only for sample data.
+- Editable holiday list.
+
+*Done when an order goes from created to shipped.*
+
+### Phase 4: accounts and safety (16–17 Dec)
+- Real sign-in replacing the role switcher.
+- Limits on sign-in attempts and AI calls.
+- Backup and export.
+- Stay fast as history grows (a change currently reloads all records).
+
+*Done when a stranger with the link can see and change nothing.*
+
+### Phase 5: harden and release (17–19 Dec)
+- Browser tests in the repo.
+- Keyboard, screen-reader and phone fixes.
+- Faster first load.
+- Merge to `main`.
+
+**Still out:** message reading, chat, warehouse inventory, ERP links, production planning.
+
+**Outside the code:** a merchandiser checks split shipments and the cost method (it may change the Phase 2 order form); the overtime cap is checked against the Labour Act.
 
 ## Demo (8 min)
 Problem (0:45) · Today (1:00) · floor entry with the 18,500 typo (1:30) · supplier promise slips (1:00) · why, four options, labels, conditions (2:00) · explain, choose, draft, approve (1:15) · fabric arrives; AI off (0:30).
