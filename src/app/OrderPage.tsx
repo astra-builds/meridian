@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Link, useNavigate, useParams } from "react-router";
 import { Chip, OrdersPanel, fmt, useStatusColor } from "../components/panels";
 import { STAGES } from "../data";
-import { Button, Source } from "../ui/controls";
+import { Button, Field, Source, inputClass } from "../ui/controls";
 import { dayName } from "../../server/domain/format.js";
 import { STAGE_KEYS } from "../../shared/enums.js";
 import { can, may } from "../../server/domain/permissions.js";
@@ -18,7 +18,7 @@ import { nameOf, panelOrder, stamp, useWorld, type Item } from "./world";
 const HIDDEN_FROM_FLOOR = new Set(["rate", "decision", "email", "condition", "reply"]);
 
 export default function OrderPage() {
-  const { items, shipped, persona } = useWorld();
+  const { items, shipped, older, persona } = useWorld();
   const { po } = useParams();
   const navigate = useNavigate();
   const current = po ? [...items, ...shipped].find((i) => i.po === po) : items[0];
@@ -33,7 +33,7 @@ export default function OrderPage() {
             New order
           </Button>
         )}
-        {shipped.length > 0 && (
+        {(shipped.length > 0 || older > 0) && (
           <div className="mono mb-3 flex border hair-dark" role="group" aria-label="Which orders">
             {[false, true].map((p) => (
               <button key={String(p)} type="button" aria-pressed={past === p} onClick={() => setPast(p)} className={`flex-1 px-3 py-2.5 !text-[11px] transition-colors ${past === p ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
@@ -43,6 +43,7 @@ export default function OrderPage() {
           </div>
         )}
         <OrdersPanel tools key={String(past)} orders={list.map(panelOrder)} selected={current?.po} onSelect={(id) => navigate(`/app/order/${id}`)} />
+        {past && older > 0 && <Older count={older} open={(id) => navigate(`/app/order/${id}`)} />}
       </div>
       <AnimatePresence mode="wait">
         {current ? (
@@ -59,6 +60,27 @@ export default function OrderPage() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/** Orders shipped long ago stay out of the lists; their PO number still opens them. */
+function Older({ count, open }: { count: number; open: (po: string) => void }) {
+  const [po, setPo] = useState("");
+  return (
+    <form
+      className="mt-3 flex items-end gap-2 border hair-dark bg-coal p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (po.trim()) open(po.trim());
+      }}
+    >
+      <div className="min-w-0 flex-1">
+        <Field label={`${fmt(count)} shipped earlier · open by PO number`}>{(id) => <input id={id} className={inputClass} value={po} onChange={(e) => setPo(e.target.value)} />}</Field>
+      </div>
+      <Button type="submit" look="outline">
+        Open
+      </Button>
+    </form>
   );
 }
 

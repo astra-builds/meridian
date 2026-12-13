@@ -7,11 +7,14 @@ import { may } from "../../server/domain/permissions.js";
 import { dayName } from "../../server/domain/format.js";
 import type { SETUP_KINDS, SetupRecord } from "../../shared/commands.js";
 import { ROLES, STAGE_KEYS, SUPPLIER_KINDS } from "../../shared/enums.js";
+import type { Persona } from "../../server/domain/permissions.js";
+import Access from "./Access";
+import Backup from "./Backup";
 import { useWorld } from "./world";
 
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export default function Setup({ replaceData }: { replaceData: (how: "empty" | "sample") => Promise<void> }) {
+export default function Setup({ replaceData, restored, account }: { replaceData: (how: "empty" | "sample") => Promise<void>; restored: () => Promise<void>; account: Persona }) {
   const { state, persona, run } = useWorld();
   const { rows } = state;
   if (!may(persona, "manage_partners")) return <p className="border hair-dark bg-coal p-6 text-ivory/70">The manager and merchandisers keep these lists.</p>;
@@ -86,6 +89,10 @@ export default function Setup({ replaceData }: { replaceData: (how: "empty" | "s
             </List>
             <AddHoliday onAdd={(name, date) => save({ kind: "holiday", id: null, name, date })} />
           </Panel>
+
+          {/* These act as the person signed in, not the one being looked through. */}
+          {account.role === "manager" && <Access accountId={account.id} />}
+          {account.role === "manager" && <Backup restored={restored} />}
 
           <ReplaceData own={state.own} replace={replaceData} />
         </>

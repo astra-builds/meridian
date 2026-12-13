@@ -65,6 +65,8 @@ export type World = {
   items: Item[];
   /** Orders that have shipped and are closed. */
   shipped: Item[];
+  /** How many more were shipped long ago and are not loaded. */
+  older: number;
   /** The real day for own records; the sample's frozen one otherwise. */
   today: string;
   calendar: Calendar;

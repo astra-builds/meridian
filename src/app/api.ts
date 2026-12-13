@@ -3,49 +3,59 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AiMode, AiSource, Command } from "../../shared/commands.js";
 import type { OptionId } from "../../server/domain/options.js";
+import type { Persona } from "../../server/domain/permissions.js";
 import type { Rows } from "../../server/domain/rows.js";
 
-export type Snapshot = { version: string; today: string; minutes: number; own: boolean; ai: { mode: AiMode; configured: boolean }; rows: Rows };
+export type Snapshot = { version: string; today: string; minutes: number; own: boolean; me: string; older: number; ai: { mode: AiMode; configured: boolean }; rows: Rows };
 
-/* A public deployment can lock reset behind a key: open /app?demoKey=… once. */
-const demoKey = () => {
-  try {
-    const given = new URLSearchParams(window.location.search).get("demoKey");
-    if (given) localStorage.setItem("meridian-demo-key", given);
-    return given ?? localStorage.getItem("meridian-demo-key") ?? "";
-  } catch {
-    return "";
-  }
-};
+export type Session = { signedIn: false; firstRun: boolean } | { signedIn: true; persona: Persona; username: string; mustChange: boolean; viewAs: boolean };
 
-export async function call<T>(persona: string, path: string, body?: unknown): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`/api${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { "x-persona": persona, "x-demo-key": demoKey(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new Error("Cannot reach the server. Nothing was saved.");
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
   }
-  const data = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!response.ok || !data) throw new Error(data?.error ?? "The server did not answer properly.");
-  return data;
 }
 
-export function useSnapshot(persona: string) {
+/** persona is who to look through; the server allows it only to a manager on the sample. */
+export async function request(persona: string | null, path: string, init: RequestInit = {}): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, { ...init, headers: { "x-meridian": "1", ...(persona ? { "x-persona": persona } : {}), ...init.headers } });
+  } catch {
+    throw new ApiError("Cannot reach the server. Nothing was saved.", 0);
+  }
+  if (response.ok) return response;
+  const data = (await response.json().catch(() => null)) as { error?: string } | null;
+  throw new ApiError(data?.error ?? "The server did not answer properly.", response.status);
+}
+
+export async function call<T>(persona: string | null, path: string, body?: unknown): Promise<T> {
+  const response = await request(persona, path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return response.json() as Promise<T>;
+}
+
+export const useSession = () => useQuery({ queryKey: ["session"], queryFn: () => call<Session>(null, "/session"), retry: 1, staleTime: Infinity });
+
+/** order is an older, shipped order to include: they are not loaded otherwise. */
+export function useSnapshot(persona: string, order?: string) {
   const client = useQueryClient();
+  const queryKey = ["state", persona, order ?? ""];
   return useQuery({
-    queryKey: ["state", persona],
+    queryKey,
     queryFn: async () => {
-      const last = client.getQueryData<Snapshot>(["state", persona]);
-      const next = await call<Snapshot | { unchanged: true }>(persona, `/state${last ? `?since=${encodeURIComponent(last.version)}` : ""}`);
+      const last = client.getQueryData<Snapshot>(queryKey);
+      const query = new URLSearchParams({ ...(order ? { order } : {}), ...(last ? { since: last.version } : {}) });
+      const next = await call<Snapshot | { unchanged: true }>(persona, `/state?${query}`);
       return "unchanged" in next ? last! : next;
     },
+    /* Keep the screen while an older order is fetched, but never another person's. */
+    placeholderData: (previous: Snapshot | undefined, query) => (query?.queryKey[1] === persona ? previous : undefined),
     refetchInterval: 5000,
     refetchIntervalInBackground: true,
-    retry: 1,
+    retry: (count, error) => count < 1 && (error as ApiError).status === 0,
   });
 }
 

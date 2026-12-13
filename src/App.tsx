@@ -13,7 +13,7 @@ import Intelligence from "./components/Intelligence";
 import Roles from "./components/Roles";
 import Loop from "./components/Loop";
 import Finale from "./components/Finale";
-import Product from "./app/Product";
+import Gate from "./app/Gate";
 
 type Phase = "story" | "entering" | "command";
 
@@ -97,7 +97,7 @@ export default function App() {
             animate={{ clipPath: `circle(${R}px at ${origin.x}px ${origin.y}px)` }}
             transition={{ duration: 1.25, delay: 0.2, ease: [0.7, 0, 0.2, 1] }}
           >
-            <Product onExit={exit} />
+            <Gate onExit={exit} />
           </motion.div>
           {phase === "entering" && (
             <motion.div

@@ -10,7 +10,8 @@ import ErrorBoundary from "../ui/ErrorBoundary";
 import { dayName } from "../../server/domain/format.js";
 import type { Persona } from "../../server/domain/permissions.js";
 import type { AiMode, Command } from "../../shared/commands.js";
-import { call, sendCommand, useSnapshot, type Snapshot } from "./api";
+import Account from "./Account";
+import { call, sendCommand, useSnapshot, type ApiError, type Session, type Snapshot } from "./api";
 import Floor from "./Floor";
 import Materials from "./Materials";
 import OrderFormPage from "./OrderFormPage";
@@ -21,7 +22,7 @@ import { calendarOf } from "../../server/domain/calendar.js";
 import { dhakaNow } from "../../server/domain/clock.js";
 import { WorldContext, assessAll, type World } from "./world";
 
-type ViewId = "today" | "orders" | "materials" | "floor" | "setup";
+type ViewId = "today" | "orders" | "materials" | "floor" | "setup" | "account";
 const NAV: { id: ViewId; label: string; path: string; icon: ReactNode }[] = [
   { id: "today", label: "Today", path: "/app", icon: <path d="M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z" /> },
   { id: "orders", label: "Orders", path: "/app/order", icon: <path d="M4 5h16M4 10h16M4 15h10M4 20h6" /> },
@@ -45,12 +46,13 @@ const read = (key: string, fallback: string) => {
   }
 };
 
-export default function Product({ onExit }: { onExit: () => void }) {
+export default function Product({ session, changed, onExit }: { session: Extract<Session, { signedIn: true }>; changed: () => Promise<void>; onExit: () => void }) {
+  const manager = session.persona.role === "manager";
   const navigate = useNavigate();
   const { pathname } = useLocation();
   /* Per window, so two windows can show two roles. */
-  const [who, setWho] = useState(() => read("meridian-persona", "nadia"));
-  const [role, setRole] = useState<RoleId>(() => (read("meridian-role", "merchandiser") in ROLES ? (read("meridian-role", "merchandiser") as RoleId) : "merchandiser"));
+  const [who, setWho] = useState(() => (session.viewAs ? read("meridian-persona", session.persona.id) : session.persona.id));
+  const [role, setRole] = useState<RoleId>(session.persona.role);
   const [theme, setTheme] = useState<CCMode>(() => (read("mcc-theme", "dark") === "light" ? "light" : "dark"));
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   const timer = useRef(0);
@@ -64,14 +66,16 @@ export default function Product({ onExit }: { onExit: () => void }) {
     try {
       localStorage.setItem("mcc-theme", theme);
       sessionStorage.setItem("meridian-persona", who);
-      sessionStorage.setItem("meridian-role", role);
     } catch {
       /* storage unavailable: the choice lasts for this window */
     }
-  }, [theme, who, role]);
+  }, [theme, who]);
 
   const client = useQueryClient();
-  const snapshot = useSnapshot(who);
+  /* An order opened by its address may be an old one, shipped long ago. */
+  const opened = decodeURIComponent(pathname.match(/^\/app\/order\/([^/]+)/)?.[1] ?? "");
+  const [older, setOlder] = useState<string>();
+  const snapshot = useSnapshot(who, older);
   const data = snapshot.data;
   /* The list of people is kept while the next person's records load. */
   const [people, setPeople] = useState<Person[]>([]);
@@ -81,19 +85,22 @@ export default function Product({ onExit }: { onExit: () => void }) {
     setPeople(data.rows.personas as Person[]);
     factories.current = Object.fromEntries(data.rows.factories.map((f) => [f.id, f.name]));
   }, [data]);
-  /* A remembered person who no longer exists: carry on as someone who does. */
-  const missing = !!snapshot.error?.message.startsWith("Choose a persona");
   useEffect(() => {
-    if (!missing) return;
-    call<Person[]>(who, "/personas")
-      .then((all) => {
-        const next = all.find((p) => p.id === "nadia") ?? all.find((p) => p.role === "manager") ?? all[0];
-        if (!next) return;
-        setWho(next.id);
-        setRole(next.role);
-      })
-      .catch(() => undefined);
-  }, [missing, who]);
+    if (data && data.older > 0 && opened && opened !== older && !data.rows.orders.some((o) => o.poNumber === opened)) setOlder(opened);
+  }, [data, opened, older]);
+  /* The server decides who this window is: a remembered person may be gone. */
+  const me = data?.me;
+  const myRole = data?.rows.personas.find((p) => p.id === me)?.role;
+  useEffect(() => {
+    if (!me || !myRole) return;
+    setWho(me);
+    setRole(myRole);
+  }, [me, myRole]);
+  /* Signed out elsewhere, or access was taken away. */
+  const signedOut = (snapshot.error as ApiError | null)?.status === 401;
+  useEffect(() => {
+    if (signedOut) changed();
+  }, [signedOut, changed]);
   const [busy, setBusy] = useState(false);
   const all = useMemo(() => (data ? assessAll(data.rows, data.today) : []), [data]);
   const items = useMemo(() => all.filter((i) => !i.health.closed), [all]);
@@ -126,9 +133,10 @@ export default function Product({ onExit }: { onExit: () => void }) {
   const world: World | null = data
     ? {
         state: data,
-        persona: data.rows.personas.find((p) => p.id === who) as Persona,
+        persona: data.rows.personas.find((p) => p.id === data.me) as Persona,
         items,
         shipped: all.filter((i) => i.health.closed),
+        older: data.older,
         today: data.today,
         calendar: calendarOf(data.rows),
         busy,
@@ -139,7 +147,7 @@ export default function Product({ onExit }: { onExit: () => void }) {
 
   const cfg = ROLES[role];
   const views = cfg.views.map((id) => NAV.find((n) => n.id === id)!);
-  const shown: ViewId = pathname.startsWith("/app/order") || pathname === "/app/new" ? "orders" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : pathname.startsWith("/app/setup") ? "setup" : "today";
+  const shown: ViewId = pathname.startsWith("/app/order") || pathname === "/app/new" ? "orders" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : pathname.startsWith("/app/setup") ? "setup" : pathname.startsWith("/app/account") ? "account" : "today";
   const inRole = (r: RoleId) => people.find((p) => p.id === ROLES[r].first && p.role === r) ?? people.find((p) => p.role === r);
   const switchTo = (next: RoleId, id = inRole(next)?.id) => {
     if (!id) return;
@@ -150,8 +158,8 @@ export default function Product({ onExit }: { onExit: () => void }) {
   const colleagues = people.filter((p) => p.role === role);
   const replaceData = async (how: "empty" | "sample") => {
     if (!(await write(() => call(who, how === "empty" ? "/demo/empty" : "/demo/reset", { confirm: "delete my data" }), how === "empty" ? "Empty. Start with a factory." : "Sample data loaded"))) return;
-    setRole("manager");
     setWho("manager");
+    await changed();
     navigate(how === "empty" ? "/app/setup" : "/app");
   };
   const added = !!data && !data.own && data.rows.events.some((e) => e.type === "order");
@@ -160,6 +168,16 @@ export default function Product({ onExit }: { onExit: () => void }) {
     if (await write(() => call(who, "/demo/reset", {}), "Sample data reset to 09:41")) navigate(cfg.home);
   };
   const setAiMode = (mode: AiMode) => write(() => call(who, "/demo/ai-mode", { mode }), `AI mode: ${mode}`);
+  const signOut = async () => {
+    try {
+      await call(null, "/sign-out", {});
+      sessionStorage.removeItem("meridian-persona");
+    } catch (error) {
+      return flash((error as Error).message, false);
+    }
+    navigate("/app");
+    await changed();
+  };
   const atRisk = items.filter((i) => i.status === "risk").length;
 
   return (
@@ -190,16 +208,27 @@ export default function Product({ onExit }: { onExit: () => void }) {
                   <p className="flex items-center gap-2 text-ivory/70">
                     <i aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber" /> Illustrative data
                   </p>
-                  <button type="button" onClick={restart} className="mt-2 text-ivory/60 underline-offset-4 hover:text-ivory hover:underline">
-                    Reset to 09:41
-                  </button>
+                  {manager && (
+                    <button type="button" onClick={restart} className="mt-2 text-ivory/60 underline-offset-4 hover:text-ivory hover:underline">
+                      Reset to 09:41
+                    </button>
+                  )}
                 </>
               )}
               <div className="mt-3 flex items-center justify-between">
                 <span>Appearance</span>
                 <ThemeToggle theme={theme} onChange={setTheme} />
               </div>
-              {data && <AiToggle ai={data.ai} onChange={setAiMode} />}
+              {data && manager && <AiToggle ai={data.ai} onChange={setAiMode} />}
+              <p className="mt-3 truncate text-ivory/70">{session.persona.name}</p>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => navigate("/app/account")} className="text-ivory/60 underline-offset-4 hover:text-ivory hover:underline">
+                  Password
+                </button>
+                <button type="button" onClick={signOut} className="text-ivory/60 underline-offset-4 hover:text-ivory hover:underline">
+                  Sign out
+                </button>
+              </div>
               <button type="button" onClick={onExit} className="mt-3 text-amber hover:text-ember">
                 ← Back to the story
               </button>
@@ -217,20 +246,20 @@ export default function Product({ onExit }: { onExit: () => void }) {
                     {data ? `${dayName(data.today)} · ` : ""}{time} · Dhaka
                   </p>
                   <h1 className="display text-[1.6rem] leading-none md:text-[2rem]">
-                    {NAV.find((n) => n.id === shown)!.label}
+                    {NAV.find((n) => n.id === shown)?.label ?? "Account"}
                     <span className="ml-3 hidden text-[1.05rem] italic text-ivory/60 md:inline">“{cfg.q}”</span>
                   </h1>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="mono flex border hair-dark" role="group" aria-label="View as">
+                {session.viewAs && <div className="mono flex border hair-dark" role="group" aria-label="View as">
                   {(Object.keys(ROLES) as RoleId[]).map((id) => (
                     <button key={id} type="button" disabled={people.length > 0 && !inRole(id)} title={people.length > 0 && !inRole(id) ? "Nobody has this role yet" : undefined} onClick={() => switchTo(id)} aria-pressed={role === id} className={`px-3 py-2.5 !text-[11px] transition-colors disabled:opacity-35 ${role === id ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
                       {ROLES[id].label}
                     </button>
                   ))}
-                </div>
-                {colleagues.length > 1 && (
+                </div>}
+                {session.viewAs && colleagues.length > 1 && (
                   <select aria-label={`Which ${cfg.label.toLowerCase()}`} value={who} onChange={(e) => switchTo(role, e.target.value)} className="mono border hair-dark bg-coal px-2 py-2.5 !text-[11px] text-ivory">
                     {colleagues.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -242,13 +271,16 @@ export default function Product({ onExit }: { onExit: () => void }) {
                 )}
                 <div className="flex items-center gap-2 lg:hidden">
                   <ThemeToggle theme={theme} onChange={setTheme} />
-                  {!data?.own && (
+                  {data && !data.own && manager && (
                     <button type="button" onClick={restart} className="mono border hair-dark px-3 py-2.5 !text-[11px] text-ivory/70 hover:bg-ivory hover:text-ink">
                       Reset
                     </button>
                   )}
-                  <button type="button" onClick={onExit} className="mono border hair-dark px-3 py-2.5 !text-[11px] text-ivory/70 hover:bg-ivory hover:text-ink">
-                    Story
+                  <button type="button" onClick={() => navigate("/app/account")} className="mono border hair-dark px-3 py-2.5 !text-[11px] text-ivory/70 hover:bg-ivory hover:text-ink">
+                    Password
+                  </button>
+                  <button type="button" onClick={signOut} className="mono border hair-dark px-3 py-2.5 !text-[11px] text-ivory/70 hover:bg-ivory hover:text-ink">
+                    Sign out
                   </button>
                 </div>
               </div>
@@ -272,7 +304,11 @@ export default function Product({ onExit }: { onExit: () => void }) {
                       <Route path="/app/order/:po" element={<OrderPage />} />
                       <Route path="/app/order/:po/edit" element={<OrderFormPage />} />
                       <Route path="/app/new" element={<OrderFormPage />} />
-                      <Route path="/app/setup" element={<Setup replaceData={replaceData} />} />
+                      <Route path="/app/account" element={<Account username={session.username} name={session.persona.name} />} />
+                      <Route path="/app/setup" element={<Setup replaceData={replaceData} restored={async () => {
+                        await changed();
+                        flash("Backup restored");
+                      }} account={session.persona} />} />
                       <Route path="/app/materials" element={<Materials />} />
                       <Route path="/app/floor" element={<Floor />} />
                       <Route path="/app/*" element={<Navigate to="/app" replace />} />

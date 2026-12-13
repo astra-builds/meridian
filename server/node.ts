@@ -4,7 +4,7 @@ import { parseEnv } from "node:util";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { remoteUrl } from "./db/client.js";
+import { isLocal } from "./db/client.js";
 import { setupDb } from "./db/setup.js";
 import { createApp } from "./index.js";
 
@@ -16,7 +16,7 @@ if (existsSync(".env.local")) {
   }
 }
 
-const root = new Hono().route("/", createApp(await setupDb(), { openSetup: !remoteUrl() }));
+const root = new Hono().route("/", createApp(await setupDb(), { openSetup: isLocal() }));
 if (process.env.NODE_ENV === "production") {
   root.use("*", serveStatic({ root: "./dist" }));
   root.get("*", serveStatic({ path: "./dist/index.html" }));
