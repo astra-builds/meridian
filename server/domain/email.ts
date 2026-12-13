@@ -12,16 +12,20 @@ export type EmailInput = {
   option: OptionId;
   departures: { qty: number; how: string; date: string }[];
   buyerAgreed: boolean;
+  /** The model slot. Falls back to the template. */
+  opening?: string | null;
 };
 
-export function draftEmail({ order, buyer, sender, option, departures, buyerAgreed }: EmailInput) {
+export const templateOpening = (buyer: string, style: string) =>
+  `Dear ${buyer} team,\n\nI am writing about your ${style.toLowerCase()} order. The original shipment plan is under pressure, and this is how we intend to handle it.`;
+
+export function draftEmail({ order, buyer, sender, option, departures, buyerAgreed, opening }: EmailInput) {
   const needsBuyer = option === "split" || option === "next_vessel";
   const request = needsBuyer && !buyerAgreed;
   return {
     kind: request ? ("request" as const) : ("notice" as const),
     subject: `${order.poNumber} · ${order.style} · ${request ? "proposed shipment plan, your agreement needed" : "shipment plan"}`,
-    /* Model slot. No digits are allowed in it. */
-    opening: `Dear ${buyer} team,\n\nI am writing about your ${order.style.toLowerCase()} order. The original shipment plan is under pressure, and this is how we intend to handle it.`,
+    opening: opening ?? templateOpening(buyer, order.style),
     facts: [
       `Agreed ex-factory date: ${dayName(order.exFactoryDate)}`,
       ...departures.map((d) => `${num(d.qty)} pieces · ${d.how.startsWith("Air") ? "by air" : "by sea"} · departing ${dayName(d.date)} (estimated)`),
