@@ -50,7 +50,7 @@ To use your own records instead of the sample, switch to Manager, open **Setup**
 
 ## What is simulated
 
-- All orders and figures are invented: the scenario is in `server/db/scenario.ts`. Freight rates, weights and prices are illustrative, and the overtime cap still has to be checked against the Labour Act.
+- All orders and figures are invented: the scenario is in `server/db/scenario.ts`. Freight rates, weights and prices are illustrative. Daily overtime is capped at 10 hours/day under the Bangladesh Labour Act 2006 (§§ 100 & 108; weekly 60 h and yearly-average 56 h caps are not modelled).
 - Without a model configured, the trade-off text and the email opening are templates, and are labelled as such.
 - Meridian sends nothing. An approved email is copied into the merchandiser's own mail client.
 

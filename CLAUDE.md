@@ -6,7 +6,7 @@ Meridian is an order-risk and decision desk for ready-made-garment (RMG) manufac
 
 ## Status
 
-- **Current phase: 5 — harden and release** ("The whole product" in `docs/PLAN.md`).
+- **Current phase: released (Phases 1–5 complete)** ("The whole product" in `docs/PLAN.md`); polishing for Demo Day (Mon 21 Dec).
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
   - Feature freeze: Sat 19 Dec.
@@ -129,7 +129,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - [x] **2 Your own data** (14–15 Dec)
 - [x] **3 Close the loop** (15–16 Dec)
 - [x] **4 Accounts and safety** (16–17 Dec)
-- [ ] **5 Harden and release** (17–19 Dec)
+- [x] **5 Harden and release** (17–19 Dec)
 
 Each phase's items and Done line are in `docs/PLAN.md`.
 
