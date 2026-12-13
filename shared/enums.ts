@@ -8,7 +8,7 @@ export const MATERIAL_EVENT_KINDS = ["receipt", "commitment"] as const;
 export const MATERIAL_EVENT_STATES = ["reported", "confirmed", "superseded"] as const;
 /* Figures a person enters. History is kept: a change is a new row. */
 export const FIGURE_NAMES = ["fob_per_piece", "kg_per_piece", "air_rate_per_kg", "sea_rate_per_kg", "fabric_per_piece", "regular_hours", "max_hours", "overtime_cost_per_line_hour"] as const;
-export const CONDITION_KINDS = ["lc_partial_shipment", "packing_split", "buyer_agrees", "lc_later_date"] as const;
+export const CONDITION_KINDS = ["lc_partial_shipment", "packing_split", "buyer_agrees_split", "lc_later_date", "buyer_agrees_later"] as const;
 export const CONDITION_STATES = ["unknown", "confirmed", "not_allowed"] as const;
 export const ACTION_STATUSES = ["draft", "pending_approval", "approved", "executed", "rejected"] as const;
 

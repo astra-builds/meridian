@@ -1,6 +1,6 @@
 import { STAGE_KEYS, StageKey } from "../../shared/enums.js";
 
-type Report = { id: string; stage: StageKey; good: number; correctsId: string | null };
+type Report = { id: string; stage: StageKey; good: number; correctsId?: string | null };
 
 /** The rows that count: a corrected row is kept in history but not summed. */
 export function effectiveReports<T extends Report>(reports: T[]): T[] {

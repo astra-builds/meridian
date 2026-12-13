@@ -1,0 +1,145 @@
+/* One order's computed picture: progress, materials, projection and risks.
+   Nothing here is stored or typed; it is all derived from the records. */
+import { STAGE_KEYS, type RiskRule, type Severity, type StageKey } from "../../shared/enums.js";
+import { addWorkingDays, workingDaysThrough } from "./calendar.js";
+import { dayName, num } from "./format.js";
+import { current } from "./history.js";
+import { couldBeMade, coverage, requiredQty } from "./materials.js";
+import { effectiveReports, stageProgress } from "./progress.js";
+import { projectFinish, type ProjectionInput } from "./projection.js";
+import type { Rows } from "./rows.js";
+
+export type Evidence = { type: "production_report" | "material_event" | "requirement" | "projection"; id: string };
+export type Reason = { text: string; source: string; evidence: Evidence };
+export type Risk = { rule: RiskRule; title: string; reasons: Reason[]; owner: "manager" | "merchandiser" | "operator" };
+export type Order = Rows["orders"][number];
+
+const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
+const mean = (ns: number[]) => sum(ns) / ns.length;
+export const BEHIND_LIMIT = 0.1;
+
+export function materialsOf(rows: Rows, order: Order) {
+  const figures = current(rows.figures.filter((f) => f.orderId === order.id));
+  return rows.materialRequirements
+    .filter((r) => r.orderId === order.id)
+    .map((req) => {
+      const pieces = rows.orderColours.find((c) => c.orderId === order.id && c.colour === req.colour)?.qty;
+      const perPiece = figures.find((f) => f.name === "fabric_per_piece" && f.colour === req.colour)?.value;
+      const required = requiredQty(req.requiredQty ?? null, pieces, perPiece);
+      const events = rows.materialEvents.filter((e) => e.requirementId === req.id);
+      const cover = coverage(required, req.needBy, events.map((e) => ({ ...e, date: e.date })));
+      const promises = current(events).filter((e) => e.kind === "commitment" && e.state === "confirmed").sort((a, b) => a.date.localeCompare(b.date));
+      const outstanding = Math.max(0, required - cover.received);
+      /* The date by which promises cover what is still missing. */
+      let covered = 0;
+      const coveredBy = outstanding === 0 ? null : (promises.find((e) => (covered += e.qty) >= outstanding)?.date ?? null);
+      const canMake = pieces !== undefined && perPiece ? couldBeMade(cover.received, perPiece, pieces) : null;
+      return { ...req, required, ...cover, outstanding, coveredBy, promises, events, pieces, canMake };
+    });
+}
+export type Material = ReturnType<typeof materialsOf>[number];
+
+export function assess(rows: Rows, order: Order, today: string) {
+  const reports = effectiveReports(rows.productionReports.filter((r) => r.orderId === order.id));
+  const plan = rows.orderStages.filter((x) => x.orderId === order.id);
+  const stages = stageProgress(plan, reports);
+  const materials = materialsOf(rows, order);
+  const yesterday = addWorkingDays(today, -1);
+
+  const perStage = <T,>(f: (stage: StageKey) => T) => Object.fromEntries(STAGE_KEYS.map((k) => [k, f(k)])) as Record<StageKey, T>;
+  /** Output of the last three reported days, newest first. */
+  const recent = (stage: StageKey) => {
+    const byDay = new Map<string, number>();
+    for (const r of reports.filter((x) => x.stage === stage)) byDay.set(r.reportDate, (byDay.get(r.reportDate) ?? 0) + r.good);
+    return [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 3).map(([, q]) => q);
+  };
+  const planOf = (stage: StageKey) => plan.find((x) => x.stage === stage)!;
+  const rates = perStage((k) => (k === "sewing" && recent(k).length ? mean(recent(k)) : planOf(k).dailyPlan));
+  const remaining = perStage((k) => Math.max(0, order.qty - stages.find((x) => x.stage === k)!.good));
+
+  /* Fabric in hand limits how many pieces can be cut in total. */
+  const colours = materials.filter((m) => m.canMake !== null);
+  const limits = materials.filter((m) => m.canMake === null).map((m) => Math.floor((order.qty * Math.min(m.required, m.received)) / m.required));
+  if (colours.length) limits.push(sum(colours.map((m) => m.canMake!)));
+  const fabricPieces = Math.min(order.qty, ...limits);
+  const cut = order.qty - remaining.cutting;
+  const waiting = materials.filter((m) => m.outstanding > 0);
+  const fabricEta = waiting.some((m) => !m.coveredBy) ? null : (waiting.map((m) => m.coveredBy!).sort().at(-1) ?? today);
+
+  const input: ProjectionInput = { today, remaining, rates, cuttableNow: Math.max(0, fabricPieces - cut), fabricEta };
+  const likely = projectFinish(input);
+  const best = projectFinish({ ...input, rates: perStage((k) => rates[k] * 1.05), inspectionDays: 0 });
+  const worstRates = perStage((k) => (k === "sewing" && recent(k).length ? Math.min(...recent(k)) : rates[k]));
+  const worst = projectFinish({ ...input, rates: worstRates, inspectionDays: 2 });
+
+  const risks: Risk[] = [];
+  const short = materials.filter((m) => m.shortByNeedBy > 0);
+  if (short.length) {
+    risks.push({
+      rule: "MATERIAL_SHORTFALL",
+      title: "Material will not be in by the date it is needed",
+      owner: "merchandiser",
+      reasons: short.map((m) => {
+        const last = m.promises.at(-1);
+        const name = `${m.item}${m.colour ? ` (${m.colour})` : ""}`;
+        return {
+          text: `${name}: ${num(m.shortByNeedBy)} ${m.unit} short on ${dayName(m.needBy)}. ${last ? `Now promised for ${dayName(last.date)}.` : "Nothing is promised."}`,
+          source: last ? `Supplier promise, recorded ${last.recordedAt.slice(11, 16)} on ${dayName(last.recordedAt.slice(0, 10))}` : "Material requirement",
+          evidence: last ? { type: "material_event", id: last.id } : { type: "requirement", id: m.id },
+        };
+      }),
+    });
+  }
+
+  const behind = stages.flatMap((st) => {
+    const p = planOf(st.stage);
+    const planned = p.plannedStart > yesterday ? 0 : Math.min(p.targetQty, p.dailyPlan * workingDaysThrough(p.plannedStart, yesterday));
+    if (!planned || st.good >= planned * (1 - BEHIND_LIMIT) || st.good >= p.targetQty) return [];
+    const last = reports.filter((r) => r.stage === st.stage).sort((a, b) => b.reportDate.localeCompare(a.reportDate));
+    const lastDay = last.filter((r) => r.reportDate === last[0]?.reportDate);
+    /* With several lines, name the one furthest behind its share. */
+    const share = p.dailyPlan / Math.max(1, lastDay.length);
+    const slow = [...lastDay].sort((a, b) => a.good - b.good)[0];
+    const line = lastDay.length > 1 && slow && slow.good < share * 0.9 ? ` ${rows.lines.find((l) => l.id === slow.lineId)?.name} made ${num(slow.good)} of ${num(Math.round(share))} on ${dayName(slow.reportDate)}.` : "";
+    return [{
+      text: `${st.stage[0].toUpperCase()}${st.stage.slice(1)} is ${Math.round((1 - st.good / planned) * 100)}% behind plan: ${num(st.good)} of ${num(planned)} planned by ${dayName(yesterday)}.${line}`,
+      source: slow ? `Floor report ${slow.reportedAt.slice(11, 16)} on ${dayName(slow.reportedAt.slice(0, 10))}` : "Production plan",
+      evidence: { type: "production_report" as const, id: slow?.id ?? "" },
+    }];
+  });
+  if (behind.length) risks.push({ rule: "BEHIND_PLAN", title: "Production is behind plan", owner: "operator", reasons: behind });
+
+  const stale = stages.flatMap((st) => {
+    const last = reports.filter((r) => r.stage === st.stage).map((r) => r.reportDate).sort().at(-1);
+    if (st.good <= 0 || st.good >= st.target || !last || last >= yesterday) return [];
+    return [{ text: `No ${st.stage} report since ${dayName(last)}.`, source: "Floor reports", evidence: { type: "production_report" as const, id: "" } }];
+  });
+  if (stale.length) risks.push({ rule: "STALE_REPORT", title: "A floor report is overdue", owner: "operator", reasons: stale });
+
+  const slipDays = likely && likely > order.exFactoryDate ? workingDaysThrough(order.exFactoryDate, likely) - 1 : 0;
+  const missesVessel = !likely || likely > order.shipCutoff;
+  if (!likely || slipDays > 0) {
+    risks.push({
+      rule: "DELIVERY_SLIP",
+      title: missesVessel ? "The booked vessel will be missed" : "Ex-factory date will slip",
+      owner: "manager",
+      reasons: [{
+        text: likely
+          ? `Projected ex-factory ${dayName(likely)}, ${slipDays} working ${slipDays === 1 ? "day" : "days"} after the agreed ${dayName(order.exFactoryDate)}.${missesVessel ? ` The vessel cut-off is ${dayName(order.shipCutoff)}.` : ""}`
+          : "No date can be projected: nothing covers the missing material.",
+        source: "Estimated from stage rates and material dates",
+        evidence: { type: "projection", id: order.id },
+      }],
+    });
+  }
+
+  const severity: Severity = missesVessel ? "at_risk" : risks.length ? "watch" : "on_track";
+  const assumptions = [
+    `Sewing keeps its last three days' average, ${num(Math.round(rates.sewing))} a day.`,
+    "Cutting, finishing and packing run at their planned daily rates.",
+    ...(waiting.length && fabricEta ? [`Missing material arrives ${dayName(fabricEta)} and passes inspection the next working day.`] : []),
+    "Fridays and 16 Dec are off.",
+  ];
+  return { stages, materials, risks, severity, slipDays, projected: { likely, best, worst }, input, assumptions, fabricPieces };
+}
+export type Health = ReturnType<typeof assess>;

@@ -1,0 +1,87 @@
+import { expect, test } from "vitest";
+import { buildSeed } from "../db/scenario.js";
+import { draftEmail, emailText } from "./email.js";
+import { assess } from "./health.js";
+import { buildOptions } from "./options.js";
+import { checkReport } from "./report.js";
+import type { Rows } from "./rows.js";
+
+const TODAY = "2026-12-21";
+const story = () => {
+  const rows = buildSeed();
+  return { rows, order: rows.orders.find((o) => o.id === "po-2048")! };
+};
+const slip = (rows: Rows, date: string) =>
+  rows.materialEvents.push({ id: `slip-${date}`, requirementId: "mat-po-2048-olive", kind: "commitment", qty: 4000, date, state: "confirmed", sourceType: "phone", recordedAt: `${TODAY}T09:43:00+06:00`, supersedesId: "mat-po-2048-olive-eta" });
+const condition = (rows: Rows, kind: "lc_partial_shipment" | "packing_split", state: "confirmed" | "not_allowed") =>
+  rows.conditions.push({ id: `c-${kind}`, orderId: "po-2048", kind, state, recordedBy: "nadia", recordedAt: `${TODAY}T10:00:00+06:00` });
+const confirm = (rows: Rows) =>
+  [["Olive", 6250], ["Navy", 5750], ["Black", 3500]].forEach(([colour, qty]) =>
+    rows.dispatchConfirmations.push({ id: `d-${colour}`, orderId: "po-2048", colour: colour as string, qty: qty as number, confirmedBy: "jahid", confirmedAt: `${TODAY}T10:05:00+06:00` }),
+  );
+const options = (rows: Rows) => {
+  const order = rows.orders.find((o) => o.id === "po-2048")!;
+  const result = buildOptions(rows, order, assess(rows, order, TODAY), TODAY);
+  return { ...result, of: (id: string) => result.options.find((o) => o.id === id)! };
+};
+
+test("before the slip PO-2048 is on Watch and needs no decision", () => {
+  const { rows, order } = story();
+  const health = assess(rows, order, TODAY);
+  expect([health.severity, health.projected.likely]).toEqual(["watch", "2026-12-27"]);
+  expect(buildOptions(rows, order, health, TODAY).needed).toBe(false);
+});
+
+test("a later fabric date never brings the projected date earlier", () => {
+  const dates = ["2026-12-22", "2026-12-24", "2026-12-28", "2027-01-04"].map((date) => {
+    const { rows, order } = story();
+    slip(rows, date);
+    return assess(rows, order, TODAY).projected.likely!;
+  });
+  expect(dates).toEqual([...dates].sort());
+});
+
+test("the four options match hand calculations", () => {
+  const { rows } = story();
+  slip(rows, "2026-12-28");
+  confirm(rows);
+  condition(rows, "lc_partial_shipment", "confirmed");
+  condition(rows, "packing_split", "confirmed");
+  const o = options(rows);
+  expect(o.of("overtime").status).toBe("not_possible");
+  expect(o.of("air").addedCost).toBe(18000 * 0.8 * 4);
+  expect(o.of("split").departures.map((d) => d.qty)).toEqual([15500, 2500]);
+  expect([o.of("split").addedCost, o.of("split").status]).toEqual([8000, "to_propose"]);
+  expect(o.of("next_vessel").breakEven.map((b) => [b.against, Number(b.pct.toFixed(1))])).toEqual([["air", 26.7], ["split", 3.7]]);
+  expect(o.lowestCost).toEqual(["split"]);
+});
+
+test("a split cannot be chosen without the floor and the conditions, and a refusal rules it out", () => {
+  const { rows } = story();
+  slip(rows, "2026-12-28");
+  expect([options(rows).of("split").status, options(rows).of("split").estimate]).toEqual(["conditional", true]);
+  condition(rows, "lc_partial_shipment", "not_allowed");
+  expect(options(rows).of("split").status).toBe("not_possible");
+});
+
+test("a typo is blocked, an unusual figure needs a reason, and a second entry is a correction", () => {
+  const { rows, order } = story();
+  const draft = { stage: "packing" as const, lineId: "dhk3-packing", reportDate: TODAY, good: 18500, reject: 0, rework: 0, downtimeMin: 0 };
+  expect(checkReport(rows, order, draft, TODAY).errors[0]).toMatch(/above the order's 18,000/);
+  expect(checkReport(rows, order, { ...draft, good: 1850 }, TODAY)).toMatchObject({ errors: [], warnings: [], duplicate: null });
+  const line7 = { ...draft, stage: "sewing" as const, lineId: "dhk3-L7", reportDate: "2026-12-20", good: 1400 };
+  const checked = checkReport(rows, order, line7, TODAY);
+  expect(checked.warnings[0]).toMatch(/times the recent average/);
+  expect(checked.duplicate).not.toBeNull();
+});
+
+test("the buyer email never carries a cost, a rate or FOB, and is a request until the buyer agrees", () => {
+  const { rows, order } = story();
+  slip(rows, "2026-12-28");
+  confirm(rows);
+  const split = options(rows).of("split");
+  const email = draftEmail({ order, buyer: "Northgate Apparel", sender: "Nadia", option: "split", departures: split.departures, buyerAgreed: false });
+  expect(email.kind).toBe("request");
+  expect(emailText(email)).not.toMatch(/\$|FOB|rate|cost|8,000|57,600/i);
+  expect(email.opening).not.toMatch(/\d/);
+});

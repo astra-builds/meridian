@@ -20,3 +20,10 @@ export function addWorkingDays(date: string, n: number) {
   }
   return d;
 }
+
+/** Working days d with from <= d <= to. */
+export function workingDaysThrough(from: string, to: string) {
+  let n = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) if (isWorkingDay(d)) n++;
+  return n;
+}

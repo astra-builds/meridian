@@ -1,6 +1,6 @@
 import { current } from "./history.js";
 
-type MaterialEvent = { id: string; kind: "receipt" | "commitment"; qty: number; date: string; state: "reported" | "confirmed" | "superseded"; supersedesId: string | null };
+type MaterialEvent = { id: string; kind: "receipt" | "commitment"; qty: number; date: string; state: "reported" | "confirmed" | "superseded"; supersedesId?: string | null };
 
 /** Received stock and confirmed promises are counted apart (invariant 2).
     A promise counts toward coverage only if it is due by the need-by date. */
