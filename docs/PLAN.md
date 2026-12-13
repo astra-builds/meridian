@@ -110,6 +110,8 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 
 **Cut order:** overtime option; then split becomes estimate-only; then AI explanation. No stretch features. Without industry confirmation by 18 Dec, split leaves the headline.
 
+**Order of work (13 Dec):** the screens were built first, on the seed rows in the browser (`src/app/store.ts`). Each write function there becomes one API call, and the calculations in `server/domain/` move behind it unchanged.
+
 ## Demo (8 min)
 Problem (0:45) · Today (1:00) · floor entry with the 18,500 typo (1:30) · supplier promise slips (1:00) · why, four options, labels, conditions (2:00) · explain, choose, draft, approve (1:15) · fabric arrives; AI off (0:30).
 

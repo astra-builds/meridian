@@ -5,29 +5,29 @@ const LAYERS = [
   {
     name: "Rules",
     verb: "Calculates",
-    q: "Does PO-2048 have enough fabric to keep cutting?",
-    a: "No: 4,000 m still to arrive. Code does this arithmetic, so no model is involved. Same inputs, same answer, every time.",
-    does: ["Quantities and balances", "Dates and deadlines", "Capacity and pace"],
+    q: "Will PO-2048 make its vessel?",
+    a: "No: 4,000 m of olive is still to come. Code projects the date from stage rates and material dates. Same records, same answer, every time.",
+    does: ["Quantities and balances", "Dates and projections", "Risks with evidence"],
   },
   {
-    name: "Decision models",
-    verb: "Weighs",
-    q: "Which order is this message about?",
-    a: "A small model picks a category and one PO from the candidates code has already narrowed. If it refuses or is unsure, the rules-only fallback takes over.",
-    does: ["Classify each message", "Match it to an order", "Fall back when unsure"],
+    name: "Options",
+    verb: "Compares",
+    q: "What does each way out cost?",
+    a: "Overtime, air, a split or the next vessel, each against the booked shipment. Still code: every figure opens to its inputs, and a missing condition blocks the option.",
+    does: ["Added freight and overtime", "Break-even discount", "Conditions to meet"],
   },
   {
     name: "Generative AI",
-    verb: "Explains",
-    q: "Explain why PO-2048 is at risk, for tomorrow’s buyer call.",
-    a: "Drafts a plain-language account from confirmed facts. It explains and summarises. It does not do the arithmetic, and the whole loop still runs with it switched off.",
-    does: ["Summaries and briefings", "Draft messages", "Plain-language answers"],
+    verb: "Phrases",
+    q: "What do we gain and give up with a split?",
+    a: "A language model words the trade-offs and the opening of the buyer email. It gets no figures to change, and the whole loop runs with it switched off.",
+    does: ["Explain trade-offs", "Draft the email opening", "Fall back to a template"],
   },
   {
     name: "Human",
     verb: "Decides",
-    q: "Overtime on Lines 5 to 8 for PO-2048? About $1,600.",
-    a: "Consequential actions wait for a person. Meridian prepares the options with their cost and effect. A person approves one.",
+    q: "Split PO-2048? About $8,000 of extra freight.",
+    a: "The manager approves the option and the merchandiser approves the email. Nothing is sent by Meridian.",
     does: ["Approve or decline", "Own the trade-off", "Stay accountable"],
   },
 ];
@@ -64,17 +64,13 @@ function Glyph({ i, on }: { i: number; on: boolean }) {
     );
   }
   if (i === 1) {
-    const pts = Array.from({ length: 46 }).map((_, k) => {
-      const a = (k * 137.5 * Math.PI) / 180;
-      const r = 6 + ((k * 53) % 70);
-      return { x: 100 + Math.cos(a) * r * 1.25, y: 50 + Math.sin(a) * r * 0.62, hot: k % 9 === 0 };
-    });
+    /* four options side by side, the one with the least added freight lit */
     return (
       <svg viewBox="0 0 200 120" className="h-full w-full">
-        {pts.map((p, k) => (
-          <motion.circle key={k} r={p.hot ? 3.2 : 1.8} animate={{ cx: p.x, cy: p.y, fill: p.hot && on ? amber : on ? "rgba(241,236,225,0.7)" : dim }} transition={{ duration: 0.6, delay: k * 0.008 }} />
+        {[24, 92, 34, 12].map((h, k) => (
+          <motion.rect key={k} x={28 + k * 40} width="24" y={104 - h} height={h} fill={on && k === 2 ? amber : "none"} stroke={on && k === 2 ? amber : dim} strokeWidth="1" strokeDasharray={k === 3 ? "3 3" : undefined} initial={false} animate={{ scaleY: on ? 1 : 0.55 }} style={{ originY: 1 }} transition={{ duration: 0.7, delay: on ? k * 0.12 : 0 }} />
         ))}
-        {on && pts.filter((p) => p.hot).map((p, k) => <motion.circle key={"r" + k} cx={p.x} cy={p.y} fill="none" stroke={amber} strokeWidth="1" initial={{ r: 3, opacity: 0.9 }} animate={{ r: 11, opacity: 0 }} transition={{ duration: 1.6, repeat: Infinity, delay: k * 0.2 }} />)}
+        <path d="M20 104H188" stroke={dim} />
       </svg>
     );
   }
@@ -120,7 +116,7 @@ export default function Intelligence() {
             The simplest intelligence <em className="text-amber">that is right.</em>
           </h2>
           <p className="max-w-sm text-[1.05rem] leading-relaxed text-ivory/65">
-            Each question goes to the simplest layer that can answer it: code first, then a small model, then a language model. People make the decisions.
+            Code calculates and compares. A language model only puts it into words. People make the decisions.
           </p>
         </div>
 
@@ -181,7 +177,7 @@ export default function Intelligence() {
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           {[
             ["Arithmetic stays in code.", "Totals, dates and balances are computed, so the same inputs give the same answer."],
-            ["Models answer narrow questions.", "They never change data on their own."],
+            ["The model only phrases.", "No figure, ranking or commitment comes from it."],
             ["People keep the final say.", "Every consequential action waits for approval."],
           ].map(([a, b]) => (
             <div key={a} className="border-t border-amber/60 pt-4">

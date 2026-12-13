@@ -2,24 +2,23 @@
 
 Meridian is an order-risk and decision desk for garment manufacturing. From floor reports, supplier promises and fabric arrivals it shows which orders are at risk and why, compares what each way out costs, and leaves the decision to a person.
 
-This repository holds the frontend mockup we submit for Aethermind 2026, Round 1. It has two parts: a scrolling story that follows one order (PO-2048), and a clickable Command Center. The mockup runs in the browser on sample data. The working product (API, database, rules and AI) is being built in this repository during the build window that opened on 11 December 2026 at 12:00.
+This repository holds two things: a scrolling story that follows one order (PO-2048), and the product at `/app`, being built during the window that opened on 11 December 2026 at 12:00. The product screens currently run on the seeded scenario inside the browser, using the same calculation code the API will use; the screens do not call the API yet.
 
-Live mockup: https://meridian-bay-seven.vercel.app
-
-The mockup shows the Round 1 concept. Its supplier messages and buyer view are not part of the product being built.
+Live mockup from Round 1: https://meridian-bay-seven.vercel.app (the earlier concept, with supplier messages and a buyer view that are no longer part of the product).
 
 ## Try the demo
 
-Open the site and scroll, or go straight to the Command Center at `/#command`.
+Open `/app`. Everything starts on Monday 21 December 2026 at 09:41.
 
-The scenario: on Monday 14 December at 09:41, Rashid at Alba Fabrics writes "Sir, remaining fabric Thursday." That moves the last 4,000 m of shell fabric for PO-2048 from Tuesday to Thursday.
+1. As **Operator**, on Floor entry, type 18500 good pieces for Packing: it is blocked. Enter 1850 and save.
+2. As **Merchandiser**, open Materials, pick the olive twill for PO-2048 and record that Alba now promises it for 28 December. PO-2048 turns At risk with a projected slip of six working days.
+3. Open PO-2048: the reasons, then four options against the booked vessel. Confirm the two packing and letter-of-credit conditions.
+4. As **Operator**, on the same order, confirm the quantity ready by the cut-off (6250, 5750, 3500).
+5. As **Manager**, approve the split shipment as a proposal to the buyer.
+6. As **Merchandiser**, approve the buyer email and copy it.
+7. As **Operator**, record that the 4,000 m arrived. The risk clears and the decision is marked as no longer needed.
 
-1. As **Merchandiser**, the Overview opens on what needs you today, most urgent first. Open the Inbox, press **Read with Meridian**, check the proposal and confirm it. PO-2048 turns At risk, with three reasons and a projected slip of four days, marked Estimated.
-2. Open PO-2048, choose a mitigation option (overtime, split shipment or extension request) and send it to the manager. The Orders list filters by status, searches by PO, buyer or style, and shows days left to each ex-factory date.
-3. Switch to **Manager**, where the approval now heads the list, and approve it. The order shows who approved it and when, then "Executed (simulated)".
-4. Switch to **Buyer** to see what Northgate Apparel sees: its own orders and the approved update, without internal notes or costs.
-
-**Reset to 09:41** in the sidebar starts the scenario again.
+**Reset to 09:41** in the sidebar starts again.
 
 ## Run it locally
 
@@ -32,10 +31,10 @@ npm run dev
 
 ## What is simulated
 
-- All orders, messages and figures are sample data in `src/data.ts`, anchored to a demo clock of Mon 14 Dec 2026, 09:41, Dhaka. The clock moves on two minutes with each decision.
-- **Read with Meridian** shows a prepared proposal. No model runs in this mockup.
-- Approvals change state in the browser only. "Executed (simulated)" sends nothing to anyone.
-- Each persona's view is filtered in `src/scenario.ts`. In the product this filtering belongs in the API query and the data returned to each role. The UI only mirrors it.
+- All orders and figures are invented: the scenario is in `server/db/scenario.ts`. Freight rates, weights and prices are illustrative, and the overtime cap still has to be checked against the Labour Act.
+- Identity is a persona switcher, not a login. Permissions are applied in the code that will sit behind the API.
+- No model is connected yet. The trade-off text and the email opening are templates, and are labelled as such.
+- Meridian sends nothing. An approved email is copied into the merchandiser's own mail client.
 
 ## AI use
 
@@ -49,7 +48,7 @@ We list every AI tool used for this submission, as rule 7.2 asks.
 
 ## Open-source tools
 
-React, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
+React, React Router, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
 
 ## Photo credits
 

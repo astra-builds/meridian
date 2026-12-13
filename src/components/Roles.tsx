@@ -2,23 +2,22 @@ import { useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
 
 const ROLES = [
-  { name: "Manager", q: "Where is the business exposed?", sees: "Exposure, delivery performance, capacity." },
-  { name: "Merchandiser", q: "What is waiting on me?", sees: "Replies, supplier changes, shortages." },
-  { name: "Supervisor", q: "What needs attention on the floor?", sees: "Pace, loading, quality, cutting." },
-  { name: "Buyer", q: "Will my order arrive when promised?", sees: "Dates, approvals, inspections." },
+  { name: "Manager", q: "Where is the business exposed?", sees: "Orders at risk, options and their cost." },
+  { name: "Merchandiser", q: "What is waiting on me?", sees: "Supplier promises, conditions, buyer emails." },
+  { name: "Operator", q: "What did the floor make?", sees: "Line output, arrivals, ready quantities. No money." },
 ];
 
 const LABELS: Record<string, string> = {
   risk: "Orders at risk",
-  cost: "Cost exposure",
+  cost: "Added freight",
   ship: "Shipments",
-  capacity: "Capacity",
+  capacity: "Factories",
   orders: "Orders",
   pace: "Line pace",
   approvals: "Approvals",
   fabric: "Material",
-  eta: "Supplier ETA",
-  quality: "Quality",
+  eta: "Supplier promise",
+  quality: "Floor reports",
 };
 
 type Sz = "l" | "m" | "s";
@@ -27,52 +26,40 @@ type Cell = [Sz, string, string, ("risk" | "warn")?, string?];
 
 const VIEW: Record<string, Cell>[] = [
   {
-    risk: ["l", "1", "order at risk · 2 on watch", "risk"],
-    cost: ["m", "$12.6k", "possible late-delivery discount on PO-2048 · Estimated"],
-    ship: ["m", "1", "shipment projected to miss its cut-off", "risk"],
-    capacity: ["m", "87%", "Unit 3 loaded this week"],
+    risk: ["l", "1", "order at risk · 1 on watch", "risk"],
+    cost: ["m", "$8k", "to split PO-2048, against $57.6k to air it all · Estimated", undefined],
+    ship: ["m", "1", "booked vessel projected to be missed", "risk"],
+    approvals: ["m", "1", "option waiting for you", "warn"],
     orders: ["s", "20", "in flight"],
-    pace: ["s", "96%", "average output vs plan"],
-    approvals: ["s", "1", "decision waiting"],
-    fabric: ["s", "2", "shortages"],
-    eta: ["s", "1", "ETA moved today"],
-    quality: ["s", "98.2%", "first-pass rate"],
+    pace: ["s", "74%", "Line 7"],
+    capacity: ["s", "4", "factories"],
+    fabric: ["s", "1", "shortage"],
+    eta: ["s", "1", "moved today"],
+    quality: ["s", "0", "overdue"],
   },
   {
-    approvals: ["l", "1", "buyer reply waiting · 26 h", "warn"],
-    eta: ["m", "1", "supplier ETA moved today", "risk"],
-    fabric: ["m", "2", "shortages · PO-2048, PO-2066", "risk"],
-    ship: ["m", "2", "bookings to confirm this week"],
-    orders: ["s", "20", "my orders"],
+    approvals: ["l", "1", "buyer email to approve", "warn"],
+    eta: ["m", "1", "supplier promise moved today", "risk"],
+    fabric: ["m", "4,000 m", "olive twill short on PO-2048", "risk"],
+    ship: ["m", "1", "shipment to split or move"],
+    orders: ["s", "16", "my orders"],
     risk: ["s", "1", "at risk"],
     pace: ["s", "74%", "Line 7"],
-    cost: ["s", "$12.6k", "exposure"],
-    capacity: ["s", "87%", "Unit 3"],
-    quality: ["s", "1", "lot on hold"],
+    cost: ["s", "$8k", "if split"],
+    capacity: ["s", "3", "conditions", undefined, "To check"],
+    quality: ["s", "0", "overdue"],
   },
   {
-    pace: ["l", "74%", "Line 7 · of plan, third day", "risk"],
-    fabric: ["m", "Tue", "cutting stops on PO-2048", "risk"],
-    capacity: ["m", "91%", "Unit 3 loaded"],
-    quality: ["m", "AQL 2.5", "1 lot on hold", "warn"],
-    orders: ["s", "6", "on the floor"],
+    pace: ["l", "74%", "Line 7 · of plan, on 20 Dec", "risk"],
+    fabric: ["m", "4,000 m", "still to arrive on PO-2048", "risk"],
+    capacity: ["m", "15,500", "jackets the fabric in hand could make", undefined, "Could be made"],
+    quality: ["m", "1", "daily sheet, entered once"],
+    orders: ["s", "7", "on the floor"],
     risk: ["s", "1", "at risk"],
-    eta: ["s", "Thu", "fabric ETA"],
-    approvals: ["s", "0", "waiting on you", undefined, "Requests"],
-    ship: ["s", "19 Dec", "next ex-factory"],
-    cost: ["s", "0 h", "booked this week", undefined, "Overtime"],
-  },
-  {
-    ship: ["l", "24 Dec", "PO-2048 sails · ETD as booked"],
-    orders: ["m", "6", "orders with this factory group"],
-    approvals: ["m", "2", "samples awaiting your approval", "warn"],
-    quality: ["m", "AQL 2.5", "inspection level agreed"],
-    risk: ["s", "0", "new today", undefined, "Updates"],
-    eta: ["s", "All", "approved", undefined, "Lab dips"],
-    pace: ["s", "72%", "PO-2048 sewn", undefined, "Sewing"],
-    fabric: ["s", "OK", "trims in house", undefined, "Trims"],
-    cost: ["s", "FOB", "Chattogram", undefined, "Terms"],
-    capacity: ["s", "Unit 3", "Dhaka", undefined, "Factory"],
+    eta: ["s", "28 Dec", "olive due"],
+    approvals: ["s", "1", "to confirm", undefined, "Ready qty"],
+    ship: ["s", "29 Dec", "cut-off"],
+    cost: ["s", "0", "shown to the floor", undefined, "Money"],
   },
 ];
 
@@ -110,7 +97,7 @@ export default function Roles() {
   const [role, setRole] = useState(0);
 
   useMotionValueEvent(p, "change", (v) => {
-    const r = Math.min(3, Math.max(0, Math.floor(v * 4.0001)));
+    const r = Math.min(ROLES.length - 1, Math.max(0, Math.floor(v * ROLES.length + 0.0001)));
     setRole((o) => (o === r ? o : r));
   });
 
@@ -119,7 +106,7 @@ export default function Roles() {
     if (!el) return;
     const top = el.getBoundingClientRect().top + window.scrollY;
     const range = el.offsetHeight - window.innerHeight;
-    window.scrollTo({ top: top + range * ((i + 0.5) / 4), behavior: "smooth" });
+    window.scrollTo({ top: top + range * ((i + 0.5) / ROLES.length), behavior: "smooth" });
   };
 
   const view = VIEW[role];
@@ -129,7 +116,7 @@ export default function Roles() {
   });
 
   return (
-    <section id="people" data-theme="light" ref={ref} className="relative h-[420vh] bg-ivory">
+    <section id="people" data-theme="light" ref={ref} className="relative h-[320vh] bg-ivory">
       <div className="sticky top-0 flex h-[100svh] flex-col overflow-hidden px-5 pb-6 pt-16 md:px-8 md:pb-10 md:pt-20">
         <div className="weave-light pointer-events-none absolute inset-0 opacity-70" />
         <div className="relative mx-auto flex w-full max-w-[1320px] flex-1 flex-col lg:grid lg:grid-cols-[0.8fr_1.4fr] lg:gap-14">
