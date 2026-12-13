@@ -145,7 +145,8 @@ Each phase's items and Done line are in `docs/PLAN.md`.
 - After any change that touches a demo beat, run the demo script in `docs/PLAN.md` from a reset.
 - The story page (`src/components/*`) gets copy, date and routing changes only.
 - Reach for the existing primitives (panels, `Chip`, `useStatusColor`, theme tokens) before writing new ones. Add a dependency only with a one-line reason in the commit message.
-- Before calling work done, typecheck (`npx tsc --noEmit`), test, and build.
+- Before calling work done, run `npm run check`. After a change to a screen or the API, also run `npm run e2e` (browser tests against the production build, with accessibility rules on every screen). GitHub runs both on every push.
+- Before a deploy with a new migration, run `npm run db:migrate:remote`. `db:remote` reloads the sample and refuses on a company's own records.
 - Commits go on a branch per phase or feature and reach `main` by PR. Keys and the SQLite file stay out of git.
 
 ## Agent skills

@@ -29,7 +29,7 @@ npm install
 npm run dev
 ```
 
-This starts the site on http://localhost:5173 and the API on port 8787, creating `data/meridian.db` on first run. `npm run check` runs the typecheck, the tests and the production build. `npm run demo` serves the built site and the API from one process, with no network needed.
+This starts the site on http://localhost:5173 and the API on port 8787, creating `data/meridian.db` on first run. `npm run check` runs the typecheck, the tests and the production build; `npm run e2e` runs the browser tests, including accessibility rules on every screen. `npm run demo` serves the built site and the API from one process, with no network needed.
 
 The demo's steps have saved model answers, so they work with no key and no network (`npm run ai:warm` renews them). To use a model live for the two AI tasks, copy `.env.example` to `.env.local` and fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible endpoint). Without them the app uses templates.
 
@@ -67,7 +67,7 @@ We list every AI tool used for this submission, as rule 7.2 asks.
 
 ## Open-source tools
 
-React, React Router, TanStack Query, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
+React, React Router, TanStack Query, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, Playwright, axe-core, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
 
 ## Photo credits
 
