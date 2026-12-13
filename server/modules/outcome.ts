@@ -13,11 +13,13 @@ export type OrderWrite = {
   removedMaterials: string[];
 };
 export type Change = {
-  insert: Partial<Pick<Rows, "productionReports" | "materialEvents" | "figures" | "conditions" | "dispatchConfirmations" | "actions" | "events">>;
+  insert: Partial<Pick<Rows, "productionReports" | "materialEvents" | "figures" | "conditions" | "dispatchConfirmations" | "departures" | "actions" | "events">>;
   rejectActions: string[];
+  /** A decision that has been carried out, and when. */
+  executeAction?: { id: string; at: string };
   order?: OrderWrite;
   /** Rows of the company's own lists, added or renamed. */
-  setup?: Partial<Pick<Rows, "buyers" | "suppliers" | "factories" | "lines" | "personas">>;
+  setup?: Partial<Pick<Rows, "buyers" | "suppliers" | "factories" | "lines" | "personas" | "holidays">>;
   remove?: { kind: SetupKind; id: string };
 };
 export type Failure = { status: 400 | 403 | 404 | 409; error: string };

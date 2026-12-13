@@ -1,7 +1,7 @@
 /* Every write the product can make, as one checked contract. The server parses
    requests with it and the browser is typed by it. */
 import { z } from "zod";
-import { CONDITION_KINDS, CONDITION_STATES, FIGURE_NAMES, ROLES, STAGE_KEYS, SUPPLIER_KINDS } from "./enums.js";
+import { CONDITION_KINDS, CONDITION_STATES, FIGURE_NAMES, ROLES, SHIP_MODES, STAGE_KEYS, SUPPLIER_KINDS } from "./enums.js";
 
 const po = z.string().max(20);
 const id = z.string().max(120);
@@ -41,6 +41,9 @@ export const OrderForm = z.strictObject({
     vessel: name,
     cutoff: date,
     etd: date,
+    /* Set when an agreed plan is booked, and carried through an edit unchanged. */
+    mode: z.enum(SHIP_MODES),
+    rest: z.strictObject({ qty: z.number().int().min(1), by: date }).nullable(),
     next: z.strictObject({ vessel: name, cutoff: date, etd: date }).nullable(),
   }),
 });
@@ -52,10 +55,11 @@ export const SetupRecord = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("supplier"), id: id.nullable(), name, supplies: z.enum(SUPPLIER_KINDS) }),
   z.strictObject({ kind: z.literal("factory"), id: id.nullable(), name, sewingLines: z.number().int().min(0).max(60) }),
   z.strictObject({ kind: z.literal("line"), id: id.nullable(), name, factoryId: id, stage: z.enum(STAGE_KEYS) }),
+  z.strictObject({ kind: z.literal("holiday"), id: id.nullable(), name, date }),
   z.strictObject({ kind: z.literal("person"), id: id.nullable(), name, role: z.enum(ROLES), factoryId: id.nullable() }),
 ]);
 export type SetupRecord = z.infer<typeof SetupRecord>;
-export const SETUP_KINDS = ["buyer", "supplier", "factory", "line", "person"] as const;
+export const SETUP_KINDS = ["buyer", "supplier", "factory", "line", "person", "holiday"] as const;
 
 export const ReportDraft = z.strictObject({ stage: z.enum(STAGE_KEYS), lineId: id, reportDate: date, good: z.number(), reject: z.number(), rework: z.number(), downtimeMin: z.number() });
 
@@ -72,6 +76,10 @@ export const Command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("decision"), po, option: z.enum(["overtime", "air", "split", "next_vessel"]) }),
   /* seen is the text the person read; the server composes its own and both must match. */
   z.strictObject({ type: z.literal("email"), po, opening: z.string().max(700).nullable(), seen: z.string().max(4000) }),
+  /* The buyer's answer. Agreed books the approved plan; refused sends the order back to the manager. */
+  z.strictObject({ type: z.literal("settle"), po, agreed: z.boolean(), date: date.nullable(), note: text }),
+  z.strictObject({ type: z.literal("ship"), po, qty: count.min(1), mode: z.enum(SHIP_MODES), date, final: z.boolean(), note: text }),
+  z.strictObject({ type: z.literal("undo_ship"), po, departureId: id, reason: text }),
   z.strictObject({ type: z.literal("order_create"), order: OrderForm }),
   /* was is the form as it was opened, so an edit cannot undo someone else's. */
   z.strictObject({ type: z.literal("order_edit"), po, order: OrderForm, was: z.unknown() }),

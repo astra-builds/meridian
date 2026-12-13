@@ -8,6 +8,7 @@ export type Rows = {
   suppliers: Row<typeof s.suppliers>[];
   factories: Row<typeof s.factories>[];
   lines: Row<typeof s.lines>[];
+  holidays: Row<typeof s.holidays>[];
   personas: Row<typeof s.personas>[];
   orders: Row<typeof s.orders>[];
   orderStages: Row<typeof s.orderStages>[];
@@ -19,6 +20,7 @@ export type Rows = {
   conditions: Row<typeof s.conditions>[];
   dispatchConfirmations: Row<typeof s.dispatchConfirmations>[];
   shipments: Row<typeof s.shipments>[];
+  departures: Row<typeof s.departures>[];
   events: Row<typeof s.events>[];
   actions: Row<typeof s.actions>[];
   settings: Row<typeof s.settings>[];

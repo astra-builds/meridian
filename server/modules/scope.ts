@@ -4,7 +4,7 @@ import { canSeeOrder, type Persona } from "../domain/permissions.js";
 import type { Rows } from "../domain/rows.js";
 
 const MONEY = new Set(["fob_per_piece", "air_rate_per_kg", "sea_rate_per_kg", "overtime_cost_per_line_hour"]);
-const HIDDEN_FROM_FLOOR = new Set(["rate", "decision", "email", "condition"]);
+const HIDDEN_FROM_FLOOR = new Set(["rate", "decision", "email", "condition", "reply"]);
 
 export function scopeRows(rows: Rows, persona: Persona): Rows {
   const floor = persona.role === "operator";
@@ -28,6 +28,7 @@ export function scopeRows(rows: Rows, persona: Persona): Rows {
     conditions: floor ? [] : mine(rows.conditions),
     dispatchConfirmations: mine(rows.dispatchConfirmations),
     shipments: mine(rows.shipments),
+    departures: mine(rows.departures),
     events: mine(rows.events).filter((e) => !(floor && HIDDEN_FROM_FLOOR.has(e.type))),
     actions: floor ? [] : mine(rows.actions),
     settings: [],

@@ -1,10 +1,11 @@
 /* Rules about the projection itself, with made-up numbers and no seed. */
 import { expect, test } from "vitest";
-import { addDays } from "./calendar.js";
+import { addDays, makeCalendar } from "./calendar.js";
 import { projectFinish, type ProjectionInput } from "./projection.js";
 
 const from = (d: string) => ({ cutting: d, sewing: d, finishing: d, packing: d });
 const base: ProjectionInput = {
+  calendar: makeCalendar(["2026-12-16"]),
   today: "2026-12-21",
   starts: from("2026-12-21"),
   remaining: { cutting: 500, sewing: 800, finishing: 900, packing: 1000 },

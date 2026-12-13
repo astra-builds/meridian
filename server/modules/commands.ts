@@ -8,11 +8,13 @@ import { decisionOf, buyerAgreed, inputsChanged, type DecisionEffect } from "../
 import { draftEmail, emailText, templateOpening } from "../domain/email.js";
 import { assess, materialsOf } from "../domain/health.js";
 import { current } from "../domain/history.js";
-import { CONDITION_LABELS, LEGAL_MAX_HOURS, OPTION_TITLES, buildOptions, inputsOf, packableByCutoff, snapshot } from "../domain/options.js";
+import { CONDITION_LABELS, LEGAL_MAX_HOURS, buildOptions, inputsOf, packableByCutoff, snapshot } from "../domain/options.js";
 import { can, canSeeOrder, type Permission, type Persona } from "../domain/permissions.js";
 import { proseProblem } from "../domain/prose.js";
 import { checkReport } from "../domain/report.js";
 import type { Rows } from "../domain/rows.js";
+import { shippingOf } from "../domain/shipping.js";
+import { settle, ship, undoShip } from "./fulfil.js";
 import { saveOrder } from "./orderEntry.js";
 import { fail, type Change, type Context, type Outcome } from "./outcome.js";
 import { removeSetup, saveSetup } from "./setup.js";
@@ -34,9 +36,11 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
 
   const permission: Permission = {
     report: "report", promise: "promise", arrival: "arrival", correct_arrival: "arrival", reject: "decide", figure: "rates", condition: "conditions", ready: "confirm_ready",
-    decision: persona.role === "manager" ? "decide" : "suggest", email: "approve_email",
+    decision: persona.role === "manager" ? "decide" : "suggest", email: "approve_email", settle: "settle", ship: "ship", undo_ship: "ship",
   }[command.type] as Permission;
   if (!can(persona, permission, order)) return fail("Your role cannot do this on this order.", 403);
+
+  if (command.type !== "undo_ship" && shippingOf(rows, order).closed) return fail("This order has shipped and is closed.", 409);
 
   const change: Change = { insert: {}, rejectActions: [] };
   const event = (type: string, summary: string, sourceType: string, sourceId: string) => {
@@ -46,6 +50,12 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
   const materialName = (colour: string | null | undefined, item: string) => `${colour ? `${colour.toLowerCase()} ` : ""}${item.toLowerCase()}`;
 
   switch (command.type) {
+    case "settle":
+      return settle(rows, persona, order, command, context);
+    case "ship":
+      return ship(rows, persona, order, command, context);
+    case "undo_ship":
+      return undoShip(rows, persona, order, command, context);
     case "report": {
       const { draft } = command;
       const line = rows.lines.find((l) => l.id === draft.lineId && l.factoryId === order.factoryId);
@@ -148,14 +158,14 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
       const decided = persona.role === "manager";
       const standing = decisionOf(rows, order.id);
       if (!decided && standing?.status === "approved" && !inputsChanged(rows, order, standing, today)) return fail("The manager has already approved an option.", 409);
-      change.rejectActions = rows.actions.filter((a) => a.orderId === order.id && a.kind === "option" && a.status !== "rejected").map((a) => a.id!);
+      change.rejectActions = rows.actions.filter((a) => a.orderId === order.id && a.kind === "option" && (a.status === "pending_approval" || a.status === "approved")).map((a) => a.id!);
       const id = newId();
       change.insert.actions = [{
-        id, orderId: order.id, kind: "option", title: OPTION_TITLES[command.option], body: option.status === "to_propose" ? "to_propose" : "",
+        id, orderId: order.id, kind: "option", title: option.title, body: option.status === "to_propose" ? "to_propose" : "",
         effect: { inputs: snapshot(rows, order, health, option) }, status: decided ? "approved" : "pending_approval", requiredRole: "manager",
         createdBy: persona.id, decidedBy: decided ? persona.id : null, decidedAt: decided ? at : null,
       }];
-      event("decision", `${OPTION_TITLES[command.option]} ${decided ? "approved" : "suggested to the manager"}`, "action", id);
+      event("decision", `${option.title} ${decided ? "approved" : "suggested to the manager"}`, "action", id);
       return done();
     }
     case "email": {
@@ -168,7 +178,7 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
       const problem = proseProblem(opening, "email");
       if (problem) return fail(problem);
       /* Composed here from the approved decision: the browser cannot alter a figure. */
-      const body = emailText(draftEmail({ order, buyer, sender: rows.personas.find((p) => p.id === order.merchandiserId)!.name, option: inputs.option, departures: inputs.departures, buyerAgreed: buyerAgreed(rows, order.id, inputs.option), opening }));
+      const body = emailText(draftEmail({ order, buyer, sender: rows.personas.find((p) => p.id === order.merchandiserId)!.name, needsBuyer: !!inputs.buyer, departures: inputs.departures, buyerAgreed: buyerAgreed(rows, order.id, inputs.buyer), opening }));
       if (body !== command.seen) return fail("The draft changed while you were reading it. Check it again.", 409);
       const id = newId();
       change.insert.actions = [{ id, orderId: order.id, kind: "buyer_email", title: "Buyer email", body, effect: { decisionId: decision.id, opening }, status: "approved", requiredRole: "merchandiser", createdBy: persona.id, decidedBy: persona.id, decidedAt: at }];

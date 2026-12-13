@@ -2,9 +2,10 @@
    A stage works from today, or from its planned start if it has not begun; it finishes at least one working day after the one
    before it; material that has not arrived is usable a day after its promised date. */
 import { STAGE_KEYS, type StageKey } from "../../shared/enums.js";
-import { addWorkingDays, nextWorkingDay } from "./calendar.js";
+import type { Calendar } from "./calendar.js";
 
 export type ProjectionInput = {
+  calendar: Calendar;
   today: string;
   /** The earliest each stage can work: today, or its planned start if it has not begun. */
   starts: Record<StageKey, string>;
@@ -19,10 +20,11 @@ export type ProjectionInput = {
 /** Beyond this many working days a date means nothing. */
 const LONGEST = 1000;
 const later = (a: string, b: string) => (a > b ? a : b);
-const finishOn = (start: string, qty: number, rate: number) => addWorkingDays(nextWorkingDay(start), Math.ceil(qty / rate) - 1);
 
 /** The date packing finishes, or null when it cannot be estimated. */
-export function projectFinish({ today, starts, remaining, rates, holds, inspectionDays = 1 }: ProjectionInput): string | null {
+export function projectFinish({ calendar, today, starts, remaining, rates, holds, inspectionDays = 1 }: ProjectionInput): string | null {
+  const { addWorkingDays, nextWorkingDay } = calendar;
+  const finishOn = (start: string, qty: number, rate: number) => addWorkingDays(nextWorkingDay(start), Math.ceil(qty / rate) - 1);
   let previous: string | null = null;
   for (const stage of STAGE_KEYS) {
     const left = remaining[stage];

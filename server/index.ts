@@ -11,18 +11,19 @@ import { llmFromEnv, type Llm } from "./ai/llm.js";
 import type { Db } from "./db/client.js";
 import * as s from "./db/schema.js";
 import { emptyDb, seedDb } from "./db/seed.js";
-import { DEMO_TODAY } from "./domain/clock.js";
 import { decisionOf, inputsChanged, type DecisionEffect } from "./domain/decision.js";
 import { assess } from "./domain/health.js";
-import { OPTION_TITLES, buildOptions } from "./domain/options.js";
+import { buildOptions } from "./domain/options.js";
 import { can, type Persona } from "./domain/permissions.js";
 import { execute } from "./modules/commands.js";
 import { listOrders, orderDetail } from "./modules/orders.js";
-import { loadRows, nextInstant, readSettings, saveChange } from "./modules/repo.js";
+import { loadRows, readSettings as read, saveChange } from "./modules/repo.js";
 import { scopeRows } from "./modules/scope.js";
 
-export function createApp(db: Db, { llm = llmFromEnv() }: { llm?: Llm | null } = {}) {
+export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now }: { llm?: Llm | null; now?: () => number } = {}) {
   const app = new Hono<{ Variables: { persona: Persona } }>().basePath("/api");
+  const readSettings = () => read(db, now());
+  const today = async () => (await readSettings()).today;
   app.use("*", bodyLimit({ maxSize: 16 * 1024 }));
   app.onError((error, c) => {
     console.error(error);
@@ -37,14 +38,14 @@ export function createApp(db: Db, { llm = llmFromEnv() }: { llm?: Llm | null } =
   app.get("/personas", async (c) => c.json((await db.select().from(s.personas)).map(({ id, name, role }) => ({ id, name, role }))));
   app.post("/demo/reset", async (c) => {
     if (locked(c.req.header("x-demo-key"))) return c.json({ error: "Reset needs the demo key." }, 401);
-    if ((await readSettings(db)).own && !(await body(c.req.raw, ConfirmBody)).success) return c.json({ error: "This would delete your own records. Confirm it in Setup." }, 409);
+    if ((await readSettings()).own && !(await body(c.req.raw, ConfirmBody)).success) return c.json({ error: "This would delete your own records. Confirm it in Setup." }, 409);
     await seedDb(db);
     return c.json({ ok: true });
   });
   app.post("/demo/empty", async (c) => {
     if (locked(c.req.header("x-demo-key"))) return c.json({ error: "Starting empty needs the demo key." }, 401);
     if (!(await body(c.req.raw, ConfirmBody)).success) return c.json({ error: "Confirm that every record may be deleted." }, 400);
-    await emptyDb(db);
+    await emptyDb(db, now());
     return c.json({ ok: true });
   });
   app.post("/demo/ai-mode", async (c) => {
@@ -64,27 +65,27 @@ export function createApp(db: Db, { llm = llmFromEnv() }: { llm?: Llm | null } =
 
   /* Everything this persona may see. Windows poll this, so it answers cheaply when nothing moved. */
   app.get("/state", async (c) => {
-    const settings = await readSettings(db);
+    const settings = await readSettings();
     const ai = { mode: settings.aiMode, configured: !!llm };
-    const version = `${settings.epoch}:${settings.minutes}:${settings.aiMode}`;
+    const version = `${settings.epoch}:${settings.minutes}:${settings.today}:${settings.aiMode}`;
     if (c.req.query("since") === version) return c.json({ unchanged: true });
-    return c.json({ version, minutes: settings.minutes, own: settings.own, ai, rows: scopeRows(await loadRows(db), c.var.persona) });
+    return c.json({ version, today: settings.today, minutes: settings.minutes, own: settings.own, ai, rows: scopeRows(await loadRows(db), c.var.persona) });
   });
 
   app.post("/commands", async (c) => {
     const parsed = await body(c.req.raw, Command);
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "That request is not valid." }, 400);
     /* The clock is read first: if anyone saves while we check, our save is refused. */
-    const settings = await readSettings(db);
-    const outcome = execute(await loadRows(db), c.var.persona, parsed.data, { today: DEMO_TODAY, at: nextInstant(settings.minutes), newId: () => crypto.randomUUID() });
+    const settings = await readSettings();
+    const outcome = execute(await loadRows(db), c.var.persona, parsed.data, { today: settings.today, at: settings.at, newId: () => crypto.randomUUID() });
     if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
     if (!(await saveChange(db, settings, outcome.change))) return c.json({ error: "Someone else saved first. Check the figures and try again." }, 409);
     return c.json({ ok: true });
   });
 
-  app.get("/orders", async (c) => c.json(listOrders(await loadRows(db), c.var.persona, DEMO_TODAY)));
+  app.get("/orders", async (c) => c.json(listOrders(await loadRows(db), c.var.persona, await today())));
   app.get("/orders/:po", async (c) => {
-    const detail = orderDetail(await loadRows(db), c.var.persona, c.req.param("po"), DEMO_TODAY);
+    const detail = orderDetail(await loadRows(db), c.var.persona, c.req.param("po"), await today());
     return detail ? c.json(detail) : c.json({ error: "Order not found." }, 404);
   });
 
@@ -94,29 +95,30 @@ export function createApp(db: Db, { llm = llmFromEnv() }: { llm?: Llm | null } =
     const rows = await loadRows(db);
     const order = parsed.success ? scopeRows(rows, persona).orders.find((o) => o.poNumber === parsed.data.po) : undefined;
     if (!order) return null;
-    const ai: Ai = { db, llm, mode: (await readSettings(db)).aiMode };
-    return { rows, order, ai };
+    const settings = await readSettings();
+    const ai: Ai = { db, llm, mode: settings.aiMode };
+    return { rows, order, ai, today: settings.today };
   };
 
   app.post("/ai/explain", async (c) => {
     const found = await forAi(c.var.persona, c.req.raw);
     if (!found) return c.json({ error: "Order not found." }, 404);
-    const { rows, order, ai } = found;
+    const { rows, order, ai, today } = found;
     if (!can(c.var.persona, "see_money", order)) return c.json({ error: "Your role cannot do this on this order." }, 403);
-    const { options } = buildOptions(rows, order, assess(rows, order, DEMO_TODAY), DEMO_TODAY);
+    const { options } = buildOptions(rows, order, assess(rows, order, today), today);
     return c.json(await explainOptions(ai, rows, order, options));
   });
 
   app.post("/ai/draft", async (c) => {
     const found = await forAi(c.var.persona, c.req.raw);
     if (!found) return c.json({ error: "Order not found." }, 404);
-    const { rows, order, ai } = found;
+    const { rows, order, ai, today } = found;
     if (!can(c.var.persona, "approve_email", order)) return c.json({ error: "Your role cannot do this on this order." }, 403);
     const decision = decisionOf(rows, order.id);
-    if (decision?.status !== "approved" || inputsChanged(rows, order, decision, DEMO_TODAY)) return c.json({ error: "There is no standing decision to write about." }, 409);
-    const { option } = (decision.effect as DecisionEffect).inputs;
+    if (decision?.status !== "approved" || inputsChanged(rows, order, decision, today)) return c.json({ error: "There is no standing decision to write about." }, 409);
+    const { title } = (decision.effect as DecisionEffect).inputs;
     const buyer = rows.buyers.find((b) => b.id === order.buyerId)!.name;
-    return c.json(await draftOpening(ai, { buyer, style: order.style, kind: decision.body === "to_propose" ? "request" : "notice", plan: OPTION_TITLES[option] }));
+    return c.json(await draftOpening(ai, { buyer, style: order.style, kind: decision.body === "to_propose" ? "request" : "notice", plan: title }));
   });
 
   return app;

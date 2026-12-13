@@ -2,7 +2,7 @@
    whole order by sea on that vessel; added cost is measured against it. Every
    figure comes from a record, an entered figure or a formula shown beside it. */
 import { CONDITION_KINDS, STAGE_KEYS, type FIGURE_NAMES } from "../../shared/enums.js";
-import { workingDaysThrough } from "./calendar.js";
+import { calendarOf } from "./calendar.js";
 import { dayName, num } from "./format.js";
 import type { Health, Order } from "./health.js";
 import { current } from "./history.js";
@@ -58,13 +58,18 @@ export function inputsOf(rows: Rows, order: Order) {
 export function packableByCutoff(rows: Rows, order: Order, health: Health, today: string) {
   const packed = health.stages.find((x) => x.stage === "packing")!.good;
   const daily = rows.orderStages.find((x) => x.orderId === order.id && x.stage === "packing")!.dailyPlan;
-  return Math.min(order.qty, packed + (today > order.shipCutoff ? 0 : workingDaysThrough(today, order.shipCutoff) * daily));
+  const cutoff = rows.shipments.find((x) => x.orderId === order.id)?.bookingCutoff ?? order.shipCutoff;
+  return Math.min(order.qty, packed + (today > cutoff ? 0 : calendarOf(rows).workingDaysThrough(today, cutoff) * daily));
 }
 
 export function buildOptions(rows: Rows, order: Order, health: Health, today: string) {
   const { figure, conditions, confirmations, colours, shipment } = inputsOf(rows, order);
   const likely = health.projected.likely;
-  const needed = !health.problem && (!likely || likely > order.shipCutoff);
+  const needed = health.missesVessel;
+  const left = order.qty - health.shipped;
+  /* Pieces an earlier decision already booked by air. */
+  const flying = shipment?.mode === "air" ? left : Math.min(left, shipment?.restQty ?? 0);
+  const apart = flying > 0 || health.shipped > 0;
   const state = (kind: ConditionKind) => conditions.find((c) => c.kind === kind)?.state ?? "unknown";
   const cutoff = dayName(order.shipCutoff);
   const booked = shipment?.etd ?? order.shipCutoff;
@@ -103,6 +108,7 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
     const short = health.input.holds.cutting.now < health.input.remaining.cutting ? "fabric" : "material";
     const scaled = Object.fromEntries(Object.entries(health.input.rates).map(([k, v]) => [k, v * factor])) as typeof health.input.rates;
     const finish = projectFinish({ ...health.input, rates: scaled });
+    if (health.firstLate) return impossible("overtime", "The part booked by sea cannot be packed in time.");
     if (!finish || finish > order.shipCutoff) {
       const unlimited = projectFinish({ ...health.input, rates: { cutting: 1e9, sewing: 1e9, finishing: 1e9, packing: 1e9 } });
       return impossible("overtime", !unlimited || unlimited > order.shipCutoff
@@ -112,17 +118,26 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
         : `Even at ${max} hours a day, packing finishes ${finish ? dayName(finish) : "too late"}, after the ${cutoff} cut-off.`);
     }
     const lines = new Set(rows.productionReports.filter((r) => r.orderId === order.id && r.stage === "sewing").map((r) => r.lineId)).size || 1;
-    const days = workingDaysThrough(today, finish);
+    const days = calendarOf(rows).workingDaysThrough(today, finish);
     const hours = (max - regular) * lines * days;
-    return make("overtime", [{ qty: order.qty, how: "Sea, booked vessel", date: booked }], hours * rate, `${max - regular} h × ${lines} lines × ${days} days × ${usd2(rate)} per line-hour`, gate([], null));
+    return make("overtime", [...(left > flying ? [{ qty: left - flying, how: "Sea, booked vessel", date: booked }] : []), ...(flying ? [{ qty: flying, how: "Air, as booked", date: order.shipCutoff }] : [])], hours * rate, `${max - regular} h × ${lines} lines × ${days} days × ${usd2(rate)} per line-hour`, gate([], null));
   };
 
-  const airAll = (): Option =>
-    !likely
-      ? impossible("air", "No completion date can be estimated yet.")
-      : make("air", [{ qty: order.qty, how: "Air, when packed", date: likely }], airCost(order.qty), airFormula(order.qty), gate([], null, noRates));
+  const airAll = (): Option => {
+    if (!likely) return impossible("air", "No completion date can be estimated yet.");
+    /* Already booked to fly and the vessel part is fine: only the flight moves. */
+    if (flying && !health.firstLate) {
+      const sea = left - flying;
+      return {
+        ...make("air", [...(sea > 0 ? [{ qty: sea, how: "Sea, booked vessel", date: booked }] : []), { qty: flying, how: "Air, when packed", date: likely }], 0, "These pieces are already booked by air, so no freight is added", gate([], "buyer_agrees_later")),
+        title: "Move the flight",
+      };
+    }
+    return make("air", [{ qty: left, how: "Air, when packed", date: likely }], airCost(left - flying), airFormula(left - flying), gate([], null, noRates));
+  };
 
   const split = (): Option => {
+    if (apart) return impossible("split", "Part of this order has already left or is booked to fly.");
     if (!colours.length) return impossible("split", "Pieces per colour have not been recorded for this order.");
     if (!likely) return impossible("split", "No date can be estimated for the second part.");
     const estimate = health.materials.reduce((total, m) => total + (m.canMake ?? 0), 0);
@@ -138,6 +153,7 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
   };
 
   const next = (): Option => {
+    if (apart) return impossible("next_vessel", "Part of this order has already left or is booked to fly.");
     if (!shipment?.nextEtd || !shipment.nextBookingCutoff) return impossible("next_vessel", "No later sailing is recorded.");
     if (!likely || likely > shipment.nextBookingCutoff) return impossible("next_vessel", `The order is not projected to be packed by the next cut-off, ${dayName(shipment.nextBookingCutoff)}.`);
     return make("next_vessel", [{ qty: order.qty, how: "Sea, next vessel", date: shipment.nextEtd }], 0, "No added freight counted", gate(["lc_later_date"], "buyer_agrees_later"));
@@ -149,7 +165,7 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
   /* Break-even: the discount that would cost as much as another option. It is arithmetic, not a prediction. */
   const fob = figure("fob_per_piece")?.value;
   const waiting = open.find((o) => o.id === "next_vessel");
-  if (waiting && fob) waiting.breakEven = open.filter((o) => o.id !== "next_vessel" && o.addedCost !== null).map((o) => ({ against: o.id, pct: (o.addedCost! / (order.qty * fob)) * 100 }));
+  if (waiting && fob) waiting.breakEven = open.filter((o) => o.id !== "next_vessel" && o.addedCost !== null).map((o) => ({ against: o.id, pct: (o.addedCost! / (left * fob)) * 100 }));
 
   /* Labels are computed here and nowhere else. The next vessel is left out of the
      cost label because the discount it may draw is unknown. */
@@ -173,6 +189,9 @@ export function snapshot(rows: Rows, order: Order, health: Health, option: Optio
   const { figures, conditions, confirmations } = inputsOf(rows, order);
   return {
     option: option.id,
+    title: option.title,
+    /** The agreement this option waits for, if any. */
+    buyer: option.conditions.find((k) => BUYER.includes(k)) ?? null,
     /* What the buyer email says about the order itself. */
     order: [order.buyerId, order.style, order.exFactoryDate].join(" · "),
     departures: option.departures,

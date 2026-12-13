@@ -10,6 +10,7 @@ import {
   MATERIAL_EVENT_KINDS,
   MATERIAL_EVENT_STATES,
   ROLES,
+  SHIP_MODES,
   STAGE_KEYS,
   SUPPLIER_KINDS,
 } from "../../shared/enums.js";
@@ -29,6 +30,9 @@ export const lines = sqliteTable("lines", {
   stage: text("stage", { enum: STAGE_KEYS }).notNull().default("sewing"),
   name: text("name").notNull(),
 });
+
+/* Days off besides Fridays. */
+export const holidays = sqliteTable("holidays", { id: id(), date: text("date").notNull(), name: text("name").notNull() }, (t) => [uniqueIndex("holidays_date").on(t.date)]);
 
 export const personas = sqliteTable("personas", {
   id: id(),
@@ -128,6 +132,11 @@ export const shipments = sqliteTable(
   {
     id: id(),
     orderId: text("order_id").notNull().references(() => orders.id),
+    /* How the order is booked now. With rest_qty, that many pieces fly by rest_by
+       and the others keep the vessel. */
+    mode: text("mode", { enum: SHIP_MODES }).notNull().default("sea"),
+    restQty: integer("rest_qty"),
+    restBy: text("rest_by"),
     route: text("route").notNull(),
     vessel: text("vessel").notNull(),
     bookingCutoff: text("booking_cutoff").notNull(),
@@ -137,6 +146,25 @@ export const shipments = sqliteTable(
     nextEtd: text("next_etd"),
   },
   (t) => [uniqueIndex("shipments_order").on(t.orderId)],
+);
+
+/* What has left the factory. Append-only: a wrong entry is replaced by one with
+   zero pieces. final closes the order, even if it is a little short. */
+export const departures = sqliteTable(
+  "departures",
+  {
+    id: id(),
+    orderId: text("order_id").notNull().references(() => orders.id),
+    qty: integer("qty").notNull(),
+    mode: text("mode", { enum: SHIP_MODES }).notNull(),
+    date: text("date").notNull(),
+    final: integer("final", { mode: "boolean" }).notNull(),
+    note: text("note"),
+    recordedBy: text("recorded_by").notNull().references(() => personas.id),
+    recordedAt: text("recorded_at").notNull(),
+    supersedesId: text("supersedes_id").references((): AnySQLiteColumn => departures.id),
+  },
+  (t) => [index("departures_order").on(t.orderId), uniqueIndex("departures_superseded_once").on(t.supersedesId)],
 );
 
 /* Pieces per colour, as written on the PO. */

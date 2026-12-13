@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
-import { addWorkingDays, isWorkingDay, nextWorkingDay } from "./calendar.js";
+import { makeCalendar } from "./calendar.js";
 import { coverage } from "./materials.js";
 import { stageProgress } from "./progress.js";
+
+const { addWorkingDays, isWorkingDay, nextWorkingDay } = makeCalendar(["2026-12-16"]);
 
 test("Fridays and Victory Day are not working days", () => {
   expect(isWorkingDay("2026-12-18")).toBe(false);

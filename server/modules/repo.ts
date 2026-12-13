@@ -3,21 +3,27 @@
    rules against the same old picture. */
 import { eq, inArray, sql } from "drizzle-orm";
 import type { AiMode } from "../../shared/commands.js";
-import { DEMO_TODAY, MINUTES_PER_ACTION, START_MINUTES, instant } from "../domain/clock.js";
+import { DEMO_TODAY, MINUTES_PER_ACTION, START_MINUTES, dhakaNow, instant } from "../domain/clock.js";
 import type { Rows } from "../domain/rows.js";
 import type { Db } from "../db/client.js";
 import * as s from "../db/schema.js";
 import type { Change, SetupKind } from "./outcome.js";
 
-export async function readSettings(db: Db) {
+export async function readSettings(db: Db, now = Date.now()) {
   const all = await db.select().from(s.settings);
   const get = (key: string) => all.find((x) => x.key === key)?.value;
   const mode = get("ai_mode") ?? process.env.AI_MODE;
+  const own = get("data") === "own";
+  const minutes = Number(get("clock_minutes") ?? START_MINUTES);
+  /* Own records use the real day; the sample keeps its frozen one. For both, the
+     stored minutes count the writes, which is what serialises them. */
+  const clock = own ? dhakaNow(now) : { today: DEMO_TODAY, at: instant(DEMO_TODAY, minutes + MINUTES_PER_ACTION) };
   return {
-    minutes: Number(get("clock_minutes") ?? START_MINUTES),
+    ...clock,
+    minutes,
     epoch: get("epoch") ?? "0",
     /** The records are the company's own, not the sample. */
-    own: get("data") === "own",
+    own,
     aiMode: (mode === "off" || mode === "cached" ? mode : "live") as AiMode,
   };
 }
@@ -26,11 +32,12 @@ const order = sql`rowid`;
 
 /** Every record, in the order it was written. One batch is one round trip. */
 export async function loadRows(db: Db): Promise<Rows> {
-  const [buyers, suppliers, factories, lines, personas, orders, orderStages, productionReports, materialRequirements, materialEvents, orderColours, figures, conditions, dispatchConfirmations, shipments, events, actions] = await db.batch([
+  const [buyers, suppliers, factories, lines, holidays, personas, orders, orderStages, productionReports, materialRequirements, materialEvents, orderColours, figures, conditions, dispatchConfirmations, shipments, departures, events, actions] = await db.batch([
     db.select().from(s.buyers).orderBy(order),
     db.select().from(s.suppliers).orderBy(order),
     db.select().from(s.factories).orderBy(order),
     db.select().from(s.lines).orderBy(order),
+    db.select().from(s.holidays).orderBy(s.holidays.date),
     db.select().from(s.personas).orderBy(order),
     db.select().from(s.orders).orderBy(order),
     db.select().from(s.orderStages).orderBy(order),
@@ -42,15 +49,15 @@ export async function loadRows(db: Db): Promise<Rows> {
     db.select().from(s.conditions).orderBy(order),
     db.select().from(s.dispatchConfirmations).orderBy(order),
     db.select().from(s.shipments).orderBy(order),
+    db.select().from(s.departures).orderBy(order),
     db.select().from(s.events).orderBy(order),
     db.select().from(s.actions).orderBy(order),
   ]);
-  return { buyers, suppliers, factories, lines, personas, orders, orderStages, productionReports, materialRequirements, materialEvents, orderColours, figures, conditions, dispatchConfirmations, shipments, events, actions, settings: [] };
+  return { buyers, suppliers, factories, lines, holidays, personas, orders, orderStages, productionReports, materialRequirements, materialEvents, orderColours, figures, conditions, dispatchConfirmations, shipments, departures, events, actions, settings: [] };
 }
 
-const TABLE = { buyer: s.buyers, supplier: s.suppliers, factory: s.factories, line: s.lines, person: s.personas } satisfies Record<SetupKind, unknown>;
+const TABLE = { buyer: s.buyers, supplier: s.suppliers, factory: s.factories, line: s.lines, person: s.personas, holiday: s.holidays } satisfies Record<SetupKind, unknown>;
 
-export const nextInstant = (minutes: number) => instant(DEMO_TODAY, minutes + MINUTES_PER_ACTION);
 
 /** Writes the change and moves the clock in one transaction. False if someone saved first. */
 export async function saveChange(db: Db, { epoch, minutes }: { epoch: string; minutes: number }, change: Change) {
@@ -61,6 +68,7 @@ export async function saveChange(db: Db, { epoch, minutes }: { epoch: string; mi
     ...(setup.factories ?? []).map((v) => db.insert(s.factories).values(v).onConflictDoUpdate({ target: s.factories.id, set: v })),
     ...(setup.lines ?? []).map((v) => db.insert(s.lines).values(v).onConflictDoUpdate({ target: s.lines.id, set: v })),
     ...(setup.personas ?? []).map((v) => db.insert(s.personas).values(v).onConflictDoUpdate({ target: s.personas.id, set: v })),
+    ...(setup.holidays ?? []).map((v) => db.insert(s.holidays).values(v).onConflictDoUpdate({ target: s.holidays.id, set: v })),
     ...(remove?.kind === "factory" ? [db.delete(s.lines).where(eq(s.lines.factoryId, remove.id))] : []),
     ...(remove ? [db.delete(TABLE[remove.kind]).where(eq(TABLE[remove.kind].id, remove.id))] : []),
     ...(saved
@@ -82,6 +90,8 @@ export async function saveChange(db: Db, { epoch, minutes }: { epoch: string; mi
     ...(insert.conditions?.length ? [db.insert(s.conditions).values(insert.conditions)] : []),
     ...(insert.dispatchConfirmations?.length ? [db.insert(s.dispatchConfirmations).values(insert.dispatchConfirmations)] : []),
     ...(change.rejectActions.length ? [db.update(s.actions).set({ status: "rejected" }).where(inArray(s.actions.id, change.rejectActions))] : []),
+    ...(insert.departures?.length ? [db.insert(s.departures).values(insert.departures)] : []),
+    ...(change.executeAction ? [db.update(s.actions).set({ status: "executed", executedAt: change.executeAction.at }).where(eq(s.actions.id, change.executeAction.id))] : []),
     ...(insert.actions?.length ? [db.insert(s.actions).values(insert.actions)] : []),
     ...(insert.events?.length ? [db.insert(s.events).values(insert.events)] : []),
   ];

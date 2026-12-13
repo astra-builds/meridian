@@ -26,6 +26,8 @@ export const ALLOWED = {
   suggest: ["merchandiser"],
   decide: ["manager"],
   approve_email: ["merchandiser"],
+  settle: ["merchandiser"],
+  ship: ["merchandiser"],
   edit_orders: ["manager", "merchandiser"],
   manage_partners: ["manager", "merchandiser"],
   manage_company: ["manager"],

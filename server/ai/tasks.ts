@@ -57,6 +57,8 @@ const PAYS: Record<OptionId, string> = {
   next_vessel: "no added freight, but the whole order leaves later and the buyer may ask for a price reduction",
 };
 
+const moved = (o: Option) => o.id === "air" && o.addedCost === 0;
+
 export async function explainOptions(ai: Ai, rows: Rows, order: Order, options: Option[]) {
   const { conditions } = inputsOf(rows, order);
   const facts = {
@@ -65,7 +67,7 @@ export async function explainOptions(ai: Ai, rows: Rows, order: Order, options: 
       id: o.id,
       name: o.title,
       possible: o.status !== "not_possible",
-      pays: PAYS[o.id],
+      pays: moved(o) ? "no added freight, but the pieces booked by air arrive later" : PAYS[o.id],
       /* The reason an option is out, with its dates and figures removed. */
       ...(o.status === "not_possible" ? { why: o.notes.join(" ").replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} \w{3}\b/g, "booked").replace(/\d[\d,.]*/g, "the maximum") } : {}),
       travels: o.departures.map((d) => d.how.split(",").join(" ")),
@@ -80,7 +82,7 @@ export async function explainOptions(ai: Ai, rows: Rows, order: Order, options: 
     return good.length ? Object.fromEntries(good) : null;
   });
   return Object.fromEntries(
-    options.map((o) => [o.id, result?.output[o.id] ? { text: result.output[o.id], source: result.source as AiSource } : { text: explainOption(o.id), source: "fallback" as AiSource }]),
+    options.map((o) => [o.id, result?.output[o.id] ? { text: result.output[o.id], source: result.source as AiSource } : { text: explainOption(o.id, moved(o)), source: "fallback" as AiSource }]),
   ) as Record<OptionId, { text: string; source: AiSource }>;
 }
 

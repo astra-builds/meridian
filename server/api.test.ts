@@ -129,7 +129,7 @@ test("approve, draft and send: the server composes the email and the arrival ret
   expect(decision.status).toBe("approved");
   const order = rows.orders.find((o) => o.id === "po-2048")!;
   const { departures } = (decision.effect as { inputs: { departures: { qty: number; how: string; date: string }[] } }).inputs;
-  const seen = emailText(draftEmail({ order, buyer: "Northgate Apparel", sender: "Nadia", option: "split", departures, buyerAgreed: false }));
+  const seen = emailText(draftEmail({ order, buyer: "Northgate Apparel", sender: "Nadia", needsBuyer: true, departures, buyerAgreed: false }));
   const email = (text: string, opening: string | null = null): Command => ({ type: "email", po: "PO-2048", opening, seen: text });
   expect((await run("nadia", email(seen.replace("2,500", "2,000")))).status).toBe(409);
   expect((await run("nadia", email(seen, "We guarantee delivery in 2 days."))).status).toBe(400);
@@ -206,7 +206,7 @@ describe("every order, not only the story", () => {
     const { rows } = await state("nadia");
     const order = rows.orders.find((o) => o.id === "po-2066")!;
     const { departures } = (rows.actions[0].effect as { inputs: { departures: { qty: number; how: string; date: string }[] } }).inputs;
-    const seen = emailText(draftEmail({ order, buyer: "Halden & Co", sender: "Nadia", option: "air", departures, buyerAgreed: false }));
+    const seen = emailText(draftEmail({ order, buyer: "Halden & Co", sender: "Nadia", needsBuyer: false, departures, buyerAgreed: false }));
     expect((await run("nadia", { type: "email", po: "PO-2066", opening: null, seen })).status).toBe(200);
   });
 
@@ -238,5 +238,74 @@ describe("every order, not only the story", () => {
     expect((await run("manager", reject("too costly"))).status).toBe(200);
     expect((await run("manager", reject("again"))).status).toBe(400);
     expect((await state("nadia")).rows.actions.map((a) => a.status)).toEqual(["rejected"]);
+  });
+});
+
+describe("closing the loop on PO-2048", () => {
+  const settle = (agreed: boolean, date: string | null, note = ""): Command => ({ type: "settle", po: "PO-2048", agreed, date, note });
+  const shipOut = (qty: number, over: object = {}): Command => ({ type: "ship", po: "PO-2048", qty, mode: "sea", date: "2026-12-21", final: false, note: "", ...over }) as Command;
+
+  test("the buyer agrees to the split: the plan is rebooked and the risk clears by calculation", async () => {
+    await toDecision();
+    expect((await run("manager", settle(true, "2027-01-02"))).status).toBe(403);
+    expect((await run("nadia", settle(true, "2027-01-01"))).error).toMatch(/day off/);
+    expect((await run("nadia", settle(true, "2027-01-02"))).status).toBe(200);
+    expect(await detail("nadia")).toMatchObject({ severity: "on_track", options: { needed: false } });
+    const { rows } = await state("nadia");
+    const order = rows.orders.find((o) => o.id === "po-2048")!;
+    expect([order.exFactoryDate, order.shipCutoff]).toEqual(["2027-01-02", "2027-01-02"]);
+    expect(rows.shipments.find((x) => x.orderId === "po-2048")).toMatchObject({ bookingCutoff: "2026-12-29", restQty: 2500, restBy: "2027-01-02" });
+    /* The agreement is spent: a further delay has to be agreed again. */
+    expect(rows.conditions.at(-1)).toMatchObject({ kind: "buyer_agrees_split", state: "unknown" });
+  });
+
+  test("late again after the split: only the flight moves, at no added freight, and the buyer is asked", async () => {
+    await toDecision();
+    await run("nadia", settle(true, "2027-01-02"));
+    const olive = (await state("nadia")).rows.materialEvents.filter((e) => e.requirementId === "mat-po-2048-olive").at(-1)!;
+    await run("nadia", { type: "promise", requirementId: "mat-po-2048-olive", qty: 4000, date: "2027-01-04", via: "phone", note: "", replaces: olive.id! });
+    const { options, severity } = (await detail("nadia")) as unknown as { severity: string; options: { options: { id: string; title: string; status: string; addedCost: number | null }[] } };
+    expect(severity).toBe("at_risk");
+    expect(options.options.find((o) => o.id === "air")).toMatchObject({ title: "Move the flight", status: "to_propose", addedCost: 0 });
+    expect(options.options.filter((o) => o.id === "split" || o.id === "next_vessel").map((o) => o.status)).toEqual(["not_possible", "not_possible"]);
+    expect((await run("manager", { type: "decision", po: "PO-2048", option: "air" })).status).toBe(200);
+    expect((await run("nadia", settle(true, "2027-01-11"))).status).toBe(200);
+    expect((await state("nadia")).rows.shipments.find((x) => x.orderId === "po-2048")).toMatchObject({ restQty: 2500, restBy: "2027-01-11" });
+  });
+
+  test("the next vessel: the booking moves to it and cannot be used twice", async () => {
+    await run("nadia", slip);
+    await run("nadia", { type: "condition", po: "PO-2048", kind: "lc_later_date", state: "confirmed" });
+    await run("manager", { type: "decision", po: "PO-2048", option: "next_vessel" });
+    expect((await run("nadia", settle(true, "2027-01-09"))).error).toMatch(/next vessel's cut-off/);
+    expect((await run("nadia", settle(true, "2027-01-03"))).status).toBe(200);
+    expect((await state("nadia")).rows.shipments.find((x) => x.orderId === "po-2048")).toMatchObject({ etd: "2027-01-07", nextEtd: null, mode: "sea" });
+    expect((await detail("nadia")).severity).toBe("on_track");
+    expect((await state("nadia")).rows.conditions.filter((c) => c.kind === "lc_later_date").map((c) => c.state)).toEqual(["confirmed", "unknown"]);
+  });
+
+  test("the buyer refuses: the option is ruled out and the manager chooses again", async () => {
+    await toDecision();
+    expect((await run("nadia", settle(false, null))).error).toMatch(/what the buyer said/);
+    expect((await run("nadia", settle(false, null, "One delivery only"))).status).toBe(200);
+    expect((await run("manager", { type: "decision", po: "PO-2048", option: "split" })).status).toBe(400);
+    expect((await run("manager", { type: "decision", po: "PO-2048", option: "air" })).status).toBe(200);
+    expect((await run("nadia", settle(false, null, "no"))).error).toMatch(/does not wait/);
+    expect((await run("nadia", settle(true, "2027-01-02"))).status).toBe(200);
+    expect((await state("nadia")).rows.shipments.find((x) => x.orderId === "po-2048")).toMatchObject({ mode: "air", etd: "2027-01-02" });
+  });
+
+  test("only packed pieces leave, a wrong entry is taken back, and a short close needs a reason", async () => {
+    expect((await run("nadia", shipOut(7000))).error).toMatch(/Only 6,300 packed/);
+    expect((await run("nadia", shipOut(6300, { date: "2026-12-22" }))).error).toMatch(/after today/);
+    expect((await run("nadia", shipOut(6300))).status).toBe(200);
+    expect((await run("nadia", shipOut(1))).error).toMatch(/No packed pieces/);
+    const first = (await state("nadia")).rows.departures[0];
+    expect((await run("nadia", { type: "undo_ship", po: "PO-2048", departureId: first.id!, reason: "wrong PO" })).status).toBe(200);
+    expect((await run("nadia", { type: "undo_ship", po: "PO-2048", departureId: first.id!, reason: "wrong PO" })).status).toBe(409);
+    expect((await run("nadia", shipOut(6300, { final: true }))).error).toMatch(/11,700 pieces short/);
+    expect((await run("nadia", shipOut(6300, { final: true, note: "Buyer cut the order" }))).status).toBe(200);
+    expect(await detail("nadia")).toMatchObject({ severity: "on_track", options: { needed: false } });
+    expect((await run("jahid", packing(100))).error).toMatch(/shipped and is closed/);
   });
 });

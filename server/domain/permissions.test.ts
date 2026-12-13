@@ -21,6 +21,8 @@ test("each row of the permission table", () => {
     suggest: ["nadia"],
     decide: ["manager"],
     approve_email: ["nadia"],
+    settle: ["nadia"],
+    ship: ["nadia"],
     edit_orders: ["manager", "nadia"],
     manage_partners: ["manager", "nadia"],
     manage_company: ["manager"],

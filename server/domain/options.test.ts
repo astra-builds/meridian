@@ -98,7 +98,7 @@ test("the buyer email never carries a cost, a rate or FOB, and is a request unti
   slip(rows, "2026-12-28");
   confirm(rows);
   const split = options(rows).of("split");
-  const email = draftEmail({ order, buyer: "Northgate Apparel", sender: "Nadia", option: "split", departures: split.departures, buyerAgreed: false });
+  const email = draftEmail({ order, buyer: "Northgate Apparel", sender: "Nadia", needsBuyer: true, departures: split.departures, buyerAgreed: false });
   expect(email.kind).toBe("request");
   expect(emailText(email)).not.toMatch(/\$|FOB|rate|cost|8,000|57,600/i);
   expect(email.opening).not.toMatch(/\d/);

@@ -2,7 +2,7 @@
    The browser and the server run the same checks. */
 import type { OrderForm } from "../../shared/commands.js";
 import { STAGE_KEYS } from "../../shared/enums.js";
-import { isWorkingDay } from "./calendar.js";
+import { calendarOf } from "./calendar.js";
 import { dayName, num } from "./format.js";
 import type { Order } from "./health.js";
 import { current } from "./history.js";
@@ -32,8 +32,10 @@ export function orderToForm(rows: Rows, order: Order): OrderForm {
     shipment: {
       route: shipment?.route ?? "",
       vessel: shipment?.vessel ?? "",
-      cutoff: order.shipCutoff,
+      cutoff: shipment?.bookingCutoff ?? order.shipCutoff,
       etd: shipment?.etd ?? order.shipCutoff,
+      mode: shipment?.mode ?? "sea",
+      rest: shipment?.restQty && shipment.restBy ? { qty: shipment.restQty, by: shipment.restBy } : null,
       next: shipment?.nextVessel && shipment.nextBookingCutoff && shipment.nextEtd ? { vessel: shipment.nextVessel, cutoff: shipment.nextBookingCutoff, etd: shipment.nextEtd } : null,
     },
   };
@@ -46,6 +48,7 @@ export const fingerprint = (form: unknown): string =>
 /** Everything wrong with the form, in the order a person reads it. Empty means it can be saved. */
 export function checkOrderForm(rows: Rows, persona: Persona, form: OrderForm, existing: Order | null, today: string): string[] {
   const errors: string[] = [];
+  const { isWorkingDay } = calendarOf(rows);
   const need = (ok: unknown, message: string) => {
     if (!ok) errors.push(message);
   };
@@ -57,7 +60,7 @@ export function checkOrderForm(rows: Rows, persona: Persona, form: OrderForm, ex
   need(rows.factories.some((f) => f.id === form.factoryId), "Choose a factory.");
   need(rows.personas.some((p) => p.id === form.merchandiserId && p.role === "merchandiser"), "Choose a merchandiser.");
   if (persona.role === "merchandiser") need(form.merchandiserId === persona.id, "A merchandiser enters only their own orders.");
-  need(isWorkingDay(form.exFactoryDate), `The ex-factory date, ${dayName(form.exFactoryDate)}, is a day off.`);
+  if (form.exFactoryDate !== was?.exFactoryDate) need(isWorkingDay(form.exFactoryDate), `The ex-factory date, ${dayName(form.exFactoryDate)}, is a day off.`);
   if (form.exFactoryDate !== was?.exFactoryDate) need(form.exFactoryDate >= today, "The ex-factory date is in the past.");
 
   /* Colours */
@@ -90,8 +93,10 @@ export function checkOrderForm(rows: Rows, persona: Persona, form: OrderForm, ex
   });
 
   /* Shipment */
-  const { cutoff, etd, next } = form.shipment;
-  need(cutoff >= form.exFactoryDate, "The vessel cut-off is before the ex-factory date.");
+  const { cutoff, etd, next, rest, mode } = form.shipment;
+  if (fingerprint({ rest, mode }) !== fingerprint({ rest: was?.shipment.rest ?? null, mode: was?.shipment.mode ?? "sea" })) errors.push("The agreed split or flight is changed by a decision, not by editing.");
+  if (rest) need(rest.qty < form.qty, `${num(rest.qty)} pieces are booked to fly, so the order must be larger than that.`);
+  need((rest?.by ?? cutoff) >= form.exFactoryDate, rest ? "The flight is before the ex-factory date." : "The cut-off is before the ex-factory date.");
   need(etd >= cutoff, "The vessel departs before its cut-off.");
   if (next) {
     need(next.cutoff > cutoff, "The next vessel's cut-off must be after the booked one.");

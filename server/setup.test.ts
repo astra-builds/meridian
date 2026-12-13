@@ -7,18 +7,22 @@ import type { Command, OrderForm, SetupRecord } from "../shared/commands.js";
 import { Db, migrateDb, openDb } from "./db/client.js";
 import { orderToForm } from "./domain/orderForm.js";
 import { suggestPlan } from "./domain/plan.js";
+import { makeCalendar } from "./domain/calendar.js";
 import type { Rows } from "./domain/rows.js";
 import { createApp } from "./index.js";
 
 const dir = mkdtempSync(join(tmpdir(), "meridian-setup-"));
 let db: Db;
+/* Monday 21 December 2026, 10:00 in Dhaka. */
+const START = Date.parse("2026-12-21T04:00:00Z");
+let now = START;
 let app: ReturnType<typeof createApp>;
 const CONFIRM = { confirm: "delete my data" };
 
 beforeAll(async () => {
   db = openDb(`file:${join(dir, "test.db")}`);
   await migrateDb(db);
-  app = createApp(db, { llm: null });
+  app = createApp(db, { llm: null, now: () => now });
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -52,12 +56,13 @@ const form = (over: Partial<OrderForm> = {}): OrderForm => ({
     { id: null, item: "Oxford", colour: "Grey", unit: "m", required: null, neededFor: "cutting", needBy: "2027-01-20", supplierId: ids.Meghna, promised: "2027-01-12" },
     { id: null, item: "Buttons", colour: null, unit: "pcs", required: 64000, neededFor: "sewing", needBy: "2027-01-25", supplierId: ids.Meghna, promised: "2027-01-14" },
   ],
-  stages: suggestPlan(8000, "2027-02-10"),
-  shipment: { route: "CGP to HAM", vessel: "To be named", cutoff: "2027-02-13", etd: "2027-02-16", next: { vessel: "To be named", cutoff: "2027-02-20", etd: "2027-02-23" } },
+  stages: suggestPlan(makeCalendar([]), 8000, "2027-02-10"),
+  shipment: { route: "CGP to HAM", vessel: "To be named", cutoff: "2027-02-13", etd: "2027-02-16", mode: "sea", rest: null, next: { vessel: "To be named", cutoff: "2027-02-20", etd: "2027-02-23" } },
   ...over,
 });
 
 beforeEach(async () => {
+  now = START;
   expect((await send("manager", "/demo/empty", CONFIRM)).status).toBe(200);
   expect((await setup("manager", { kind: "factory", id: null, name: "Savar Unit", sewingLines: 3 })).status).toBe(200);
   await refresh();
@@ -184,4 +189,33 @@ test("every seeded order opens as a form and saves back", async () => {
     const result = await run("manager", { type: "order_edit", po: o.poNumber, was, order: { ...was, style: `${was.style} 2` } });
     expect([o.poNumber, result.error ?? "ok"]).toEqual([o.poNumber, "ok"]);
   }
+});
+
+describe("the company's own calendar and clock", () => {
+  beforeEach(async () => void (await run(ids.Salma, { type: "order_create", order: form() })));
+  const view = async (persona = ids.Salma) => (await (await send(persona, "/state")).json()) as { today: string; version: string; rows: Rows };
+
+  test("own records use the real day in Dhaka, and open windows notice midnight", async () => {
+    const before = await view();
+    expect(before.today).toBe("2026-12-21");
+    expect(before.rows.events.at(-1)!.occurredAt).toBe("2026-12-21T10:00:00+06:00");
+    /* 18:30 UTC is already the 22nd in Dhaka. */
+    now = Date.parse("2026-12-21T18:30:00Z");
+    expect((await view()).today).toBe("2026-12-22");
+    expect((await view()).version).not.toBe(before.version);
+  });
+
+  test("a holiday moves the projection and blocks a report on that day", async () => {
+    const likely = async () => ((await (await send(ids.Salma, "/orders/A-100")).json()) as { projected: { likely: string } }).projected.likely;
+    expect(await likely()).toBe("2027-02-10");
+    const holiday = { kind: "holiday", id: null, name: "Factory closure", date: "2027-02-07" } as const;
+    expect((await setup(ids.Salma, holiday)).status).toBe(403);
+    expect((await setup("manager", holiday)).status).toBe(200);
+    expect((await setup("manager", { ...holiday, name: "Again" })).error).toMatch(/already a holiday/);
+    expect(await likely()).toBe("2027-02-11");
+    const added = (await view("manager")).rows.holidays.find((h) => h.date === "2027-02-07")!;
+    expect((await run("manager", { type: "remove", kind: "holiday", id: added.id! })).status).toBe(200);
+    expect(await likely()).toBe("2027-02-10");
+    expect((await view()).rows.holidays.map((h) => h.date)).toEqual(["2027-02-21", "2027-03-26", "2027-04-14", "2027-05-01", "2027-12-16"]);
+  });
 });

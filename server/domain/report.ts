@@ -1,7 +1,7 @@
 /* Checks a floor report before it is saved. Impossible values are blocked;
    unusual ones are allowed once a reason is given. */
 import { STAGE_KEYS, type StageKey } from "../../shared/enums.js";
-import { isWorkingDay } from "./calendar.js";
+import { calendarOf } from "./calendar.js";
 import { dayName, num } from "./format.js";
 import { assess, type Order } from "./health.js";
 import { effectiveReports } from "./progress.js";
@@ -23,7 +23,7 @@ export function checkReport(rows: Rows, order: Order, draft: ReportDraft, today:
   const warnings: string[] = [];
   if ([draft.good, draft.reject, draft.rework, draft.downtimeMin].some((n) => !Number.isInteger(n) || n < 0)) errors.push("Quantities and minutes must be whole numbers, zero or more.");
   if (draft.reportDate > today) errors.push("A report cannot be dated after today.");
-  else if (!isWorkingDay(draft.reportDate)) errors.push(`${dayName(draft.reportDate)} is not a working day.`);
+  else if (!calendarOf(rows).isWorkingDay(draft.reportDate)) errors.push(`${dayName(draft.reportDate)} is not a working day.`);
   if (errors.length) return { errors, warnings, duplicate };
 
   const i = STAGE_KEYS.indexOf(draft.stage);

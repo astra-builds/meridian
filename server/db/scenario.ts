@@ -3,11 +3,13 @@
    never seeded: they are computed from these records (invariant 12). The fabric
    delay is not here either, because a person records it in the demo. */
 import type { StageKey } from "../../shared/enums.js";
-import { addDays, addWorkingDays, nextWorkingDay } from "../domain/calendar.js";
+import { addDays, makeCalendar } from "../domain/calendar.js";
 import { DEMO_TODAY, START_MINUTES, instant } from "../domain/clock.js";
 import type { Rows } from "../domain/rows.js";
 import type * as s from "./schema.js";
 
+const HOLIDAYS = [{ id: "holiday-victory", date: "2026-12-16", name: "Victory Day" }];
+const { addWorkingDays, nextWorkingDay } = makeCalendar(HOLIDAYS.map((h) => h.date));
 const day = (offset: number) => addDays(DEMO_TODAY, offset);
 const workDay = (offset: number) => nextWorkingDay(day(offset));
 const at = (offset: number, hhmm: string) => `${day(offset)}T${hhmm}:00+06:00`;
@@ -99,6 +101,7 @@ export function buildSeed(): Rows {
       ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `${f}-L${n}`, factoryId: f, stage: "sewing" as const, name: `Line ${n}` })),
       ...(["cutting", "finishing", "packing"] as const).map((k) => ({ id: `${f}-${k}`, factoryId: f, stage: k, name: `${k[0].toUpperCase()}${k.slice(1)} section` })),
     ]),
+    holidays: HOLIDAYS.map((h) => ({ ...h })),
     personas: [
       { id: "manager", name: "Farid", role: "manager" as const, factoryId: null },
       { id: "nadia", name: "Nadia", role: "merchandiser" as const, factoryId: null },
@@ -117,6 +120,7 @@ export function buildSeed(): Rows {
     figures: [] as (typeof s.figures.$inferInsert)[],
     conditions: [] as (typeof s.conditions.$inferInsert)[],
     dispatchConfirmations: [] as (typeof s.dispatchConfirmations.$inferInsert)[],
+    departures: [] as (typeof s.departures.$inferInsert)[],
     actions: [] as (typeof s.actions.$inferInsert)[],
     shipments: [] as (typeof s.shipments.$inferInsert)[],
     events: [] as (typeof s.events.$inferInsert)[],

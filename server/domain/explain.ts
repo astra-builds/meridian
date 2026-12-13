@@ -9,4 +9,5 @@ const TEXT: Record<OptionId, string> = {
   split: "Keeps the booked vessel for what can be ready and flies only the rest. It depends on the letter of credit, the packing assortment and the buyer.",
   next_vessel: "Adds no freight of its own. The buyer and the letter of credit have to accept a later date, and the buyer may ask for a discount.",
 };
-export const explainOption = (id: OptionId) => TEXT[id];
+/** moved: the pieces already fly, and only the flight date changes. */
+export const explainOption = (id: OptionId, moved = false) => (moved ? "Keeps the plan already agreed and moves only the flight. No freight is added, but the buyer has to accept a later arrival for those pieces." : TEXT[id]);

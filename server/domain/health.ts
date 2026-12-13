@@ -1,13 +1,14 @@
 /* One order's computed picture: progress, materials, projection and risks.
    Nothing here is stored or typed; it is all derived from the records. */
 import { STAGE_KEYS, type RiskRule, type Severity, type StageKey } from "../../shared/enums.js";
-import { addWorkingDays, workingDaysThrough } from "./calendar.js";
+import { calendarOf } from "./calendar.js";
 import { dayName, num } from "./format.js";
 import { current } from "./history.js";
 import { couldBeMade, coverage, requiredQty } from "./materials.js";
 import { effectiveReports, stageProgress } from "./progress.js";
 import { projectFinish, type ProjectionInput } from "./projection.js";
 import type { Rows } from "./rows.js";
+import { shippingOf } from "./shipping.js";
 
 export type Evidence = { type: "production_report" | "material_event" | "requirement" | "projection"; id: string };
 export type Reason = { text: string; source: string; evidence: Evidence };
@@ -41,6 +42,10 @@ export function materialsOf(rows: Rows, order: Order) {
 export type Material = ReturnType<typeof materialsOf>[number];
 
 function calculate(rows: Rows, order: Order, today: string) {
+  const calendar = calendarOf(rows);
+  const { addWorkingDays, workingDaysThrough } = calendar;
+  const { shipped, closed } = shippingOf(rows, order);
+  const shipment = rows.shipments.find((x) => x.orderId === order.id);
   const reports = effectiveReports(rows.productionReports.filter((r) => r.orderId === order.id));
   const plan = rows.orderStages.filter((x) => x.orderId === order.id);
   const stages = stageProgress(plan, reports);
@@ -76,11 +81,13 @@ function calculate(rows: Rows, order: Order, today: string) {
   /* Work that has not begun is not assumed to start before its planned date. */
   const starts = perStage((k) => (remaining[k] === order.qty && planOf(k).plannedStart > today ? planOf(k).plannedStart : today));
 
-  const input: ProjectionInput = { today, starts, remaining, rates, holds };
-  const likely = projectFinish(input);
-  const best = projectFinish({ ...input, rates: perStage((k) => rates[k] * 1.05), inspectionDays: 0 });
+  const input: ProjectionInput = { calendar, today, starts, remaining, rates, holds };
+  /* Once everything is packed the date is a fact: the last packing report. */
+  const packedOn = remaining.packing === 0 ? reports.filter((r) => r.stage === "packing").map((r) => r.reportDate).sort().at(-1) : undefined;
+  const likely = packedOn ?? projectFinish(input);
+  const best = packedOn ?? projectFinish({ ...input, rates: perStage((k) => rates[k] * 1.05), inspectionDays: 0 });
   const worstRates = perStage((k) => (k === "sewing" && recent(k).length ? Math.min(...recent(k)) : rates[k]));
-  const worst = projectFinish({ ...input, rates: worstRates, inspectionDays: 2 });
+  const worst = packedOn ?? projectFinish({ ...input, rates: worstRates, inspectionDays: 2 });
 
   const risks: Risk[] = [];
   const short = materials.filter((m) => m.shortByNeedBy > 0);
@@ -128,15 +135,29 @@ function calculate(rows: Rows, order: Order, today: string) {
   if (stale.length) risks.push({ rule: "STALE_REPORT", title: "A floor report is overdue", owner: "operator", reasons: stale });
 
   const slipDays = likely && likely > order.exFactoryDate ? workingDaysThrough(order.exFactoryDate, likely) - 1 : 0;
-  const missesVessel = !likely || likely > order.shipCutoff;
+  /* With part of the order booked to fly, the rest of it still has the vessel to make. */
+  const byVessel = shipment?.restQty ? order.qty - shipment.restQty : 0;
+  const packed = stages.find((x) => x.stage === "packing")!.good;
+  const packable = (cutoff: string) => Math.min(order.qty, packed + (today > cutoff ? 0 : workingDaysThrough(today, cutoff) * planOf("packing").dailyPlan));
+  const firstLate = byVessel > shipped && packable(shipment!.bookingCutoff) < byVessel;
+  const flies = shipment?.mode === "air" || !!shipment?.restQty;
+  const missesVessel = !likely || likely > order.shipCutoff || firstLate;
+  if (firstLate) {
+    risks.push({
+      rule: "DELIVERY_SLIP",
+      title: "The part booked by sea will miss its vessel",
+      owner: "manager",
+      reasons: [{ text: `${num(byVessel)} pieces are booked for the vessel closing ${dayName(shipment!.bookingCutoff)}, but packing can reach only ${num(packable(shipment!.bookingCutoff))}.`, source: "Estimated from the packing rate", evidence: { type: "projection", id: order.id } }],
+    });
+  }
   if (!likely || slipDays > 0) {
     risks.push({
       rule: "DELIVERY_SLIP",
-      title: missesVessel ? "The booked vessel will be missed" : "Ex-factory date will slip",
+      title: missesVessel ? (flies ? "The booked flight will be missed" : "The booked vessel will be missed") : "Ex-factory date will slip",
       owner: "manager",
       reasons: [{
         text: likely
-          ? `Projected ex-factory ${dayName(likely)}, ${slipDays} working ${slipDays === 1 ? "day" : "days"} after the agreed ${dayName(order.exFactoryDate)}.${missesVessel ? ` The vessel cut-off is ${dayName(order.shipCutoff)}.` : ""}`
+          ? `Projected ex-factory ${dayName(likely)}, ${slipDays} working ${slipDays === 1 ? "day" : "days"} after the agreed ${dayName(order.exFactoryDate)}.${missesVessel ? ` ${flies ? "The flight is booked for" : "The vessel cut-off is"} ${dayName(order.shipCutoff)}.` : ""}`
           : STAGE_KEYS.every((k) => holds[k].eta) ? "No date can be projected: at the current pace this would take years." : "No date can be projected: nothing covers the missing material.",
         source: "Estimated from stage rates and material dates",
         evidence: { type: "projection", id: order.id },
@@ -144,17 +165,24 @@ function calculate(rows: Rows, order: Order, today: string) {
     });
   }
 
-  const severity: Severity = missesVessel ? "at_risk" : risks.length ? "watch" : "on_track";
+  const severity: Severity = closed ? "on_track" : missesVessel ? "at_risk" : risks.length ? "watch" : "on_track";
   const assumptions = [
     recent("sewing").length ? `Sewing keeps its last three days' average, ${num(Math.round(rates.sewing))} a day.` : `Sewing runs at its planned ${num(rates.sewing)} a day.`,
     "Cutting, finishing and packing run at their planned daily rates.",
     ...(STAGE_KEYS.some((k) => starts[k] > today) ? ["A stage that has not begun starts on its planned date."] : []),
     ...(waiting.length && waiting.every((m) => m.coveredBy) ? [`Missing material arrives ${dayName(waiting.map((m) => m.coveredBy!).sort().at(-1)!)} and passes inspection the next working day.`] : []),
-    "Fridays and 16 Dec are off.",
+    daysOff(rows, today, likely ?? order.shipCutoff),
   ];
-  return { stages, materials, risks, severity, slipDays, projected: { likely, best, worst }, input, assumptions, fabricPieces, problem: null as string | null };
+  /* A finished order has nothing left to be late. */
+  if (closed) risks.length = 0;
+  return { stages, materials, risks, severity, slipDays: closed ? 0 : slipDays, missesVessel: !closed && missesVessel, firstLate: !closed && firstLate, shipped, closed, projected: { likely, best, worst }, input, assumptions, fabricPieces, problem: null as string | null };
 }
 export type Health = ReturnType<typeof calculate>;
+
+function daysOff(rows: Rows, from: string, to: string) {
+  const dates = rows.holidays.map((h) => h.date).filter((d) => d >= from && d <= to).sort();
+  return dates.length ? `Fridays and ${dates.map((d) => dayName(d)).join(", ")} are off.` : "Fridays are off.";
+}
 
 /** An order that cannot be calculated is shown as such, never as on track (invariant 12). */
 export function assess(rows: Rows, order: Order, today: string): Health {
@@ -170,8 +198,12 @@ export function assess(rows: Rows, order: Order, today: string): Health {
       risks: [{ rule: "DELIVERY_SLIP", title: "Cannot be calculated", owner: "merchandiser", reasons: [{ text: problem, source: "Calculation", evidence: { type: "projection", id: order.id } }] }],
       severity: "at_risk",
       slipDays: 0,
+      missesVessel: false,
+      firstLate: false,
+      shipped: 0,
+      closed: false,
       projected: { likely: null, best: null, worst: null },
-      input: { today, starts: { cutting: today, sewing: today, finishing: today, packing: today }, remaining: zero, rates: zero, holds: { cutting: none, sewing: none, finishing: none, packing: none } },
+      input: { calendar: calendarOf(rows), today, starts: { cutting: today, sewing: today, finishing: today, packing: today }, remaining: zero, rates: zero, holds: { cutting: none, sewing: none, finishing: none, packing: none } },
       assumptions: [],
       fabricPieces: 0,
       problem,
