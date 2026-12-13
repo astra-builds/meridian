@@ -81,9 +81,11 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 | Shipment conditions | view | **own orders** | no |
 | Choose and approve the option | **yes** | suggests | no |
 | Approve the buyer email | view | **own orders** | no |
+| Record the buyer's reply and rebook | view | **own orders** | no |
+| Record what has shipped | view | **own orders** | view |
 | Create and edit orders | **all** | **own orders** | no |
 | Buyers and suppliers | **yes** | **yes** | no |
-| Factories, lines and people | **yes** | no | no |
+| Factories, lines, people and holidays | **yes** | no | no |
 
 **History is never overwritten.** A correction, rate change, condition change or revised promise is a new row pointing at the old one, with who, when and (for corrections) why. An approved decision keeps a copy of the inputs it used; if any of them change later it is marked **Inputs changed, review**.
 
@@ -185,6 +187,12 @@ Drizzle ORM → libSQL: SQLite file locally · Turso when deployed
 
 - **Severity:** *At risk* when the projected slip exceeds the buffer to the vessel cutoff; *Watch* for a signal within the buffer; otherwise *On track*.
 - **Projection:** a stage that has not begun starts on its planned date. Each material holds back only the stage that needs it, until its arrival date plus one day of inspection; sewing runs at the average of the last three reports, finishing and packing use planned durations. Labelled *Estimated* with these assumptions.
+
+## Closing the loop
+
+- **The buyer agrees:** the order's dates move to the agreed plan, the stage plan restarts from where the work stands, and need-by dates move to the promised ones. The risk then clears by calculation. The agreement covers those dates only.
+- **The buyer refuses:** the option is ruled out and the order goes back to the manager.
+- **Shipping:** only packed pieces can leave. An order closes when everything has left, or short with a reason. A wrong entry is taken back by a new record.
 
 ## AI gateway
 

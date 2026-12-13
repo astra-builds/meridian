@@ -34,6 +34,9 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Could be made** | Pieces the received fabric allows. An estimate, never finished goods. | available, ready |
 | **Ready to dispatch** | Quantity the operator confirms can ship by the cutoff. | produced |
 | **Condition** | Something a split or later shipment depends on (letter of credit, packing, buyer agreement): `unknown`, `confirmed` or `not_allowed`. | assumption |
+| **Departure** | Pieces that left the factory, by sea or air, recorded by the merchandiser. | shipment (the booking) |
+| **Closed order** | Everything has left, or it was closed short with a reason. It leaves the active lists. | done, archived |
+| **Rebook** | Move an order to the plan the manager approved and, if needed, the buyer agreed. | reschedule |
 | **Decision** | The option a manager chose, with a copy of the inputs used. It is **to propose** while buyer agreement is pending. | recommendation |
 | **Action** | Something a person approves: a chosen option or a buyer email. States: `draft → pending_approval → approved → executed`, or `rejected`. | task, job |
 | **Persona** | A demo identity with a role (`manager`, `merchandiser`, `operator`) and a scope. Stands in for real auth. The buyer is a record, not a persona. | user (for the demo identity), account |

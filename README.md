@@ -16,7 +16,9 @@ Open `/app`. Everything starts on Monday 21 December 2026 at 09:41.
 4. As **Operator**, on the same order, confirm the quantity ready by the cut-off (6250, 5750, 3500).
 5. As **Manager**, approve the split shipment as a proposal to the buyer.
 6. As **Merchandiser**, approve the buyer email and copy it.
-7. As **Operator**, record that the 4,000 m arrived. The risk clears and the decision is marked as no longer needed.
+7. Record the buyer's reply. If they agreed, the order is rebooked to the new date and the risk clears.
+
+If the 4,000 m of fabric arrives before that, record it as **Operator** and the decision is marked as no longer needed.
 
 **Reset to 09:41** in the sidebar starts again.
 

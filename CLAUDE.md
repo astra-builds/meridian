@@ -6,7 +6,7 @@ Meridian is an order-risk and decision desk for ready-made-garment (RMG) manufac
 
 ## Status
 
-- **Current phase: 3 — close the loop** ("The whole product" in `docs/PLAN.md`).
+- **Current phase: 4 — accounts and safety** ("The whole product" in `docs/PLAN.md`).
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
   - Feature freeze: Sat 19 Dec.
@@ -84,9 +84,9 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 6. Code computes every number, date, ranking and commitment. The model only phrases.
 7. Scope lives in the API query and DTO redaction. The UI and prompts only mirror it.
 8. History is never overwritten: reports, material events, rates, conditions and events are append-only. A change is a new row that points at the old one. An order's plan is edited in place, and the event keeps the form it replaced.
-9. "Now" comes from `server/domain/clock.ts`. The demo clock is anchored at Mon 21 Dec 2026, 09:41. It is frozen and advances only on actions.
+9. "Now" comes from `server/domain/clock.ts`. The sample is anchored at Mon 21 Dec 2026, 09:41, frozen, and advances only on actions. A company's own records use the real date in Dhaka.
 10. Simulated or assumed things carry an honest label in the UI ("Illustrative data").
-11. Days are working days: Fridays and listed holidays (16 Dec) are off.
+11. Days are working days: Fridays and the holidays listed in Setup are off. Use `calendarOf(rows)`, never a fixed list.
 12. Risks are computed from raw records and never edited by hand. A save and its recompute are one transaction, and a failed computation is shown as such, never as *On track*.
 13. Overtime respects the legal working-hours cap.
 14. Production is not tracked per colour, so no screen or email claims how many pieces of a colour are finished. Fabric in hand gives an **estimate** of what could be made; only a floor confirmation makes a quantity dispatchable.
@@ -127,7 +127,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - [x] **Story loop** (12–13 Dec). One seeded order runs from floor report to approved buyer email on the API.
 - [x] **1 Every order works** (13–14 Dec)
 - [x] **2 Your own data** (14–15 Dec)
-- [ ] **3 Close the loop** (15–16 Dec)
+- [x] **3 Close the loop** (15–16 Dec)
 - [ ] **4 Accounts and safety** (16–17 Dec)
 - [ ] **5 Harden and release** (17–19 Dec)
 
