@@ -1,0 +1,85 @@
+/* The two AI tasks. Each sends the fewest facts it can, checks what comes back,
+   caches it by its input, and falls back to a template. The model gets no
+   figures, no tools and no database, and nothing it writes changes a record. */
+import { createHash } from "node:crypto";
+import { and, desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import type { AiMode, AiSource } from "../../shared/commands.js";
+import type { Db } from "../db/client.js";
+import { aiCalls } from "../db/schema.js";
+import { templateOpening } from "../domain/email.js";
+import { explainOption } from "../domain/explain.js";
+import { CONDITION_LABELS, inputsOf, type Option, type OptionId } from "../domain/options.js";
+import type { Order } from "../domain/health.js";
+import { proseProblem } from "../domain/prose.js";
+import type { Rows } from "../domain/rows.js";
+import type { Llm } from "./llm.js";
+
+export type Ai = { db: Db; llm: Llm | null; mode: AiMode };
+
+/** The first JSON object in a reply: free models often add words around it. */
+const jsonIn = (reply: string): unknown => {
+  try {
+    return JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
+  } catch {
+    return null;
+  }
+};
+
+async function run<T>({ db, llm, mode }: Ai, task: string, system: string, input: unknown, parse: (reply: unknown) => T | null): Promise<{ output: T; source: "model" | "cache" } | null> {
+  if (mode === "off") return null;
+  const user = JSON.stringify(input);
+  const inputHash = createHash("sha256").update(`${task}\n${system}\n${user}`).digest("hex");
+  const [hit] = await db.select().from(aiCalls).where(and(eq(aiCalls.task, task), eq(aiCalls.inputHash, inputHash), eq(aiCalls.status, "ok"))).orderBy(desc(aiCalls.createdAt)).limit(1);
+  if (hit) return { output: hit.output as T, source: "cache" };
+  if (mode !== "live" || !llm) return null;
+
+  const started = Date.now();
+  let output: T | null = null;
+  let status = "error";
+  try {
+    output = parse(jsonIn(await llm.complete(system, user)));
+    status = output ? "ok" : "rejected";
+  } catch {
+    /* A timeout or a refused request: the template is used. */
+  }
+  await db.insert(aiCalls).values({ id: crypto.randomUUID(), task, inputHash, provider: "openai-compatible", model: llm.model, status, latencyMs: Date.now() - started, output, createdAt: new Date().toISOString() });
+  return output ? { output, source: "model" } : null;
+}
+
+const EXPLAIN = "You explain trade-offs between shipment options to a garment merchandiser. For each option id you are given, write one or two plain sentences on what is gained and what is given up. Use no digits, no dates, no money and no words that rank or recommend (such as cheapest, best or fastest). Reply with only a JSON object whose keys are the option ids.";
+
+export async function explainOptions(ai: Ai, rows: Rows, order: Order, options: Option[]) {
+  const { conditions } = inputsOf(rows, order);
+  const facts = {
+    style: order.style,
+    options: options.map((o) => ({
+      id: o.id,
+      name: o.title,
+      possible: o.status !== "not_possible",
+      travels: o.departures.map((d) => d.how.split(",").join(" ")),
+      needs: o.conditions.filter((k) => conditions.find((c) => c.kind === k)?.state !== "confirmed").map((k) => CONDITION_LABELS[k]),
+    })),
+  };
+  const reply = z.record(z.string(), z.string());
+  const result = await run(ai, "explainOptions", EXPLAIN, facts, (raw) => {
+    const parsed = reply.safeParse(raw);
+    if (!parsed.success) return null;
+    const good = Object.entries(parsed.data).filter(([id, text]) => options.some((o) => o.id === id) && !proseProblem(text, "explanation"));
+    return good.length ? Object.fromEntries(good) : null;
+  });
+  return Object.fromEntries(
+    options.map((o) => [o.id, result?.output[o.id] ? { text: result.output[o.id], source: result.source as AiSource } : { text: explainOption(o.id), source: "fallback" as AiSource }]),
+  ) as Record<OptionId, { text: string; source: AiSource }>;
+}
+
+const DRAFT = "You write only the opening of a business email from a garment factory to its buyer: a greeting and one or two sentences of context. The facts, dates and commitments are added separately, so write none. Use no digits, dates, prices, promises, discounts or rankings. Reply with only a JSON object: {\"opening\": \"...\"}.";
+
+export async function draftOpening(ai: Ai, facts: { buyer: string; style: string; kind: "request" | "notice"; plan: string }) {
+  const reply = z.object({ opening: z.string() });
+  const result = await run(ai, "draftBuyerEmail", DRAFT, facts, (raw) => {
+    const parsed = reply.safeParse(raw);
+    return parsed.success && !proseProblem(parsed.data.opening, "email") ? parsed.data.opening.trim() : null;
+  });
+  return result ? { opening: result.output, source: result.source as AiSource } : { opening: templateOpening(facts.buyer, facts.style), source: "fallback" as AiSource };
+}
