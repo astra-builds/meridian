@@ -7,8 +7,7 @@ import { current } from "../../server/domain/history.js";
 import { CONDITION_LABELS, inputsOf, packableByCutoff, type ConditionKind } from "../../server/domain/options.js";
 import { can } from "../../server/domain/permissions.js";
 import { CONDITION_KINDS, CONDITION_STATES, FIGURE_NAMES } from "../../shared/enums.js";
-import { TODAY, confirmReady, setCondition, setFigure } from "./store";
-import { nameOf, stamp, useWorld, type Item } from "./world";
+import { TODAY, nameOf, stamp, useWorld, type Item } from "./world";
 
 type FigureName = (typeof FIGURE_NAMES)[number];
 const FIGURE_LABEL: Record<FigureName, string> = {
@@ -49,7 +48,7 @@ export default function Dependencies({ item }: { item: Item }) {
 }
 
 function Conditions({ item, rows }: { item: Item; rows: ReturnType<typeof inputsOf>["conditions"] }) {
-  const { persona, done, state } = useWorld();
+  const { persona, run, busy, state } = useWorld();
   const editable = can(persona, "conditions", item.order);
   return (
     <div className="border-b hair-dark p-5 md:border-b-0 md:border-r">
@@ -60,7 +59,7 @@ function Conditions({ item, rows }: { item: Item; rows: ReturnType<typeof inputs
           return (
             <Field key={kind} label={CONDITION_LABELS[kind]} hint={row ? `${nameOf(state.rows, row.recordedBy)}, ${stamp(row.recordedAt)}` : undefined}>
               {(id) => (
-                <select id={id} className={inputClass} value={row?.state ?? "unknown"} disabled={!editable} onChange={(e) => done(setCondition(persona, item.order.id, kind, e.target.value as (typeof CONDITION_STATES)[number]), "Condition recorded")}>
+                <select id={id} className={inputClass} value={row?.state ?? "unknown"} disabled={!editable || busy} onChange={(e) => run({ type: "condition", po: item.po, kind, state: e.target.value as (typeof CONDITION_STATES)[number] }, "Condition recorded")}>
                   {CONDITION_STATES.map((s) => (
                     <option key={s} value={s}>
                       {STATE_LABEL[s]}
@@ -77,7 +76,7 @@ function Conditions({ item, rows }: { item: Item; rows: ReturnType<typeof inputs
 }
 
 function Ready({ item }: { item: Item }) {
-  const { persona, done, state } = useWorld();
+  const { persona, run, warn, busy, state } = useWorld();
   const { colours } = inputsOf(state.rows, item.order);
   const live = current(state.rows.dispatchConfirmations.filter((c) => c.orderId === item.order.id));
   const editable = can(persona, "confirm_ready", item.order);
@@ -88,7 +87,8 @@ function Ready({ item }: { item: Item }) {
       className="p-5"
       onSubmit={(e) => {
         e.preventDefault();
-        done(confirmReady(persona, item.order.id, Object.fromEntries(colours.map((c) => [c.colour, values[c.colour] === "" ? NaN : Number(values[c.colour])]))), "Ready quantity confirmed");
+        if (colours.some((c) => !values[c.colour])) return warn("Enter a quantity for every colour.");
+        run({ type: "ready", po: item.po, quantities: Object.fromEntries(colours.map((c) => [c.colour, Number(values[c.colour])])) }, "Ready quantity confirmed");
       }}
     >
       <p className="mono text-amber">Ready to dispatch by the cut-off</p>
@@ -116,7 +116,7 @@ function Ready({ item }: { item: Item }) {
         A colour cannot exceed what its fabric could make. The total cannot exceed {fmt(limit)}, what is packed plus what packing can add by the cut-off.
       </Source>
       {editable && (
-        <Button type="submit" className="mt-4 w-full">
+        <Button type="submit" className="mt-4 w-full" disabled={busy}>
           Confirm quantities
         </Button>
       )}
@@ -125,7 +125,7 @@ function Ready({ item }: { item: Item }) {
 }
 
 function Figure({ item, name, colour, value, source }: { item: Item; name: FigureName; colour: string; value: number; source: string }) {
-  const { persona, done } = useWorld();
+  const { persona, run, busy } = useWorld();
   const [draft, setDraft] = useState(String(value));
   const editable = can(persona, "rates", item.order);
   const changed = draft !== String(value);
@@ -133,7 +133,7 @@ function Figure({ item, name, colour, value, source }: { item: Item; name: Figur
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        done(setFigure(persona, item.order.id, name, Number(draft), colour), "Figure updated. The old value is kept.");
+        run({ type: "figure", po: item.po, name, colour, value: Number(draft) }, "Figure updated. The old value is kept.");
       }}
     >
       <Field label={`${FIGURE_LABEL[name]}${colour && ` · ${colour}`}`} hint={source}>
@@ -141,7 +141,7 @@ function Figure({ item, name, colour, value, source }: { item: Item; name: Figur
           <div className="flex gap-2">
             <input id={id} type="number" step="any" min="0" className={inputClass} value={draft} disabled={!editable} onChange={(e) => setDraft(e.target.value)} />
             {changed && (
-              <button type="submit" className="mono border border-amber px-3 !text-[11px] text-amber hover:bg-amber hover:text-ink">
+              <button type="submit" disabled={busy} className="mono border border-amber px-3 !text-[11px] text-amber hover:bg-amber hover:text-ink">
                 Save
               </button>
             )}

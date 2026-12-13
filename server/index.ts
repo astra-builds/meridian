@@ -1,48 +1,115 @@
-/* The API. Route handlers stay thin; rules live in server/domain. Identity is a
-   demo persona in a cookie: scope is enforced here, but this is not real auth. */
+/* The API. Route handlers stay thin: scope in modules/scope.ts, write rules in
+   modules/commands.ts, calculations in domain/. Identity is a demo persona
+   named in a header: scope is enforced here, but this is not real auth. */
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { getCookie, setCookie } from "hono/cookie";
-import { z } from "zod";
+import { bodyLimit } from "hono/body-limit";
+import type { z } from "zod";
+import { AiBody, AiModeBody, Command } from "../shared/commands.js";
+import { draftOpening, explainOptions, type Ai } from "./ai/tasks.js";
+import { llmFromEnv, type Llm } from "./ai/llm.js";
 import type { Db } from "./db/client.js";
 import * as s from "./db/schema.js";
 import { seedDb } from "./db/seed.js";
-import type { Persona } from "./domain/permissions.js";
-import { listOrders, orderDetail, summary } from "./modules/orders.js";
+import { DEMO_TODAY } from "./domain/clock.js";
+import { decisionOf, inputsChanged, type DecisionEffect } from "./domain/decision.js";
+import { assess } from "./domain/health.js";
+import { OPTION_TITLES, buildOptions } from "./domain/options.js";
+import { can, type Persona } from "./domain/permissions.js";
+import { execute } from "./modules/commands.js";
+import { listOrders, orderDetail } from "./modules/orders.js";
+import { loadRows, nextInstant, readSettings, saveChange } from "./modules/repo.js";
+import { scopeRows } from "./modules/scope.js";
 
-export function createApp(db: Db) {
+export function createApp(db: Db, { llm = llmFromEnv() }: { llm?: Llm | null } = {}) {
   const app = new Hono<{ Variables: { persona: Persona } }>().basePath("/api");
-  const findPersona = (id: string) => db.query.personas.findFirst({ where: eq(s.personas.id, id) });
+  app.use("*", bodyLimit({ maxSize: 16 * 1024 }));
+  app.onError((error, c) => {
+    console.error(error);
+    return c.json({ error: "Something went wrong on the server. Nothing was saved." }, 500);
+  });
+
+  const body = async <T extends z.ZodType>(request: Request, schema: T) => schema.safeParse(await request.json().catch(() => null));
+  /* Set DEMO_KEY on a public deployment so a stranger cannot wipe the demo. */
+  const locked = (key: string | undefined) => !!process.env.DEMO_KEY && key !== process.env.DEMO_KEY;
 
   app.get("/health", (c) => c.json({ ok: true }));
   app.get("/personas", async (c) => c.json((await db.select().from(s.personas)).map(({ id, name, role }) => ({ id, name, role }))));
-  app.post("/session", async (c) => {
-    const body = z.object({ personaId: z.string() }).safeParse(await c.req.json().catch(() => null));
-    const persona = body.success ? await findPersona(body.data.personaId) : undefined;
-    if (!persona) return c.json({ error: "Unknown persona" }, 400);
-    setCookie(c, "persona", persona.id, { path: "/", sameSite: "Lax", httpOnly: true });
-    return c.json({ id: persona.id, name: persona.name, role: persona.role });
-  });
   app.post("/demo/reset", async (c) => {
+    if (locked(c.req.header("x-demo-key"))) return c.json({ error: "Reset needs the demo key." }, 401);
     await seedDb(db);
+    return c.json({ ok: true });
+  });
+  app.post("/demo/ai-mode", async (c) => {
+    if (locked(c.req.header("x-demo-key"))) return c.json({ error: "Changing the AI mode needs the demo key." }, 401);
+    const parsed = await body(c.req.raw, AiModeBody);
+    if (!parsed.success) return c.json({ error: "Unknown AI mode." }, 400);
+    await db.insert(s.settings).values({ key: "ai_mode", value: parsed.data.mode }).onConflictDoUpdate({ target: s.settings.key, set: { value: parsed.data.mode } });
     return c.json({ ok: true });
   });
 
   app.use("*", async (c, next) => {
-    const persona = await findPersona(getCookie(c, "persona") ?? "");
-    if (!persona) return c.json({ error: "Choose a persona first" }, 401);
+    const persona = await db.query.personas.findFirst({ where: eq(s.personas.id, c.req.header("x-persona") ?? "") });
+    if (!persona) return c.json({ error: "Choose a persona first." }, 401);
     c.set("persona", persona);
     await next();
   });
-  app.get("/me", (c) => {
-    const { id, name, role } = c.var.persona;
-    return c.json({ id, name, role });
+
+  /* Everything this persona may see. Windows poll this, so it answers cheaply when nothing moved. */
+  app.get("/state", async (c) => {
+    const settings = await readSettings(db);
+    const ai = { mode: settings.aiMode, configured: !!llm };
+    const version = `${settings.epoch}:${settings.minutes}:${settings.aiMode}`;
+    if (c.req.query("since") === version) return c.json({ unchanged: true });
+    return c.json({ version, minutes: settings.minutes, ai, rows: scopeRows(await loadRows(db), c.var.persona) });
   });
-  app.get("/summary", async (c) => c.json(await summary(db, c.var.persona)));
-  app.get("/orders", async (c) => c.json(await listOrders(db, c.var.persona)));
+
+  app.post("/commands", async (c) => {
+    const parsed = await body(c.req.raw, Command);
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "That request is not valid." }, 400);
+    /* The clock is read first: if anyone saves while we check, our save is refused. */
+    const settings = await readSettings(db);
+    const outcome = execute(await loadRows(db), c.var.persona, parsed.data, { today: DEMO_TODAY, at: nextInstant(settings.minutes), newId: () => crypto.randomUUID() });
+    if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
+    if (!(await saveChange(db, settings, outcome.change))) return c.json({ error: "Someone else saved first. Check the figures and try again." }, 409);
+    return c.json({ ok: true });
+  });
+
+  app.get("/orders", async (c) => c.json(listOrders(await loadRows(db), c.var.persona, DEMO_TODAY)));
   app.get("/orders/:po", async (c) => {
-    const detail = await orderDetail(db, c.var.persona, c.req.param("po"));
-    return detail ? c.json(detail) : c.json({ error: "Order not found" }, 404);
+    const detail = orderDetail(await loadRows(db), c.var.persona, c.req.param("po"), DEMO_TODAY);
+    return detail ? c.json(detail) : c.json({ error: "Order not found." }, 404);
+  });
+
+  /* The order, its options and the model settings, for the two AI routes. */
+  const forAi = async (persona: Persona, request: Request) => {
+    const parsed = await body(request, AiBody);
+    const rows = await loadRows(db);
+    const order = parsed.success ? scopeRows(rows, persona).orders.find((o) => o.poNumber === parsed.data.po) : undefined;
+    if (!order) return null;
+    const ai: Ai = { db, llm, mode: (await readSettings(db)).aiMode };
+    return { rows, order, ai };
+  };
+
+  app.post("/ai/explain", async (c) => {
+    const found = await forAi(c.var.persona, c.req.raw);
+    if (!found) return c.json({ error: "Order not found." }, 404);
+    const { rows, order, ai } = found;
+    if (!can(c.var.persona, "see_money", order)) return c.json({ error: "Your role cannot do this on this order." }, 403);
+    const { options } = buildOptions(rows, order, assess(rows, order, DEMO_TODAY), DEMO_TODAY);
+    return c.json(await explainOptions(ai, rows, order, options));
+  });
+
+  app.post("/ai/draft", async (c) => {
+    const found = await forAi(c.var.persona, c.req.raw);
+    if (!found) return c.json({ error: "Order not found." }, 404);
+    const { rows, order, ai } = found;
+    if (!can(c.var.persona, "approve_email", order)) return c.json({ error: "Your role cannot do this on this order." }, 403);
+    const decision = decisionOf(rows, order.id);
+    if (decision?.status !== "approved" || inputsChanged(rows, order, decision, DEMO_TODAY)) return c.json({ error: "There is no standing decision to write about." }, 409);
+    const { option } = (decision.effect as DecisionEffect).inputs;
+    const buyer = rows.buyers.find((b) => b.id === order.buyerId)!.name;
+    return c.json(await draftOpening(ai, { buyer, style: order.style, kind: decision.body === "to_propose" ? "request" : "notice", plan: OPTION_TITLES[option] }));
   });
 
   return app;

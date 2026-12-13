@@ -4,11 +4,10 @@ import { useState } from "react";
 import { useStatusColor } from "../components/panels";
 import type { Status } from "../data";
 import { Button, Source } from "../ui/controls";
-import { explainOption } from "../../server/domain/explain.js";
 import { dayName, num, usd } from "../../server/domain/format.js";
 import { OPTION_TITLES, type Option, type OptionStatus } from "../../server/domain/options.js";
 import { can } from "../../server/domain/permissions.js";
-import { chooseOption } from "./store";
+import { SOURCE_LABEL, askExplanations } from "./api";
 import { useWorld, type Item } from "./world";
 
 const STATE: Record<OptionStatus, { label: string; tone: Status }> = {
@@ -19,8 +18,21 @@ const STATE: Record<OptionStatus, { label: string; tone: Status }> = {
 };
 
 export default function Options({ item }: { item: Item }) {
-  const [explain, setExplain] = useState(false);
+  const { persona, warn } = useWorld();
+  const [texts, setTexts] = useState<Awaited<ReturnType<typeof askExplanations>> | null>(null);
+  const [asking, setAsking] = useState(false);
   const { options, needed, lowestCost, earliest } = item.options;
+  const explain = async () => {
+    if (texts) return setTexts(null);
+    setAsking(true);
+    try {
+      setTexts(await askExplanations(persona.id, item.po));
+    } catch (error) {
+      warn((error as Error).message);
+    } finally {
+      setAsking(false);
+    }
+  };
   if (!needed)
     return (
       <section className="border hair-dark bg-coal p-5">
@@ -32,13 +44,13 @@ export default function Options({ item }: { item: Item }) {
     <section aria-label="Options" className="border hair-dark bg-coal">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b hair-dark px-5 py-3">
         <p className="mono text-amber">Options · against the booked sea shipment</p>
-        <Button look="quiet" aria-pressed={explain} onClick={() => setExplain((v) => !v)}>
-          {explain ? "Hide the trade-offs" : "Explain the trade-offs"}
+        <Button look="quiet" aria-pressed={!!texts} disabled={asking} onClick={explain}>
+          {asking ? "Writing…" : texts ? "Hide the trade-offs" : "Explain the trade-offs"}
         </Button>
       </header>
       <div className="grid xl:grid-cols-2">
         {options.map((o) => (
-          <Card key={o.id} item={item} option={o} cheapest={lowestCost.includes(o.id)} soonest={earliest.includes(o.id)} explain={explain} />
+          <Card key={o.id} item={item} option={o} cheapest={lowestCost.includes(o.id)} soonest={earliest.includes(o.id)} explanation={texts?.[o.id]} />
         ))}
       </div>
       <p className="px-5 py-3 text-[12px] leading-relaxed text-ivory/55">
@@ -48,8 +60,8 @@ export default function Options({ item }: { item: Item }) {
   );
 }
 
-function Card({ item, option: o, cheapest, soonest, explain }: { item: Item; option: Option; cheapest: boolean; soonest: boolean; explain: boolean }) {
-  const { persona, done } = useWorld();
+function Card({ item, option: o, cheapest, soonest, explanation }: { item: Item; option: Option; cheapest: boolean; soonest: boolean; explanation?: Awaited<ReturnType<typeof askExplanations>>[Option["id"]] }) {
+  const { persona, run, busy } = useWorld();
   const color = useStatusColor();
   const state = STATE[o.status];
   const choosable = o.status === "available" || o.status === "to_propose";
@@ -105,15 +117,15 @@ function Card({ item, option: o, cheapest, soonest, explain }: { item: Item; opt
           {n}
         </p>
       ))}
-      {explain && (
+      {explanation && (
         <p className="mt-3 border-l-2 border-amber pl-3 text-[13px] leading-snug text-ivory/85">
-          {explainOption(o.id)}
-          <span className="mono mt-1 block !text-[10px] text-ivory/50">Template · no model connected yet</span>
+          {explanation.text}
+          <span className="mono mt-1 block !text-[10px] text-ivory/50">{SOURCE_LABEL[explanation.source]}</span>
         </p>
       )}
       {(decide || suggest) && (
         <div className="mt-auto pt-4">
-          <Button className="w-full" look={decide ? "primary" : "outline"} disabled={!choosable} onClick={() => done(chooseOption(persona, item.order.id, o.id), decide ? `${o.title} approved` : "Sent to the manager")}>
+          <Button className="w-full" look={decide ? "primary" : "outline"} disabled={!choosable || busy} onClick={() => run({ type: "decision", po: item.po, option: o.id }, decide ? `${o.title} approved` : "Sent to the manager")}>
             {decide ? (o.status === "to_propose" ? "Approve: propose to buyer" : "Approve this option") : "Suggest to the manager"}
           </Button>
         </div>

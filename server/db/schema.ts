@@ -9,9 +9,7 @@ import {
   FIGURE_NAMES,
   MATERIAL_EVENT_KINDS,
   MATERIAL_EVENT_STATES,
-  RISK_RULES,
   ROLES,
-  SEVERITIES,
   STAGE_KEYS,
   SUPPLIER_KINDS,
 } from "../../shared/enums.js";
@@ -120,7 +118,7 @@ export const materialEvents = sqliteTable("material_events", {
   recordedAt: text("recorded_at").notNull(),
   note: text("note"),
   supersedesId: text("supersedes_id").references((): AnySQLiteColumn => materialEvents.id),
-});
+}, (t) => [uniqueIndex("material_events_superseded_once").on(t.supersedesId)]);
 
 export const shipments = sqliteTable(
   "shipments",
@@ -233,31 +231,9 @@ export const events = sqliteTable(
   (t) => [index("events_order").on(t.orderId, t.occurredAt)],
 );
 
-export type RiskReason = { code: string; text: string; evidence: { type: string; id: string } };
-
-/* Derived from raw records after every write; never edited by hand. */
-export const risks = sqliteTable(
-  "risks",
-  {
-    id: id(),
-    orderId: text("order_id").notNull().references(() => orders.id),
-    rule: text("rule", { enum: RISK_RULES }).notNull(),
-    severity: text("severity", { enum: SEVERITIES }).notNull(),
-    title: text("title").notNull(),
-    reasons: text("reasons_json", { mode: "json" }).$type<RiskReason[]>().notNull(),
-    slipDaysLikely: integer("slip_days_likely"),
-    slipDaysBest: integer("slip_days_best"),
-    slipDaysWorst: integer("slip_days_worst"),
-    ownerRole: text("owner_role", { enum: ROLES }).notNull(),
-    computedAt: text("computed_at").notNull(),
-  },
-  (t) => [uniqueIndex("risks_order_rule").on(t.orderId, t.rule)],
-);
-
 export const actions = sqliteTable("actions", {
   id: id(),
   orderId: text("order_id").notNull().references(() => orders.id),
-  riskId: text("risk_id"),
   kind: text("kind").notNull(),
   title: text("title").notNull(),
   body: text("body").notNull(),

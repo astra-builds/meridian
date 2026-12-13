@@ -1,9 +1,19 @@
 /* Local entry: the API, plus the built site in production mode. */
+import { existsSync, readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { setupDb } from "./db/setup.js";
 import { createApp } from "./index.js";
+
+/* Only the model and demo settings are read from .env.local: a pulled Vercel
+   file also holds the remote database, which local runs must not touch. */
+if (existsSync(".env.local")) {
+  for (const [key, value] of Object.entries(parseEnv(readFileSync(".env.local", "utf8")))) {
+    if (/^(LLM_|AI_MODE$|DEMO_KEY$)/.test(key) && value) process.env[key] ??= value;
+  }
+}
 
 const root = new Hono().route("/", createApp(await setupDb()));
 if (process.env.NODE_ENV === "production") {

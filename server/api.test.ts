@@ -1,15 +1,21 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { OrderDetail, Summary } from "../shared/dto.js";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import type { Command } from "../shared/commands.js";
+import type { Llm } from "./ai/llm.js";
 import { Db, migrateDb, openDb } from "./db/client.js";
-import { aiCalls } from "./db/schema.js";
+import { aiCalls, productionReports } from "./db/schema.js";
 import { buildSeed, seedDb } from "./db/seed.js";
-import { couldBeMade } from "./domain/materials.js";
+import { draftEmail, emailText, templateOpening } from "./domain/email.js";
+import type { Rows } from "./domain/rows.js";
 import { createApp } from "./index.js";
 
 const dir = mkdtempSync(join(tmpdir(), "meridian-api-"));
+/* The fake model answers whatever the test puts in `reply` and keeps what it was asked. */
+let reply = "";
+const asked: string[] = [];
+const llm: Llm = { model: "fake", complete: async (system, user) => (asked.push(`${system}\n${user}`), reply) };
 let db: Db;
 let app: ReturnType<typeof createApp>;
 
@@ -17,50 +23,166 @@ beforeAll(async () => {
   db = openDb(`file:${join(dir, "test.db")}`);
   await migrateDb(db);
   await seedDb(db);
-  app = createApp(db);
+  app = createApp(db, { llm });
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-const get = (path: string, persona?: string) => app.request(`/api${path}`, persona ? { headers: { cookie: `persona=${persona}` } } : {});
+const send = (persona: string, path: string, body?: unknown) =>
+  app.request(`/api${path}`, { method: body === undefined ? "GET" : "POST", headers: { "x-persona": persona }, body: body === undefined ? undefined : JSON.stringify(body) });
+const run = async (persona: string, command: Command) => {
+  const response = await send(persona, "/commands", command);
+  return { status: response.status, ...((await response.json()) as { error?: string }) };
+};
+const state = async (persona: string) => (await (await send(persona, "/state")).json()) as { version: string; rows: Rows };
+const detail = async (persona: string, po = "PO-2048") => (await (await send(persona, `/orders/${po}`)).json()) as { severity: string; projected: { likely: string }; options?: { needed: boolean } };
+const reset = () => app.request("/api/demo/reset", { method: "POST" });
+
+const packing = (good: number, extra: object = {}): Command => ({ type: "report", po: "PO-2048", draft: { stage: "packing", lineId: "dhk3-packing", reportDate: "2026-12-21", good, reject: 0, rework: 0, downtimeMin: 0 }, ...extra });
+const slip: Command = { type: "promise", requirementId: "mat-po-2048-olive", qty: 4000, date: "2026-12-28", via: "phone", note: "", replaces: "mat-po-2048-olive-eta" };
+const condition = (kind: "lc_partial_shipment" | "packing_split"): Command => ({ type: "condition", po: "PO-2048", kind, state: "confirmed" });
+const ready: Command = { type: "ready", po: "PO-2048", quantities: { Olive: 6250, Navy: 5750, Black: 3500 } };
+
+/** Everything up to an approved split. */
+const toDecision = async () => {
+  await run("nadia", slip);
+  await run("nadia", condition("lc_partial_shipment"));
+  await run("nadia", condition("packing_split"));
+  await run("jahid", ready);
+  return run("manager", { type: "decision", po: "PO-2048", option: "split" });
+};
+
+beforeEach(async () => {
+  await reset();
+  await db.delete(aiCalls);
+  reply = "";
+  asked.length = 0;
+});
 
 test("the seed is deterministic", () => expect(buildSeed()).toEqual(buildSeed()));
 
-test("nothing is readable without a persona", async () => expect((await get("/orders")).status).toBe(401));
+describe("scope", () => {
+  test("nothing is readable or writable without a persona", async () => {
+    expect((await app.request("/api/state")).status).toBe(401);
+    expect((await send("nobody", "/commands", packing(10))).status).toBe(401);
+  });
 
-test("each role sees its own set of orders", async () => {
-  const count = async (persona: string) => Summary.parse(await (await get("/summary", persona)).json()).counts.orders;
-  expect(await count("manager")).toBe(20);
-  expect(await count("nadia")).toBe(16);
-  expect(await count("jahid")).toBeLessThan(20);
-  expect(await count("rafi")).toBe(4);
+  test("a merchandiser gets 404 for another merchandiser's order, on reads and writes", async () => {
+    expect((await send("rafi", "/orders/PO-2048")).status).toBe(404);
+    expect((await run("rafi", slip)).status).toBe(404);
+    expect((await send("nadia", "/orders/PO-2076")).status).toBe(404);
+    expect((await state("rafi")).rows.orders.map((o) => o.poNumber)).not.toContain("PO-2048");
+  });
+
+  test("the floor receives no money, conditions or decisions", async () => {
+    await toDecision();
+    const { rows } = await state("jahid");
+    expect(rows.figures.map((f) => f.name).filter((n) => /fob|rate|cost/.test(n))).toEqual([]);
+    expect([rows.conditions, rows.actions]).toEqual([[], []]);
+    expect(rows.events.filter((e) => ["rate", "decision", "email", "condition"].includes(e.type))).toEqual([]);
+    expect(await detail("jahid")).not.toHaveProperty("options");
+  });
+
+  test("each role is refused what the permission table withholds", async () => {
+    expect((await run("nadia", packing(10))).status).toBe(403);
+    expect((await run("jahid", slip)).status).toBe(403);
+    expect((await run("manager", condition("packing_split"))).status).toBe(403);
+    expect((await run("jahid", { type: "figure", po: "PO-2048", name: "fob_per_piece", colour: "", value: 1 })).status).toBe(403);
+    expect((await run("nadia", ready)).status).toBe(403);
+  });
 });
 
-test("a merchandiser gets 404 for another merchandiser's order", async () => {
-  expect((await get("/orders/PO-2048", "rafi")).status).toBe(404);
-  expect((await get("/orders/PO-2076", "nadia")).status).toBe(404);
-  expect((await get("/orders/PO-2076", "rafi")).status).toBe(200);
+describe("floor reports", () => {
+  test("a typo is blocked, a repeat needs a reason, and a correction keeps the original", async () => {
+    expect((await run("jahid", packing(18500))).error).toMatch(/above the order's 18,000/);
+    expect((await run("jahid", packing(1850))).status).toBe(200);
+    expect((await run("jahid", packing(1850))).status).toBe(409);
+    expect((await run("jahid", packing(1800, { correction: "miscounted" }))).status).toBe(200);
+    const mine = (await db.select().from(productionReports)).filter((r) => r.reportDate === "2026-12-21");
+    expect(mine.map((r) => r.good)).toEqual([1850, 1800]);
+  });
+
+  test("two saves at the same moment cannot both count", async () => {
+    const results = await Promise.all([run("jahid", packing(1850)), run("jahid", packing(1850))]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await db.select().from(productionReports)).filter((r) => r.reportDate === "2026-12-21")).toHaveLength(1);
+  });
+
+  test("a line from another factory or stage is refused", async () => {
+    const wrong = { ...packing(10), draft: { ...(packing(10) as Extract<Command, { type: "report" }>).draft, lineId: "ctg2-packing" } };
+    expect((await run("jahid", wrong as Command)).status).toBe(400);
+  });
 });
 
-test("PO-2048 shows the story's stage bars and covered colours before the promise slips", async () => {
-  const detail = OrderDetail.parse(await (await get("/orders/PO-2048", "nadia")).json());
-  expect(detail.order.stages.map((x) => x.pct)).toEqual([80, 72, 58, 35]);
-  expect(detail.order.severity).toBeNull();
-  expect(detail.materials.map((m) => m.shortByNeedBy)).toEqual([0, 0, 0, 0]);
+test("a slipped promise turns the order at risk, and an unmet option cannot be chosen", async () => {
+  expect((await detail("nadia")).severity).toBe("watch");
+  expect((await run("nadia", slip)).status).toBe(200);
+  expect(await detail("nadia")).toMatchObject({ severity: "at_risk", projected: { likely: "2027-01-02" } });
+  /* A split waits for the floor and for two conditions. */
+  expect((await run("manager", { type: "decision", po: "PO-2048", option: "split" })).error).toMatch(/cannot be chosen/);
 });
 
-test("fabric required is computed per colour, and the story's figures agree", async () => {
-  const detail = OrderDetail.parse(await (await get("/orders/PO-2048", "nadia")).json());
-  const colour = (name: string) => detail.materials.find((m) => m.colour === name)!;
-  expect([colour("Olive").required, colour("Navy").required, colour("Black").required]).toEqual([14000, 9200, 5600]);
-  const pieces = buildSeed().orderColours.map((c) => c.qty);
-  expect(pieces.reduce((a, b) => a + b)).toBe(18000);
-  /* 4,000 m of olive is missing: 2,500 jackets. The rest could be made. */
-  const made = [["Olive", 8750], ["Navy", 5750], ["Black", 3500]].map(([name, qty]) => couldBeMade(colour(name as string).received, 1.6, qty as number));
-  expect(made).toEqual([6250, 5750, 3500]);
+test("approve, draft and send: the server composes the email and the arrival retires the decision", async () => {
+  expect((await toDecision()).status).toBe(200);
+  const { rows } = await state("nadia");
+  const decision = rows.actions.find((a) => a.kind === "option")!;
+  expect(decision.status).toBe("approved");
+  const order = rows.orders.find((o) => o.id === "po-2048")!;
+  const { departures } = (decision.effect as { inputs: { departures: { qty: number; how: string; date: string }[] } }).inputs;
+  const seen = emailText(draftEmail({ order, buyer: "Northgate Apparel", sender: "Nadia", option: "split", departures, buyerAgreed: false }));
+  const email = (text: string, opening: string | null = null): Command => ({ type: "email", po: "PO-2048", opening, seen: text });
+  expect((await run("nadia", email(seen.replace("2,500", "2,000")))).status).toBe(409);
+  expect((await run("nadia", email(seen, "We guarantee delivery in 2 days."))).status).toBe(400);
+  expect((await run("manager", email(seen))).status).toBe(403);
+  expect((await run("nadia", email(seen))).status).toBe(200);
+  expect((await state("nadia")).rows.actions.find((a) => a.kind === "buyer_email")!.body).toBe(seen);
+
+  expect((await run("jahid", { type: "arrival", requirementId: "mat-po-2048-olive", qty: 9000, note: "" })).status).toBe(400);
+  expect((await run("jahid", { type: "arrival", requirementId: "mat-po-2048-olive", qty: 4000, note: "gate pass 12" })).status).toBe(200);
+  expect(await detail("nadia")).toMatchObject({ severity: "watch", options: { needed: false } });
+  expect((await run("nadia", email(seen))).status).toBe(409);
 });
 
-test("reset restores the scenario and keeps the AI cache", async () => {
-  await db.insert(aiCalls).values({ id: "x", task: "t", inputHash: "h", provider: "p", model: "m", status: "ok", createdAt: "2026-12-21T09:41:00+06:00" });
-  expect((await app.request("/api/demo/reset", { method: "POST" })).status).toBe(200);
-  expect(await db.select().from(aiCalls)).toHaveLength(1);
+test("state answers cheaply until something changes, and a reset changes it", async () => {
+  const { version } = await state("nadia");
+  const since = async () => (await (await send("nadia", `/state?since=${version}`)).json()) as { unchanged?: boolean };
+  expect((await since()).unchanged).toBe(true);
+  await run("jahid", packing(1850));
+  expect((await since()).unchanged).toBeUndefined();
+  await reset();
+  expect((await since()).unchanged).toBeUndefined();
+});
+
+test("a demo key locks reset and AI mode when it is set", async () => {
+  process.env.DEMO_KEY = "open-sesame";
+  expect((await reset()).status).toBe(401);
+  expect((await app.request("/api/demo/reset", { method: "POST", headers: { "x-demo-key": "open-sesame" } })).status).toBe(200);
+  delete process.env.DEMO_KEY;
+});
+
+describe("the AI tasks", () => {
+  const explain = async () => (await (await send("nadia", "/ai/explain", { po: "PO-2048" })).json()) as Record<string, { text: string; source: string }>;
+  const mode = (value: string) => app.request("/api/demo/ai-mode", { method: "POST", body: JSON.stringify({ mode: value }) });
+
+  test("model text is used once, then cached, and the model is sent no figures", async () => {
+    await run("nadia", slip);
+    reply = 'Here you go: {"air": "Removes the vessel from the plan but every piece flies.", "split": "Only 2500 pieces fly, the best choice."}';
+    const first = await explain();
+    expect([first.air.source, first.split.source]).toEqual(["model", "fallback"]);
+    expect((await explain()).air.source).toBe("cache");
+    expect(asked).toHaveLength(1);
+    expect(asked[0].split("\n").at(-1)).not.toMatch(/\$|fob|rate|8000|57600|18000/i);
+    await mode("off");
+    expect((await explain()).air.source).toBe("fallback");
+    await mode("live");
+  });
+
+  test("an opening with a figure or a promise is replaced by the template", async () => {
+    await toDecision();
+    const draft = async () => (await (await send("nadia", "/ai/draft", { po: "PO-2048" })).json()) as { opening: string; source: string };
+    reply = '{"opening": "Dear team, we promise a 5% discount."}';
+    expect(await draft()).toEqual({ opening: templateOpening("Northgate Apparel", "Utility jacket"), source: "fallback" });
+    reply = '{"opening": "Dear Northgate team, we want to keep you informed about your jacket order."}';
+    expect((await draft()).source).toBe("model");
+    expect(asked.at(-1)!.split("\n").at(-1)).not.toMatch(/\d|\$/);
+  });
 });

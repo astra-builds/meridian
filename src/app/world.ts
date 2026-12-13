@@ -4,9 +4,12 @@ import type { Order as PanelOrder, Status, Stages } from "../data";
 import { dayName } from "../../server/domain/format.js";
 import { assess, type Health } from "../../server/domain/health.js";
 import { buildOptions, type Options } from "../../server/domain/options.js";
-import { canSeeOrder, type Persona } from "../../server/domain/permissions.js";
+import { DEMO_TODAY } from "../../server/domain/clock.js";
+import type { Persona } from "../../server/domain/permissions.js";
 import type { Rows } from "../../server/domain/rows.js";
-import { TODAY, type Result, type State } from "./store";
+import type { Command } from "../../shared/commands.js";
+
+export const TODAY = DEMO_TODAY;
 
 export const STATUS_OF: Record<Health["severity"], Status> = { at_risk: "risk", watch: "warn", on_track: "ok" };
 const RANK: Record<Status, number> = { risk: 0, warn: 1, ok: 2 };
@@ -21,9 +24,9 @@ export type Item = {
   options: Options;
 };
 
-export function assessAll(rows: Rows, persona: Persona): Item[] {
+/* The server has already scoped the rows to this persona. */
+export function assessAll(rows: Rows): Item[] {
   return rows.orders
-    .filter((o) => canSeeOrder(persona, o))
     .map((order) => {
       const health = assess(rows, order, TODAY);
       return {
@@ -56,13 +59,17 @@ export const panelOrder = ({ order, buyer, factory, status, health }: Item): Pan
 });
 
 export type World = {
-  state: State;
+  state: { rows: Rows };
   persona: Persona;
   items: Item[];
   /** "09:41" on the frozen demo clock. */
   time: string;
-  /** Shows the outcome of a write and returns whether it was saved. */
-  done: (result: Result, message: string) => boolean;
+  /** Sends a write, reloads, shows the outcome and resolves to whether it was saved. */
+  run: (command: Command, message: string) => Promise<boolean>;
+  /** A write is on its way: forms wait. */
+  busy: boolean;
+  /** Shows a failure that did not come from a write. */
+  warn: (text: string) => void;
 };
 export const WorldContext = createContext<World | null>(null);
 export const useWorld = () => useContext(WorldContext)!;

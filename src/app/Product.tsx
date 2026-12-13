@@ -1,18 +1,20 @@
 /* The product shell: rail, header, persona switch, screens. */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Mark } from "../components/Nav";
 import { CCTheme, useStatusColor, type CCMode } from "../components/panels";
 import { ThemeToggle } from "../ui/controls";
 import { dayName } from "../../server/domain/format.js";
 import type { Persona } from "../../server/domain/permissions.js";
+import type { AiMode, Command } from "../../shared/commands.js";
+import { call, sendCommand, useSnapshot, type Snapshot } from "./api";
 import Floor from "./Floor";
 import Materials from "./Materials";
 import OrderPage from "./OrderPage";
 import Today from "./Today";
-import { TODAY, reset, useStore, type Result } from "./store";
-import { WorldContext, assessAll, type World } from "./world";
+import { TODAY, WorldContext, assessAll, type World } from "./world";
 
 type ViewId = "today" | "orders" | "materials" | "floor";
 const NAV: { id: ViewId; label: string; path: string; icon: ReactNode }[] = [
@@ -36,7 +38,6 @@ const read = (key: string, fallback: string) => {
 };
 
 export default function Product({ onExit }: { onExit: () => void }) {
-  const state = useStore();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   /* Per window, so two windows can show two roles. */
@@ -54,24 +55,46 @@ export default function Product({ onExit }: { onExit: () => void }) {
     }
   }, [theme, who]);
 
-  const persona = state.rows.personas.find((p) => p.id === who) as Persona;
-  const items = useMemo(() => assessAll(state.rows, persona), [state, persona]);
+  const client = useQueryClient();
+  const snapshot = useSnapshot(who);
+  const data = snapshot.data;
+  const [busy, setBusy] = useState(false);
+  const items = useMemo(() => (data ? assessAll(data.rows) : []), [data]);
   const flash = (text: string, ok = true) => {
     clearTimeout(timer.current);
     setToast({ text, ok });
     timer.current = window.setTimeout(() => setToast(null), ok ? 2800 : 5000);
   };
-  const time = `${String(Math.floor(state.minutes / 60)).padStart(2, "0")}:${String(state.minutes % 60).padStart(2, "0")}`;
-  const world: World = {
-    state,
-    persona,
-    items,
-    time,
-    done: (result: Result, message: string) => {
-      flash(result.ok ? message : result.error, result.ok);
-      return result.ok;
-    },
+  const minutes = data?.minutes ?? 0;
+  const time = data ? `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}` : "--:--";
+
+  /* Any read in flight would show the old picture, so it is dropped before a write. */
+  const write = async (send: () => Promise<unknown>, message: string) => {
+    setBusy(true);
+    try {
+      await client.cancelQueries({ queryKey: ["state"] });
+      await send();
+      flash(message);
+      return true;
+    } catch (error) {
+      flash((error as Error).message, false);
+      return false;
+    } finally {
+      await client.invalidateQueries({ queryKey: ["state"] });
+      setBusy(false);
+    }
   };
+  const world: World | null = data
+    ? {
+        state: data,
+        persona: data.rows.personas.find((p) => p.id === who) as Persona,
+        items,
+        time,
+        busy,
+        run: (command: Command, message: string) => write(() => sendCommand(who, command), message),
+        warn: (text: string) => flash(text, false),
+      }
+    : null;
 
   const cfg = PERSONAS[who];
   const views = cfg.views.map((id) => NAV.find((n) => n.id === id)!);
@@ -80,16 +103,14 @@ export default function Product({ onExit }: { onExit: () => void }) {
     setWho(id);
     navigate(PERSONAS[id].home);
   };
-  const restart = () => {
-    reset();
-    navigate(cfg.home);
-    flash("Sample data reset to 09:41");
+  const restart = async () => {
+    if (await write(() => call(who, "/demo/reset", {}), "Sample data reset to 09:41")) navigate(cfg.home);
   };
+  const setAiMode = (mode: AiMode) => write(() => call(who, "/demo/ai-mode", { mode }), `AI mode: ${mode}`);
   const atRisk = items.filter((i) => i.status === "risk").length;
 
   return (
     <CCTheme.Provider value={theme}>
-      <WorldContext.Provider value={world}>
         <div data-cc={theme} className="grain fixed inset-0 z-[100] flex flex-col bg-ink text-ivory lg:flex-row">
           <div aria-hidden className="cc-atmosphere pointer-events-none absolute inset-0 z-0 opacity-70" />
 
@@ -119,6 +140,7 @@ export default function Product({ onExit }: { onExit: () => void }) {
                 <span>Appearance</span>
                 <ThemeToggle theme={theme} onChange={setTheme} />
               </div>
+              {data && <AiToggle ai={data.ai} onChange={setAiMode} />}
               <button type="button" onClick={onExit} className="mt-3 text-amber hover:text-ember">
                 ← Back to the story
               </button>
@@ -163,16 +185,39 @@ export default function Product({ onExit }: { onExit: () => void }) {
 
             <main className="thin-scroll relative min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
               <motion.span key={shown} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] origin-left bg-amber" initial={{ scaleX: 0, opacity: 1 }} animate={{ scaleX: 1, opacity: [1, 1, 0] }} transition={{ duration: 0.6, times: [0, 0.6, 1], ease: [0.6, 0, 0.2, 1] }} />
-              <motion.div key={shown + who} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.22 }}>
-                <Routes>
-                  <Route path="/app" element={<Today />} />
-                  <Route path="/app/order" element={<OrderPage />} />
-                  <Route path="/app/order/:po" element={<OrderPage />} />
-                  <Route path="/app/materials" element={<Materials />} />
-                  <Route path="/app/floor" element={<Floor />} />
-                  <Route path="/app/*" element={<Navigate to="/app" replace />} />
-                </Routes>
-              </motion.div>
+              {/* out-of-date figures are never shown as current */}
+              {snapshot.isError && data && (
+                <p role="alert" className="mb-3 border border-risk bg-risk/10 px-4 py-2.5 text-[13px]">
+                  Not updating: the server cannot be reached. What you see is from {time}.
+                </p>
+              )}
+              {world ? (
+                <WorldContext.Provider value={world}>
+                  <motion.div key={shown + who} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.22 }}>
+                    <Routes>
+                      <Route path="/app" element={<Today />} />
+                      <Route path="/app/order" element={<OrderPage />} />
+                      <Route path="/app/order/:po" element={<OrderPage />} />
+                      <Route path="/app/materials" element={<Materials />} />
+                      <Route path="/app/floor" element={<Floor />} />
+                      <Route path="/app/*" element={<Navigate to="/app" replace />} />
+                    </Routes>
+                  </motion.div>
+                </WorldContext.Provider>
+              ) : (
+                <div role="status" className="border hair-dark bg-coal p-6 text-[14px] text-ivory/70">
+                  {snapshot.isError ? (
+                    <>
+                      <p>{snapshot.error.message}</p>
+                      <button type="button" onClick={() => snapshot.refetch()} className="mono mt-3 border border-amber px-4 py-2.5 !text-[11px] text-amber hover:bg-amber hover:text-ink">
+                        Try again
+                      </button>
+                    </>
+                  ) : (
+                    <p className="mono animate-pulse">Loading the records…</p>
+                  )}
+                </div>
+              )}
             </main>
 
             <nav className="grid grid-cols-4 border-t hair-dark bg-[color:var(--cc-rail)] lg:hidden" aria-label="Meridian">
@@ -195,7 +240,6 @@ export default function Product({ onExit }: { onExit: () => void }) {
             </AnimatePresence>
           </div>
         </div>
-      </WorldContext.Provider>
     </CCTheme.Provider>
   );
 }
@@ -205,6 +249,24 @@ function Icon({ children, size = 16 }: { children: ReactNode; size?: number }) {
     <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square">
       {children}
     </svg>
+  );
+}
+
+function AiToggle({ ai, onChange }: { ai: Snapshot["ai"]; onChange: (mode: AiMode) => void }) {
+  return (
+    <div className="mt-3">
+      <div className="flex items-center justify-between gap-2">
+        <span>AI</span>
+        <div className="flex border hair-dark" role="group" aria-label="AI mode">
+          {(["live", "cached", "off"] as AiMode[]).map((m) => (
+            <button key={m} type="button" onClick={() => onChange(m)} aria-pressed={ai.mode === m} className={`px-2 py-1.5 !text-[10px] uppercase ${ai.mode === m ? "bg-ivory text-ink" : "text-ivory/60 hover:text-ivory"}`}>
+              {m}
+            </button>
+          ))}
+        </div>
+      </div>
+      {!ai.configured && <p className="mt-1 text-[10px] text-ivory/45">No model set up: templates</p>}
+    </div>
   );
 }
 

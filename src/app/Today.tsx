@@ -5,9 +5,9 @@ import { ChangesPanel, MaterialsPanel, NetworkPanel, OrdersPanel, ProductionPane
 import { CtaMark, Kpi } from "../ui/controls";
 import type { Status } from "../data";
 import { current } from "../../server/domain/history.js";
-import { decisionOf, emailOf, inputsChanged } from "./store";
+import { decisionOf, emailOf, inputsChanged } from "../../server/domain/decision.js";
 import { changesOf, linesOf, materialRowsOf, shipmentsOf, supplierStatusOf } from "./panelData";
-import { panelOrder, useWorld, type Item, type World } from "./world";
+import { TODAY, panelOrder, useWorld, type Item, type World } from "./world";
 
 type Task = { key: string; po: string; ask: string; detail: string; status: Status; state: "todo" | "waiting" | "done"; cta: string; go: string };
 const STATE_RANK = { todo: 0, waiting: 1, done: 2 } as const;
@@ -22,7 +22,7 @@ function taskFor(item: Item, { state, persona }: World): Task | null {
     const title = decision.title.toLowerCase();
     if (decision.status === "pending_approval")
       return persona.role === "manager" ? { ...base, ask: `Approve: ${title}`, state: "todo", cta: "Review" } : { ...base, ask: `Suggested: ${title}`, state: "waiting", cta: "Open" };
-    if (inputsChanged(state.rows, order, decision) && options.needed)
+    if (inputsChanged(state.rows, order, decision, TODAY) && options.needed)
       return { ...base, ask: "Inputs changed since approval", state: persona.role === "operator" ? "waiting" : "todo", cta: "Review" };
     if (persona.role === "merchandiser" && !sent) return { ...base, ask: `Approve the buyer email: ${title}`, state: "todo", cta: "Draft" };
     return { ...base, ask: options.needed ? `Decided: ${title}` : `No longer needed: ${title}`, state: "done", cta: "Open" };

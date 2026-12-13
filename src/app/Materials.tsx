@@ -9,7 +9,6 @@ import { dayName } from "../../server/domain/format.js";
 import { current } from "../../server/domain/history.js";
 import type { Material } from "../../server/domain/health.js";
 import { can } from "../../server/domain/permissions.js";
-import { recordArrival, recordPromise } from "./store";
 import { nameOf, stamp, useWorld, type Item } from "./world";
 
 type Row = { item: Item; m: Material; status: Status; label: string };
@@ -130,7 +129,7 @@ function Detail({ item, m }: { item: Item; m: Material }) {
 }
 
 function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promises"][number] | null }) {
-  const { persona, done } = useWorld();
+  const { run, busy } = useWorld();
   const [qty, setQty] = useState(String(replaces?.qty ?? m.outstanding));
   const [date, setDate] = useState("");
   const [via, setVia] = useState("phone");
@@ -140,7 +139,7 @@ function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promise
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        done(recordPromise(persona, m.id, { qty: Number(qty), date, via, note }, replaces?.id ?? null), "Supplier promise recorded");
+        run({ type: "promise", requirementId: m.id, qty: Number(qty), date, via: via as "phone" | "email" | "in_person", note, replaces: replaces?.id ?? null }, "Supplier promise recorded");
       }}
     >
       <p className="mono text-amber">{replaces ? "Revise the supplier promise" : "Record a supplier promise"}</p>
@@ -158,7 +157,7 @@ function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promise
         </Field>
         <Field label="Note (optional)">{(id) => <input id={id} className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
       </div>
-      <Button type="submit" className="w-full" disabled={!date}>
+      <Button type="submit" className="w-full" disabled={!date || busy}>
         Save promise
       </Button>
     </form>
@@ -166,7 +165,7 @@ function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promise
 }
 
 function ArrivalForm({ m }: { m: Material }) {
-  const { persona, done } = useWorld();
+  const { run, busy } = useWorld();
   const [qty, setQty] = useState("");
   const [note, setNote] = useState("");
   return (
@@ -174,7 +173,7 @@ function ArrivalForm({ m }: { m: Material }) {
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        done(recordArrival(persona, m.id, Number(qty), m.outstanding, note), "Arrival recorded");
+        run({ type: "arrival", requirementId: m.id, qty: Number(qty), note }, "Arrival recorded");
       }}
     >
       <p className="mono text-amber">Record an arrival</p>
@@ -184,7 +183,7 @@ function ArrivalForm({ m }: { m: Material }) {
         </Field>
         <Field label="Gate pass or note">{(id) => <input id={id} className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
       </div>
-      <Button type="submit" className="w-full" disabled={!qty}>
+      <Button type="submit" className="w-full" disabled={!qty || busy}>
         Save arrival
       </Button>
     </form>

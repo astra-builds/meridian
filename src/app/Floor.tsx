@@ -11,8 +11,7 @@ import { can } from "../../server/domain/permissions.js";
 import { checkReport, type ReportDraft } from "../../server/domain/report.js";
 import type { StageKey } from "../../shared/enums.js";
 import { STAGE_KEYS } from "../../shared/enums.js";
-import { TODAY, saveReport } from "./store";
-import { STATUS_OF, nameOf, stamp, useWorld, type Item } from "./world";
+import { STATUS_OF, TODAY, nameOf, stamp, useWorld, type Item } from "./world";
 
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -58,7 +57,7 @@ export default function Floor() {
 }
 
 function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
-  const { state, persona, done } = useWorld();
+  const { state, persona, run, busy } = useWorld();
   const color = useStatusColor();
   const [stage, setStage] = useState<StageKey>("packing");
   const [date, setDate] = useState(TODAY);
@@ -80,7 +79,7 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
     ? assess({ ...state.rows, productionReports: [...state.rows.productionReports, { ...draft, id: "preview", orderId: item.order.id, reportedBy: persona.id, reportedAt: `${TODAY}T00:00:00+06:00`, correctsId: checked.duplicate?.id ?? null }] }, item.order, TODAY)
     : null;
   const k = STAGE_KEYS.indexOf(stage);
-  const ready = ok && (!checked.warnings.length || unusual.trim()) && (!checked.duplicate || correction.trim());
+  const ready = !busy && ok && (!checked.warnings.length || unusual.trim()) && (!checked.duplicate || correction.trim());
 
   const number = (key: keyof typeof values, label: string, big?: boolean) => (
     <Field label={label}>
@@ -91,9 +90,9 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
   return (
     <form
       className="space-y-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (done(saveReport(persona, item.order.id, draft, { unusual, correction }), checked?.duplicate ? "Correction saved. The original is kept." : "Report saved")) {
+        if (await run({ type: "report", po: item.po, draft, unusual: unusual || undefined, correction: correction || undefined }, checked?.duplicate ? "Correction saved. The original is kept." : "Report saved")) {
           setValues({ good: "", reject: "", rework: "", downtimeMin: "" });
           setUnusual("");
           setCorrection("");

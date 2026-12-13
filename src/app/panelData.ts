@@ -5,8 +5,7 @@ import { dayName, num } from "../../server/domain/format.js";
 import { effectiveReports } from "../../server/domain/progress.js";
 import type { Persona } from "../../server/domain/permissions.js";
 import type { Rows } from "../../server/domain/rows.js";
-import { TODAY } from "./store";
-import type { Item } from "./world";
+import { TODAY, type Item } from "./world";
 
 export function shipmentsOf(rows: Rows, items: Item[]): Shipment[] {
   return [...items]
