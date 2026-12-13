@@ -47,7 +47,15 @@ async function run<T>({ db, llm, mode }: Ai, task: string, system: string, input
   return output ? { output, source: "model" } : null;
 }
 
-const EXPLAIN = "You explain trade-offs between shipment options to a garment merchandiser. For each option id you are given, write one or two plain sentences on what is gained and what is given up. Use no digits, no dates, no money and no words that rank or recommend (such as cheapest, best or fastest). Reply with only a JSON object whose keys are the option ids.";
+const EXPLAIN = "You explain trade-offs between shipment options to a garment merchandiser. For each option id you are given, write one or two plain sentences on what is gained and what is given up. Base it only on the facts given. Where an option is not possible, say why it cannot help. Use no digits, no dates, no amounts of money and no words that rank or recommend (such as cheapest, best or fastest). Reply with only a JSON object whose keys are the option ids.";
+
+/* What each option costs in kind, never how much. */
+const PAYS: Record<OptionId, string> = {
+  overtime: "extra working hours on the sewing lines",
+  air: "air freight on every piece, including pieces that could have travelled by sea",
+  split: "air freight on only the pieces that miss the vessel",
+  next_vessel: "no added freight, but the whole order leaves later and the buyer may ask for a price reduction",
+};
 
 export async function explainOptions(ai: Ai, rows: Rows, order: Order, options: Option[]) {
   const { conditions } = inputsOf(rows, order);
@@ -57,6 +65,9 @@ export async function explainOptions(ai: Ai, rows: Rows, order: Order, options: 
       id: o.id,
       name: o.title,
       possible: o.status !== "not_possible",
+      pays: PAYS[o.id],
+      /* The reason an option is out, with its dates and figures removed. */
+      ...(o.status === "not_possible" ? { why: o.notes.join(" ").replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} \w{3}\b/g, "booked").replace(/\d[\d,.]*/g, "the maximum") } : {}),
       travels: o.departures.map((d) => d.how.split(",").join(" ")),
       needs: o.conditions.filter((k) => conditions.find((c) => c.kind === k)?.state !== "confirmed").map((k) => CONDITION_LABELS[k]),
     })),

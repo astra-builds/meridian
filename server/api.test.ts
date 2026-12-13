@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import type { Command } from "../shared/commands.js";
 import type { Llm } from "./ai/llm.js";
+import { playStory } from "./ai/story.js";
 import { Db, migrateDb, openDb } from "./db/client.js";
 import { aiCalls, productionReports } from "./db/schema.js";
 import { buildSeed, seedDb } from "./db/seed.js";
@@ -185,4 +186,10 @@ describe("the AI tasks", () => {
     expect((await draft()).source).toBe("model");
     expect(asked.at(-1)!.split("\n").at(-1)).not.toMatch(/\d|\$/);
   });
+});
+
+test("with no model at all, the saved answers still cover every step of the demo", async () => {
+  await reset();
+  const offline = createApp(db, { llm: null });
+  expect(new Set(await playStory(offline))).toEqual(new Set(["cache"]));
 });

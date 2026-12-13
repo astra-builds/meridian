@@ -1,6 +1,7 @@
 /* Writes the scenario into the database. */
 import { ne } from "drizzle-orm";
 import { isWorkingDay } from "../domain/calendar.js";
+import { AI_CACHE } from "./ai-cache.js";
 import type { Db } from "./client.js";
 import { buildSeed } from "./scenario.js";
 import * as s from "./schema.js";
@@ -39,4 +40,6 @@ export async function seedDb(db: Db) {
   ];
   /* One batch is one transaction and one round trip to a remote database. */
   await db.batch([first, ...rest]);
+  /* Saved model answers, so the demo does not depend on the network or a quota. */
+  if (AI_CACHE.length) await db.insert(s.aiCalls).values(AI_CACHE).onConflictDoNothing();
 }

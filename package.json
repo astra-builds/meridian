@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run && vite build",
+    "ai:warm": "tsx server/ai/warm.ts",
     "db:generate": "drizzle-kit generate",
     "demo": "vite build && NODE_ENV=production tsx server/node.ts",
     "db:reset": "tsx server/db/reset.ts",
