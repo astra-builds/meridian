@@ -110,8 +110,6 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 
 **Cut order:** overtime option; then split becomes estimate-only; then AI explanation. No stretch features. Without industry confirmation by 18 Dec, split leaves the headline.
 
-**Order of work (13 Dec):** the screens were built first, on the seed rows in the browser (`src/app/store.ts`). Each write function there becomes one API call, and the calculations in `server/domain/` move behind it unchanged.
-
 ## Demo (8 min)
 Problem (0:45) · Today (1:00) · floor entry with the 18,500 typo (1:30) · supplier promise slips (1:00) · why, four options, labels, conditions (2:00) · explain, choose, draft, approve (1:15) · fabric arrives; AI off (0:30).
 
@@ -137,11 +135,11 @@ Production is not tracked per colour. Shared line capacity is not modelled. Supp
 Browser ─ React SPA (Vite)
   /        story (existing)
   /app/*   product: Today · Order · Materials · Floor entry
-     │  JSON over fetch (TanStack Query, 5 s polling, invalidate on write)
+     │  JSON over fetch (TanStack Query, 5 s polling, refetch after writes)
      ▼
-Hono API  /api/*    thin route handlers, persona from a cookie
-  ├─ server/domain/   pure TS: clock, calendar, progress, materials, projection, risk, options, permissions (unit-tested)
-  ├─ server/modules/  database reads and writes plus domain calls
+Hono API  /api/*    GET state · POST commands · POST ai/* · POST demo/*; persona from the x-persona header
+  ├─ server/domain/   pure TS, shared with the browser: progress, materials, projection, risks, options, checks
+  ├─ server/modules/  commands (validate and permit) · repo (one transaction) · scope (what each role receives)
   └─ server/ai/       one LLM adapter, cache, checks, template fallbacks
      ▼
 Drizzle ORM → libSQL: SQLite file locally · Turso when deployed

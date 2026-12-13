@@ -2,7 +2,7 @@
 
 Meridian is an order-risk and decision desk for garment manufacturing. From floor reports, supplier promises and fabric arrivals it shows which orders are at risk and why, compares what each way out costs, and leaves the decision to a person.
 
-This repository holds two things: a scrolling story that follows one order (PO-2048), and the product at `/app`, being built during the window that opened on 11 December 2026 at 12:00. The product screens currently run on the seeded scenario inside the browser, using the same calculation code the API will use; the screens do not call the API yet.
+This repository holds two things: a scrolling story that follows one order (PO-2048), and the product at `/app`, built during the window that opened on 11 December 2026 at 12:00. The product runs on an API and a database (SQLite locally, Turso when deployed).
 
 Live mockup from Round 1: https://meridian-bay-seven.vercel.app (the earlier concept, with supplier messages and a buyer view that are no longer part of the product).
 
@@ -27,13 +27,22 @@ npm install
 npm run dev
 ```
 
-`npm run dev` also starts the API. `npm run check` runs the typecheck, the tests and the production build.
+This starts the site on http://localhost:5173 and the API on port 8787, creating `data/meridian.db` on first run. `npm run check` runs the typecheck, the tests and the production build. `npm run demo` serves the built site and the API from one process, with no network needed.
+
+To use a model for the two AI tasks, copy `.env.example` to `.env.local` and fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible endpoint). Without them the app uses templates.
+
+## How it works
+
+- Every write is one checked command (`shared/commands.ts`): validated, permitted and applied in one transaction. Records are added, not overwritten.
+- Projection, risks, options and costs are computed from those records on every read (`server/domain/`). Nothing derived is stored, so it cannot go stale.
+- Each persona receives only its own orders. The floor operator receives no money, decisions or emails.
+- A model only words the trade-offs and the email opening. It is sent no figures, its text is rejected if it contains any, and it changes no record.
 
 ## What is simulated
 
 - All orders and figures are invented: the scenario is in `server/db/scenario.ts`. Freight rates, weights and prices are illustrative, and the overtime cap still has to be checked against the Labour Act.
-- Identity is a persona switcher, not a login. Permissions are applied in the code that will sit behind the API.
-- No model is connected yet. The trade-off text and the email opening are templates, and are labelled as such.
+- Identity is a persona switcher, not a login. The API enforces each persona's permissions, but anyone can choose any persona.
+- Without a model configured, the trade-off text and the email opening are templates, and are labelled as such.
 - Meridian sends nothing. An approved email is copied into the merchandiser's own mail client.
 
 ## AI use
@@ -48,7 +57,7 @@ We list every AI tool used for this submission, as rule 7.2 asks.
 
 ## Open-source tools
 
-React, React Router, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
+React, React Router, TanStack Query, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
 
 ## Photo credits
 

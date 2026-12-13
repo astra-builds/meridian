@@ -6,7 +6,7 @@ Meridian is an order-risk and decision desk for ready-made-garment (RMG) manufac
 
 ## Status
 
-- **Current phase: 1 — Foundation** (build window opened Fri 11 Dec 12:00).
+- **Current phase: 3 — Decide.** The screens run on the API. Left for this phase: two timed rehearsals with AI off, then going public.
 - When a phase's Done line holds, tick it in the Roadmap below and move this line forward.
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
@@ -66,11 +66,11 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 | Concern | Decision |
 |---|---|
 | Frontend | Keep Vite + React 19 + Tailwind 4 + framer-motion and the existing visual language. Add `react-router` and `@tanstack/react-query` (poll every 5 s, invalidate after writes). Drop `vite-plugin-singlefile`. |
-| API | Hono in TypeScript. Locally it runs on `@hono/node-server`; deployed, it runs as a single Vercel function (`api/index.ts` → `server/index.ts`). |
+| API | Hono in TypeScript. Locally it runs on `@hono/node-server`; deployed, it runs as a single Vercel function (`api/index.ts` → `server/index.ts`). The browser reads `/api/state` (its scoped records) and writes through `/api/commands`. |
 | Database | SQLite via libSQL + Drizzle. The file lives at `data/meridian.db` (gitignored). Turso free tier when deployed. |
 | Contracts | zod schemas in `shared/`, used by both server and client. AI outputs are validated with zod too. |
-| Domain logic | Pure functions in `server/domain/` (clock, progress, materials, projection, risk, options, permissions), unit-tested with Vitest. Route handlers stay thin. |
-| Identity | A persona cookie set by the header switcher. Middleware resolves the persona to a role and a scope. |
+| Domain logic | Pure functions in `server/domain/`, used by both server and browser and unit-tested with Vitest. Nothing derived is stored. Route handlers stay thin. |
+| Identity | A persona named in the `x-persona` header by the switcher, so two windows can hold two roles. Middleware resolves it to a role and a scope. |
 | UI reuse | `src/components/panels.tsx` components take data via props. The story passes `src/data.ts` fixtures; the app passes API data. |
 | Show day | The deployed URL is a MUST and goes up early. `npm run demo` serves the production build from the Node API with local SQLite as the offline fallback. |
 | Layout | `src/components/` (story) · `src/ui/` · `src/app/` · `src/api/` · `server/{db,domain,modules,ai}` · `shared/` |
@@ -125,8 +125,8 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 ## Roadmap
 
 - [x] **0 Plan + pitch** (to 5 Dec). Round 1 submitted; team confirmed as finalists.
-- [ ] **1 Foundation** (12–13 Dec). Done when a deployed URL serves DB data only, a merchandiser gets 404 on another merchandiser's order, reset works, and typecheck, test and build all pass.
-- [ ] **2 Operational loop** (14–15 Dec). Done when:
+- [x] **1 Foundation** (12–13 Dec). Done when a deployed URL serves DB data only, a merchandiser gets 404 on another merchandiser's order, reset works, and typecheck, test and build all pass.
+- [x] **2 Operational loop** (14–15 Dec). Done when:
   - a floor report, a promise and an arrival each update explained risk in a second window within 5 s;
   - resubmitting the same report doesn't double count, and an impossible value is rejected;
   - rule tests that don't depend on the seed are green.
