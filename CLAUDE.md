@@ -6,7 +6,7 @@ Meridian is an order-risk and decision desk for ready-made-garment (RMG) manufac
 
 ## Status
 
-- **Current phase: 1 — every order works** ("The whole product" in `docs/PLAN.md`).
+- **Current phase: 2 — your own data** ("The whole product" in `docs/PLAN.md`).
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
   - Feature freeze: Sat 19 Dec.
@@ -125,7 +125,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 
 - [x] **0 Plan + pitch** (to 5 Dec). Round 1 submitted; team confirmed as finalists.
 - [x] **Story loop** (12–13 Dec). One seeded order runs from floor report to approved buyer email on the API.
-- [ ] **1 Every order works** (13–14 Dec)
+- [x] **1 Every order works** (13–14 Dec)
 - [ ] **2 Your own data** (14–15 Dec)
 - [ ] **3 Close the loop** (15–16 Dec)
 - [ ] **4 Accounts and safety** (16–17 Dec)
