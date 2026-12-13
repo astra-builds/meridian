@@ -1,13 +1,22 @@
 /* Nobody reaches the product without signing in. */
 import { useCallback, useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Mark } from "../components/Nav";
 import { CCTheme, type CCMode } from "../components/panels";
 import { Button, Field, Problem, inputClass } from "../ui/controls";
 import { call, useSession } from "./api";
 import Product from "./Product";
 
-export default function Gate({ onExit }: { onExit: () => void }) {
+const queries = new QueryClient();
+export default function Gate(props: { onExit: () => void }) {
+  return (
+    <QueryClientProvider client={queries}>
+      <Door {...props} />
+    </QueryClientProvider>
+  );
+}
+
+function Door({ onExit }: { onExit: () => void }) {
   const session = useSession();
   const client = useQueryClient();
   /* Nothing the last person saw stays behind. */

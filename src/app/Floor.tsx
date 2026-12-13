@@ -17,8 +17,9 @@ const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export default function Floor() {
   const { items, persona } = useWorld();
-  /* Every unfinished order, started or not; the most urgent first. */
-  const list = items.filter((i) => i.health.stages.some((s) => s.good < s.target));
+  /* Every order in hand, the unfinished first. A finished one stays, so it can still be corrected. */
+  const open = (i: Item) => i.health.stages.some((s) => s.good < s.target);
+  const list = [...items.filter(open), ...items.filter((i) => !open(i))];
   const [po, setPo] = useState("");
   const item = list.find((i) => i.po === po) ?? list[0];
   if (!item) return <p className="mono p-6 text-ivory/60">No orders in this view.</p>;

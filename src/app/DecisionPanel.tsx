@@ -32,7 +32,7 @@ export default function DecisionPanel({ item }: { item: Item }) {
   const approved = decision.status === "approved";
   const stale = approved && inputsChanged(state.rows, item.order, decision, today);
   return (
-    <section className="border hair-dark bg-coal p-5">
+    <section aria-label="Decision" className="border hair-dark bg-coal p-5">
       <p className="mono text-amber">Decision</p>
       <p className="display mt-2 text-[1.8rem] leading-none">{was.title}</p>
       <p className="mono mt-2 !text-[11px] normal-case tracking-normal text-ivory/60">

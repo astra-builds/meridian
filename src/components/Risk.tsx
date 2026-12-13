@@ -14,7 +14,7 @@ const SIGNALS: Sig[] = [
 const CAUSAL = ["eta", "fabric", "prod", "ship"];
 
 const STATUS = [
-  { k: "ok", label: "On track", color: "#6f9a74" },
+  { k: "ok", label: "On track", color: "#55805a" },
   { k: "warn", label: "Watch", color: "#e8892f" },
   { k: "risk", label: "At risk", color: "#e5452c" },
 ];
@@ -90,12 +90,12 @@ export default function Risk() {
           {/* left — status */}
           <div className="relative flex flex-col lg:justify-between lg:py-6">
             <div>
-              <p className="mono opacity-55">
+              <p className="mono opacity-75">
                 <span className="text-amber">04</span> · See what’s at risk
               </p>
               <div className="mt-4 flex items-end gap-5 md:mt-8">
                 <div>
-                  <p className="mono opacity-55">Purchase order</p>
+                  <p className="mono opacity-75">Purchase order</p>
                   <p className="display whitespace-nowrap text-[clamp(2rem,5vw,4.4rem)] leading-none">PO-2048</p>
                 </div>
                 <div className="pb-1">
@@ -168,7 +168,7 @@ export default function Risk() {
                 ))}
               </AnimatePresence>
               {shown === 0 && (
-                <div className="mono cc-line border border-dashed p-5 opacity-50">No exceptions</div>
+                <div className="mono cc-line border border-dashed p-5 opacity-75">No exceptions</div>
               )}
             </div>
             <AnimatePresence>

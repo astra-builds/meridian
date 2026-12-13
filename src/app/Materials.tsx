@@ -40,7 +40,7 @@ export default function Materials() {
       <div className="mono mb-3 flex flex-wrap gap-1" role="group" aria-label="Filter materials">
         {FILTERS.map((f) => (
           <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} className={`border px-2.5 py-1.5 !text-[11px] transition-colors ${filter === f.id ? "border-ivory bg-ivory text-ink" : "hair-dark text-ivory/65 hover:text-ivory"}`}>
-            {f.label} <span className="opacity-60">{all.filter(match(f.id)).length}</span>
+            {f.label} <span>{all.filter(match(f.id)).length}</span>
           </button>
         ))}
       </div>

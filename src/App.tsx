@@ -1,19 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { MotionConfig, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router";
-import Hero from "./components/Hero";
-import Nav from "./components/Nav";
-import Fragmentation from "./components/Fragmentation";
-import Floor from "./components/Floor";
-import Connection from "./components/Connection";
-import OperationalPicture from "./components/OperationalPicture";
-import Risk from "./components/Risk";
-import Communication from "./components/Communication";
-import Intelligence from "./components/Intelligence";
-import Roles from "./components/Roles";
-import Loop from "./components/Loop";
-import Finale from "./components/Finale";
-import Gate from "./app/Gate";
+
+/* Two downloads: a visitor to the story does not wait for the product, nor the
+   other way round. The product is fetched while the story is being read. */
+const Story = lazy(() => import("./Story"));
+const product = () => import("./app/Gate");
+const Gate = lazy(product);
 
 type Phase = "story" | "entering" | "command";
 
@@ -35,6 +28,12 @@ export default function App() {
     },
     [navigate],
   );
+
+  useEffect(() => {
+    if (inApp) return;
+    const t = window.setTimeout(product, 2500);
+    return () => clearTimeout(t);
+  }, [inApp]);
 
   /* Old links used #command. */
   useEffect(() => {
@@ -62,31 +61,9 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       {showStory && (
-        <>
-          <a href="#command" className="skip-link mono">
-            Skip to the product
-          </a>
-          <Nav onEnter={enter} />
-          <motion.main
-            className="grain relative"
-            initial={false}
-            animate={phase === "entering" ? { scale: 1.35 } : undefined}
-            transition={{ duration: 1.4, ease: [0.7, 0, 0.3, 1] }}
-            style={{ transformOrigin: `${origin.x}px ${origin.y + origin.scrollY}px` }}
-          >
-            <Hero />
-            <Floor />
-            <Fragmentation />
-            <Connection />
-            <OperationalPicture onEnter={enter} />
-            <Risk />
-            <Communication />
-            <Intelligence />
-            <Roles />
-            <Loop />
-            <Finale onEnter={enter} />
-          </motion.main>
-        </>
+        <Suspense fallback={null}>
+          <Story entering={phase === "entering"} origin={origin} onEnter={enter} />
+        </Suspense>
       )}
 
       {phase !== "story" && (
@@ -97,7 +74,9 @@ export default function App() {
             animate={{ clipPath: `circle(${R}px at ${origin.x}px ${origin.y}px)` }}
             transition={{ duration: 1.25, delay: 0.2, ease: [0.7, 0, 0.2, 1] }}
           >
-            <Gate onExit={exit} />
+            <Suspense fallback={<div className="fixed inset-0 bg-ink" />}>
+              <Gate onExit={exit} />
+            </Suspense>
           </motion.div>
           {phase === "entering" && (
             <motion.div

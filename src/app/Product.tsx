@@ -58,6 +58,13 @@ export default function Product({ session, changed, onExit }: { session: Extract
   const timer = useRef(0);
   /* Each screen opens at its top. */
   const main = useRef<HTMLElement>(null);
+  /* Each role starts where its work is. */
+  const [landed, setLanded] = useState(false);
+  useEffect(() => {
+    if (landed) return;
+    setLanded(true);
+    if (!session.viewAs && pathname === "/app") navigate(ROLES[session.persona.role].home, { replace: true });
+  }, [landed, session, pathname, navigate]);
   useEffect(() => {
     main.current?.scrollTo(0, 0);
   }, [pathname]);
@@ -185,6 +192,16 @@ export default function Product({ session, changed, onExit }: { session: Extract
         <div data-cc={theme} className="grain fixed inset-0 z-[100] flex flex-col bg-ink text-ivory lg:flex-row">
           <div aria-hidden className="cc-atmosphere pointer-events-none absolute inset-0 z-0 opacity-70" />
 
+          <a
+            href="#content"
+            className="skip-link mono"
+            onClick={(e) => {
+              e.preventDefault();
+              main.current?.focus();
+            }}
+          >
+            Skip to the content
+          </a>
           <aside className="relative z-10 hidden w-[216px] shrink-0 flex-col border-r hair-dark bg-[color:var(--cc-rail)] lg:flex">
             <div className="flex items-center gap-2.5 px-5 py-5">
               <Mark />
@@ -286,7 +303,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
               </div>
             </header>
 
-            <main ref={main} className="thin-scroll relative min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
+            <main ref={main} id="content" tabIndex={-1} className="thin-scroll relative outline-none min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
               <motion.span key={shown} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] origin-left bg-amber" initial={{ scaleX: 0, opacity: 1 }} animate={{ scaleX: 1, opacity: [1, 1, 0] }} transition={{ duration: 0.6, times: [0, 0.6, 1], ease: [0.6, 0, 0.2, 1] }} />
               {/* out-of-date figures are never shown as current */}
               {snapshot.isError && data && (
@@ -345,7 +362,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
           <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-20 left-1/2 z-[120] w-max max-w-[92vw] -translate-x-1/2 lg:bottom-8">
             <AnimatePresence>
               {toast && (
-                <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`mono border bg-ink px-4 py-3 ${toast.ok ? "border-amber text-amber" : "border-risk text-ivory"}`}>
+                <motion.div data-testid="toast" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`mono border bg-ink px-4 py-3 ${toast.ok ? "border-amber text-amber" : "border-risk text-ivory"}`}>
                   {toast.text}
                 </motion.div>
               )}

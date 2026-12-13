@@ -83,7 +83,7 @@ export default function Today() {
           <AnimatePresence initial={false}>
             {tasks.map((t, i) => (
               <motion.li key={t.key} layout transition={{ type: "spring", stiffness: 260, damping: 30 }} className="border-b hair-dark last:border-b-0">
-                <button type="button" onClick={() => navigate(t.go)} className={`group grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 text-left transition-colors hover:bg-ivory/[0.04] ${t.state !== "todo" ? "opacity-60" : ""}`}>
+                <button type="button" onClick={() => navigate(t.go)} className={`group grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 text-left transition-colors hover:bg-ivory/[0.04] ${t.state !== "todo" ? "opacity-85" : ""}`}>
                   <span className="flex h-6 w-6 items-center justify-center self-start border font-mono text-[11px] md:self-center" style={{ borderColor: color(t.state === "done" ? "ok" : t.status), color: color(t.state === "done" ? "ok" : t.status) }}>
                     {t.state === "done" ? "✓" : String(i + 1).padStart(2, "0")}
                   </span>

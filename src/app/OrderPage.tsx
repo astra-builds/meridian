@@ -25,7 +25,7 @@ export default function OrderPage() {
   const [past, setPast] = useState(!!current?.health.closed);
   const list = past ? shipped : items;
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
       {/* on a phone the list and the order are two steps, not one long page */}
       <div className={`min-h-[280px] ${po ? "hidden lg:block" : ""}`}>
         {may(persona, "edit_orders") && (

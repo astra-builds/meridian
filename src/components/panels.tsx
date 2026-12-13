@@ -9,7 +9,7 @@ export const CCTheme = createContext<CCMode>("dark");
 export const useFgRGB = () => (useContext(CCTheme) === "light" ? "29,27,23" : "241,236,225");
 
 /* Light mode gets its own status set so Watch never reads as the brand amber. */
-const STATUS_COLOR_LIGHT: Record<Status, string> = { ok: "#3f6f45", warn: "#92620f", risk: "#c23a24" };
+const STATUS_COLOR_LIGHT: Record<Status, string> = { ok: "#335c39", warn: "#744b07", risk: "#a32a17" };
 export const useStatusColor = () => {
   const light = useContext(CCTheme) === "light";
   return (s: Status) => (light ? STATUS_COLOR_LIGHT[s] : STATUS_COLOR[s]);
@@ -39,7 +39,7 @@ export function Panel({ title, kicker, children, className = "", right }: { titl
     <section className={`cc-edge flex h-full flex-col overflow-hidden border hair-dark bg-coal text-ivory ${className}`}>
       <header className="flex items-center justify-between gap-3 border-b hair-dark px-4 py-2.5">
         <div className="flex min-w-0 items-baseline gap-3">
-          <h3 className="mono whitespace-nowrap text-ivory/90">{title}</h3>
+          <h2 className="mono whitespace-nowrap text-ivory/90">{title}</h2>
           {kicker && <span className="mono truncate !text-[11px] text-ivory/55">{kicker}</span>}
         </div>
         {right}
@@ -69,7 +69,7 @@ export function StageBars({ stages, color, tall }: { stages: Order["stages"]; co
    reads the same in the 5/12 Orders column and the wide Overview. The
    ex-factory column is the one a merchandiser scans first: the promised date,
    then days left, or the projected slip in the status colour. */
-const COLS = "grid-cols-[4.6rem_minmax(0,1fr)_5.4rem_5.6rem] @lg:grid-cols-[4.6rem_minmax(0,1fr)_5.4rem_4.6rem_5.6rem] @3xl:grid-cols-[4.6rem_minmax(0,1fr)_4.2rem_5.4rem_6rem_5.6rem]";
+const COLS = "grid-cols-[4.2rem_minmax(0,1fr)_4.9rem_4.9rem] @min-[19rem]:grid-cols-[4.6rem_minmax(0,1fr)_5.4rem_5.6rem] @lg:grid-cols-[4.6rem_minmax(0,1fr)_5.4rem_4.6rem_5.6rem] @3xl:grid-cols-[4.6rem_minmax(0,1fr)_4.2rem_5.4rem_6rem_5.6rem]";
 type Filter = "all" | Status;
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
@@ -117,7 +117,7 @@ export function OrdersPanel({ selected, onSelect, compact, tools, orders = ORDER
                 className={`flex items-center gap-1.5 border px-2.5 py-1.5 !text-[11px] transition-colors ${filter === f.id ? "border-ivory bg-ivory text-ink" : "hair-dark text-ivory/65 hover:text-ivory"}`}
               >
                 {f.id !== "all" && <i aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: color(f.id) }} />}
-                {f.label} <span className="opacity-60">{count(f.id)}</span>
+                {f.label} <span>{count(f.id)}</span>
               </button>
             ))}
           </div>

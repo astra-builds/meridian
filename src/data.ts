@@ -5,7 +5,7 @@
 export type Status = "ok" | "warn" | "risk";
 
 export const STATUS_LABEL: Record<Status, string> = { ok: "On track", warn: "Watch", risk: "At risk" };
-export const STATUS_COLOR: Record<Status, string> = { ok: "#7fae84", warn: "#f09a4d", risk: "#ef5a43" };
+export const STATUS_COLOR: Record<Status, string> = { ok: "#7fae84", warn: "#f09a4d", risk: "#f3705b" };
 
 /* ------------------------------ Dates ------------------------------ */
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

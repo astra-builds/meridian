@@ -44,7 +44,7 @@ export default function Access({ accountId }: { accountId: string }) {
           <p>
             {given.name} signs in as <b className="font-mono font-medium">{given.username}</b> with the temporary password
           </p>
-          <p className="my-2 select-all font-mono text-[18px]">{given.password}</p>
+          <p data-testid="temporary-password" className="my-2 select-all font-mono text-[18px]">{given.password}</p>
           <p className="text-ivory/70">Pass it on in person. It is shown only now, and they choose their own at first sign-in.</p>
           <button type="button" onClick={() => setGiven(null)} className={`${small} mt-2`}>
             Done
