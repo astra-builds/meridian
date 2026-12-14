@@ -6,6 +6,7 @@ import { Chip, OrdersPanel, fmt, useStatusColor } from "../components/panels";
 import { STAGES } from "../data";
 import { Button, Field, Source, inputClass } from "../ui/controls";
 import { dayName } from "../../server/domain/format.js";
+import { arriveByText } from "../../server/domain/health.js";
 import { STAGE_KEYS } from "../../shared/enums.js";
 import { can, may } from "../../server/domain/permissions.js";
 import DecisionPanel from "./DecisionPanel";
@@ -210,6 +211,7 @@ function Workspace({ item }: { item: Item }) {
               <span className="font-mono text-[12px] text-ivory/75">
                 {fmt(m.received)} of {fmt(m.required)} {m.unit} in
                 {m.outstanding > 0 && <span style={{ color: color(m.shortByNeedBy > 0 ? "risk" : "warn") }}> · {m.coveredBy ? `rest promised ${dayName(m.coveredBy)}` : "rest not promised"}</span>}
+                {m.arriveBy && <span className="block text-right text-ivory/60">{arriveByText(m.arriveBy)}</span>}
               </span>
             </li>
           ))}

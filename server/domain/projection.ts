@@ -52,3 +52,15 @@ export function stageFinishes({ calendar, today, starts, remaining, rates, holds
   }
   return finishes;
 }
+
+/** The latest day this stage's missing material can arrive for packing to still
+    finish by the deadline, or null when even arriving today is too late. */
+export function latestArrival(input: ProjectionInput, stage: StageKey, others: string | null, deadline: string): string | null {
+  const { calendar, today, holds } = input;
+  for (let day = deadline; day >= today; day = calendar.addWorkingDays(day, -1)) {
+    const eta = others && others > day ? others : day;
+    const finish = projectFinish({ ...input, holds: { ...holds, [stage]: { now: holds[stage].now, eta } } });
+    if (finish && finish <= deadline) return day;
+  }
+  return null;
+}

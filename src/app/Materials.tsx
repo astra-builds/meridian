@@ -7,7 +7,7 @@ import type { Status } from "../data";
 import { Button, Field, inputClass } from "../ui/controls";
 import { dayName } from "../../server/domain/format.js";
 import { current } from "../../server/domain/history.js";
-import type { Material } from "../../server/domain/health.js";
+import { arriveByText, type Material } from "../../server/domain/health.js";
 import { can } from "../../server/domain/permissions.js";
 import { nameOf, stamp, useWorld, type Item } from "./world";
 
@@ -121,6 +121,7 @@ function Detail({ item, m }: { item: Item; m: Material }) {
           Crossed-out rows were replaced and are kept. <Link to={`/app/order/${item.po}`} className="text-amber underline-offset-4 hover:underline">Open {item.po}</Link>
         </p>
       </div>
+      {m.arriveBy && <p className="text-[13px] text-amber lg:col-span-2">{arriveByText(m.arriveBy)}</p>}
       {can(persona, "promise", item.order) && m.outstanding > 0 && <PromiseForm key={promise?.id ?? "new"} m={m} replaces={promise ?? null} />}
       {can(persona, "arrival", item.order) && m.outstanding > 0 && <ArrivalForm key={m.received} m={m} />}
       {!can(persona, "promise", item.order) && !can(persona, "arrival", item.order) && <p className="self-center text-[13px] text-ivory/60">The merchandiser records supplier promises. The operator records arrivals.</p>}
