@@ -11,6 +11,7 @@ export type EmailInput = {
   /** The plan waits for the buyer's agreement. */
   needsBuyer: boolean;
   departures: { qty: number; how: string; date: string }[];
+  late?: { days: number; since: string; sailing: boolean } | null;
   buyerAgreed: boolean;
   /** The model slot. Falls back to the template. */
   opening?: string | null;
@@ -19,7 +20,7 @@ export type EmailInput = {
 export const templateOpening = (buyer: string, style: string) =>
   `Dear ${buyer} team,\n\nI am writing about your ${style.toLowerCase()} order. The original shipment plan is under pressure, and this is how we intend to handle it.`;
 
-export function draftEmail({ order, buyer, sender, needsBuyer, departures, buyerAgreed, opening }: EmailInput) {
+export function draftEmail({ order, buyer, sender, needsBuyer, departures, late, buyerAgreed, opening }: EmailInput) {
   const request = needsBuyer && !buyerAgreed;
   return {
     kind: request ? ("request" as const) : ("notice" as const),
@@ -27,6 +28,7 @@ export function draftEmail({ order, buyer, sender, needsBuyer, departures, buyer
     opening: opening ?? templateOpening(buyer, order.style),
     facts: [
       `Agreed ex-factory date: ${dayName(order.exFactoryDate)}`,
+      ...(late ? [`This is later than agreed: ${late.sailing ? "the next vessel sails" : "the last pieces leave"} ${late.days} working ${late.days === 1 ? "day" : "days"} after ${late.sailing ? `the booked sailing of ${dayName(late.since)}` : dayName(late.since)} (estimated)`] : []),
       ...departures.map((d) => `${num(d.qty)} pieces · ${d.how.startsWith("Air") ? "by air" : "by sea"} · departing ${dayName(d.date)} (estimated)`),
     ],
     commitment: request

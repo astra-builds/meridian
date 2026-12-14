@@ -13,6 +13,7 @@ import { Db, migrateDb, openDb } from "./db/client.js";
 import { accounts, aiCalls, sessions, signInAttempts } from "./db/schema.js";
 import { seedDb } from "./db/seed.js";
 import { makeCalendar } from "./domain/calendar.js";
+import type { DecisionEffect } from "./domain/decision.js";
 import { draftEmail, emailText, templateOpening } from "./domain/email.js";
 import { stageEnd, suggestPlan } from "./domain/plan.js";
 import { orderToForm } from "./domain/orderForm.js";
@@ -112,9 +113,9 @@ describe("regression guards for domain and workflow edge cases", () => {
     const after = await state("nadia");
     const created = after.rows.orders.find((o) => o.poNumber === "PO-501")!;
     const decision = after.rows.actions.find((a) => a.orderId === created.id && a.kind === "option")!;
-    const { departures } = (decision.effect as { inputs: { departures: { qty: number; how: string; date: string }[] } }).inputs;
+    const { inputs } = decision.effect as DecisionEffect;
     const fallback = templateOpening("Best Apparel 24", "501 Denim");
-    const seen = emailText(draftEmail({ order: created, buyer: "Best Apparel 24", sender: "Nadia", needsBuyer: false, departures, buyerAgreed: false, opening: fallback }));
+    const seen = emailText(draftEmail({ order: created, buyer: "Best Apparel 24", sender: "Nadia", needsBuyer: !!inputs.buyer, departures: inputs.departures, late: inputs.late, buyerAgreed: false, opening: fallback }));
 
     /* Both opening: null and explicit fallback opening are allowed despite "Best" and "24"/"501". */
     expect((await run("nadia", { type: "email", po: "PO-501", opening: fallback, seen })).status).toBe(200);

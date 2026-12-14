@@ -14,6 +14,8 @@ export type OptionStatus = "available" | "to_propose" | "conditional" | "not_pos
 export type ConditionKind = (typeof CONDITION_KINDS)[number];
 type FigureName = (typeof FIGURE_NAMES)[number];
 
+/** `since` is the agreed ex-factory date, or the booked sailing when the whole order moves to the next one. */
+export type Late = { days: number; since: string; sailing: boolean };
 export type Option = {
   id: OptionId;
   title: string;
@@ -25,6 +27,8 @@ export type Option = {
   addedCost: number | null;
   formula: string;
   breakEven: { against: OptionId; pct: number }[];
+  /** How much later than agreed the last pieces leave, in working days. */
+  late: Late | null;
   /** True when the split quantity is only what the fabric could make. */
   estimate?: boolean;
   conditions: ConditionKind[];
@@ -74,6 +78,7 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
   const state = (kind: ConditionKind) => conditions.find((c) => c.kind === kind)?.state ?? "unknown";
   const cutoff = dayName(order.shipCutoff);
   const booked = shipment?.etd ?? order.shipCutoff;
+  const lateBy = (date: string, since: string, sailing = false): Late | null => (date > since ? { days: calendarOf(rows).workingDaysThrough(since, date) - 1, since, sailing } : null);
 
   /* Conditions decide whether an option can be chosen now, proposed, or not at all. */
   const gate = (required: ConditionKind[], buyer: ConditionKind | null, missing: string[] = []): Pick<Option, "status" | "notes" | "conditions"> => {
@@ -85,9 +90,9 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
     if (buyer && state(buyer) !== "confirmed") return { status: "to_propose", notes: ["The buyer has not agreed yet, so this goes out as a request."], conditions: all };
     return { status: "available", notes: [], conditions: all };
   };
-  const impossible = (id: OptionId, why: string): Option => ({ id, title: OPTION_TITLES[id], status: "not_possible", notes: [why], departures: [], departsBy: null, addedCost: null, formula: "", breakEven: [], conditions: [] });
-  const make = (id: OptionId, departures: Option["departures"], addedCost: number | null, formula: string, gated: Pick<Option, "status" | "notes" | "conditions">): Option => ({
-    id, title: OPTION_TITLES[id], departures, departsBy: departures.map((d) => d.date).sort().at(-1) ?? null, addedCost, formula, breakEven: [], ...gated,
+  const impossible = (id: OptionId, why: string): Option => ({ id, title: OPTION_TITLES[id], status: "not_possible", notes: [why], departures: [], departsBy: null, addedCost: null, formula: "", breakEven: [], late: null, conditions: [] });
+  const make = (id: OptionId, departures: Option["departures"], addedCost: number | null, formula: string, gated: Pick<Option, "status" | "notes" | "conditions">, late: Late | null = null): Option => ({
+    id, title: OPTION_TITLES[id], departures, departsBy: departures.map((d) => d.date).sort().at(-1) ?? null, addedCost, formula, breakEven: [], late, ...gated,
   });
 
   const kg = figure("kg_per_piece")?.value;
@@ -126,15 +131,17 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
 
   const airAll = (): Option => {
     if (!likely) return impossible("air", "No completion date can be estimated yet.");
+    /* Flying after the agreed date is still late, so the buyer has to accept it. */
+    const late = lateBy(likely, order.exFactoryDate);
     /* Already booked to fly and the vessel part is fine: only the flight moves. */
     if (flying && !health.firstLate) {
       const sea = left - flying;
       return {
-        ...make("air", [...(sea > 0 ? [{ qty: sea, how: "Sea, booked vessel", date: booked }] : []), { qty: flying, how: "Air, when packed", date: likely }], 0, "These pieces are already booked by air, so no freight is added", gate([], "buyer_agrees_later")),
+        ...make("air", [...(sea > 0 ? [{ qty: sea, how: "Sea, booked vessel", date: booked }] : []), { qty: flying, how: "Air, when packed", date: likely }], 0, "These pieces are already booked by air, so no freight is added", gate([], "buyer_agrees_later"), late),
         title: "Move the flight",
       };
     }
-    return make("air", [{ qty: left, how: "Air, when packed", date: likely }], airCost(left - flying), airFormula(left - flying), gate([], null, noRates));
+    return make("air", [{ qty: left, how: "Air, when packed", date: likely }], airCost(left - flying), airFormula(left - flying), gate([], late && "buyer_agrees_later", noRates), late);
   };
 
   const split = (): Option => {
@@ -162,7 +169,7 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
             : "The floor has not confirmed how much of each colour can be ready by the cut-off.",
         ];
     return {
-      ...make("split", [{ qty: first, how: "Sea, booked vessel", date: booked }, { qty: rest, how: "Air, when packed", date: likely }], airCost(rest), airFormula(rest), gate(["lc_partial_shipment", "packing_split"], "buyer_agrees_split", [...missing, ...noRates])),
+      ...make("split", [{ qty: first, how: "Sea, booked vessel", date: booked }, { qty: rest, how: "Air, when packed", date: likely }], airCost(rest), airFormula(rest), gate(["lc_partial_shipment", "packing_split"], "buyer_agrees_split", [...missing, ...noRates]), lateBy(likely, order.exFactoryDate)),
       estimate: !confirmed,
     };
   };
@@ -171,7 +178,7 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
     if (apart) return impossible("next_vessel", "Part of this order has already left or is booked to fly.");
     if (!shipment?.nextEtd || !shipment.nextBookingCutoff) return impossible("next_vessel", "No later sailing is recorded.");
     if (!likely || likely > shipment.nextBookingCutoff) return impossible("next_vessel", `The order is not projected to be packed by the next cut-off, ${dayName(shipment.nextBookingCutoff)}.`);
-    return make("next_vessel", [{ qty: order.qty, how: "Sea, next vessel", date: shipment.nextEtd }], 0, "No added freight counted", gate(["lc_later_date"], "buyer_agrees_later"));
+    return make("next_vessel", [{ qty: order.qty, how: "Sea, next vessel", date: shipment.nextEtd }], 0, "No added freight counted", gate(["lc_later_date"], "buyer_agrees_later"), lateBy(shipment.nextEtd, booked, true));
   };
 
   const options = needed ? [overtime(), airAll(), split(), next()] : [];
@@ -210,6 +217,7 @@ export function snapshot(rows: Rows, order: Order, health: Health, option: Optio
     /* What the buyer email says about the order itself. */
     order: [order.buyerId, order.style, order.exFactoryDate].join(" · "),
     departures: option.departures,
+    late: option.late,
     addedCost: option.addedCost,
     projected: health.projected.likely,
     figures: figures.map((f) => `${f.name}:${f.colour ?? ""}=${f.value}`).sort(),

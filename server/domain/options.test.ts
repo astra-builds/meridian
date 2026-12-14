@@ -103,3 +103,14 @@ test("the buyer email never carries a cost, a rate or FOB, and is a request unti
   expect(emailText(email)).not.toMatch(/\$|FOB|rate|cost|8,000|57,600/i);
   expect(email.opening).not.toMatch(/\d/);
 });
+
+test("air after the agreed date is late, and waits for the buyer's yes", () => {
+  const { rows, order } = story();
+  slip(rows, "2026-12-28");
+  const air = options(rows).of("air");
+  expect([air.status, air.late]).toEqual(["to_propose", { days: 6, since: "2026-12-26", sailing: false }]);
+  /* The next vessel is measured against the booked sailing. */
+  expect(options(rows).of("next_vessel").late).toMatchObject({ since: "2026-12-31", sailing: true });
+  const email = draftEmail({ order, buyer: "Northgate Apparel", sender: "Nadia", needsBuyer: true, departures: air.departures, late: air.late, buyerAgreed: false });
+  expect(emailText(email)).toContain("This is later than agreed: the last pieces leave 6 working days after Sat 26 Dec (estimated)");
+});
