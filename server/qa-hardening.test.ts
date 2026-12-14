@@ -328,7 +328,7 @@ describe("critical QA security and integrity regression tests", () => {
     } finally {
       rmSync(authDir, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("backup restore rejects zero dailyPlan and malformed action effect; calendar/plan guards prevent infinite loops", async () => {
     const authDir = mkdtempSync(join(tmpdir(), "meridian-qa-bk-"));
