@@ -22,7 +22,9 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await lookAs(page, "Merchandiser");
   await menu(page, "Materials");
   await page.getByRole("button", { name: /twill · Olive/ }).click();
-  await page.getByLabel("Arrives on").fill("2026-12-28");
+  await page.getByLabel(/Paste what they sent/).fill("4,000 m will reach you on 28 Dec");
+  await page.getByRole("button", { name: "Read the note" }).click();
+  await expect(page.getByLabel("Arrives on")).toHaveValue("2026-12-28");
   await page.getByRole("button", { name: "Save promise" }).click();
   await said(page, "Supplier promise recorded");
   await expect(boss.getByRole("button", { name: /Choose how to ship this order/ })).toBeVisible({ timeout: 8000 });

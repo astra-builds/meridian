@@ -20,8 +20,8 @@ const LAYERS = [
     name: "Generative AI",
     verb: "Phrases",
     q: "What do we gain and give up with a split?",
-    a: "A language model words the trade-offs and the opening of the buyer email. It gets no figures to change, and the whole loop runs with it switched off.",
-    does: ["Explain trade-offs", "Draft the email opening", "Fall back to a template"],
+    a: "A language model words the trade-offs and the opening of the buyer email, and reads a supplier’s note for a person to check. The whole loop runs with it switched off.",
+    does: ["Explain trade-offs", "Draft the email opening", "Read a supplier’s note", "Fall back without it"],
   },
   {
     name: "Human",

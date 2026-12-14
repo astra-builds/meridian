@@ -3,15 +3,15 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { z } from "zod";
-import { AiBody, AiModeBody, Command, ConfirmBody } from "../shared/commands.js";
-import { draftOpening, explainOptions, type Ai } from "./ai/tasks.js";
+import { AiBody, ReadNoteBody, AiModeBody, Command, ConfirmBody } from "../shared/commands.js";
+import { draftOpening, explainOptions, type Ai, readNote } from "./ai/tasks.js";
 import { llmFromEnv, type Llm } from "./ai/llm.js";
 import type { Db } from "./db/client.js";
 import * as s from "./db/schema.js";
 import { addAuth, type AuthOptions, type Env } from "./auth/routes.js";
 import { emptyDb, seedDb } from "./db/seed.js";
 import { decisionOf, inputsChanged, type DecisionEffect } from "./domain/decision.js";
-import { assess } from "./domain/health.js";
+import { assess, materialsOf } from "./domain/health.js";
 import { buildOptions } from "./domain/options.js";
 import { can, type Persona } from "./domain/permissions.js";
 import { execute } from "./modules/commands.js";
@@ -126,6 +126,20 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
     if (!can(c.var.persona, "see_money", order)) return c.json({ error: "Your role cannot do this on this order." }, 403);
     const { options } = buildOptions(rows, order, assess(rows, order, today), today);
     return c.json(await explainOptions(ai, rows, order, options));
+  });
+
+  app.post("/ai/read-note", async (c) => {
+    const parsed = await body(c.req.raw, ReadNoteBody);
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "That request is not valid." }, 400);
+    const { requirementId, note } = parsed.data;
+    const rows = await loadRows(db, { requirementId });
+    const orderId = rows.materialRequirements.find((r) => r.id === requirementId)?.orderId;
+    const order = scopeRows(rows, c.var.persona).orders.find((o) => o.id === orderId);
+    if (!order) return c.json({ error: "Order not found." }, 404);
+    if (!can(c.var.persona, "promise", order)) return c.json({ error: "Your role cannot do this on this order." }, 403);
+    const material = materialsOf(rows, order).find((m) => m.id === requirementId)!;
+    const settings = await readSettings();
+    return c.json(await readNote({ db, llm, mode: settings.aiMode }, { note, today: settings.today, unit: material.unit, outstanding: material.outstanding }));
   });
 
   app.post("/ai/draft", async (c) => {

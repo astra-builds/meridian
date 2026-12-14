@@ -65,7 +65,7 @@ export const ReportDraft = z.strictObject({ stage: z.enum(STAGE_KEYS), lineId: i
 
 export const Command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("report"), po, draft: ReportDraft, unusual: text.optional(), correction: text.optional() }),
-  z.strictObject({ type: z.literal("promise"), requirementId: id, qty: count.min(1), date, via: z.enum(["phone", "email", "in_person"]), note: text, replaces: id.nullable() }),
+  z.strictObject({ type: z.literal("promise"), requirementId: id, qty: count.min(1), date, via: z.enum(["phone", "email", "in_person"]), note: z.string().max(500), replaces: id.nullable() }),
   z.strictObject({ type: z.literal("arrival"), requirementId: id, qty: count.min(1), note: text }),
   /* A wrong arrival is replaced by a new record; zero means it never arrived. */
   z.strictObject({ type: z.literal("correct_arrival"), requirementId: id, eventId: id, qty: count, reason: text }),
@@ -92,4 +92,6 @@ export const AiModeBody = z.strictObject({ mode: z.enum(["live", "cached", "off"
 /* Replacing a company's own records has to be asked for in words. */
 export const ConfirmBody = z.object({ confirm: z.literal("delete my data") });
 export const AiBody = z.strictObject({ po });
+/* A supplier's words, pasted against the material they are about. */
+export const ReadNoteBody = z.strictObject({ requirementId: id, note: z.string().trim().min(1, "Paste the note first.").max(500, "Keep the note under 500 characters.") });
 export type AiSource = "model" | "cache" | "fallback";
