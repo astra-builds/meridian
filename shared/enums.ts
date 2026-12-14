@@ -1,4 +1,4 @@
-/* Words from GLOSSARY.md, shared by the schema, the API and the UI. */
+/* Words from the Glossary in docs/PLAN.md, shared by the schema, the API and the UI. */
 export const ROLES = ["manager", "merchandiser", "operator"] as const;
 export const STAGE_KEYS = ["cutting", "sewing", "finishing", "packing"] as const;
 export const SEVERITIES = ["at_risk", "watch", "on_track"] as const;

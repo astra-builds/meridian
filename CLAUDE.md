@@ -26,7 +26,8 @@ The factory pays; the merchandiser is the daily user. Build **one loop deep**: r
 ## Read before working
 
 - `docs/PLAN.md`: read it before starting, scoping or cutting any task. It holds the split-shipment rules, the four options, the permission table, the schedule and the demo script. It also has the architecture and risk rules.
-- `GLOSSARY.md`: read it before naming a table, type, route or piece of UI copy.
+- The Glossary at the end of `docs/PLAN.md`: read it before naming a table, type, route or piece of UI copy.
+- Don't create plan, handoff or notes files. Changes of plan go into `docs/PLAN.md`.
 - The Product & Architecture Playbook (outside the repo) is the long-term vision. Scope comes from this file and `docs/PLAN.md`.
 
 ## Scope: MUST, in build order
@@ -131,7 +132,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - [x] **4 Accounts and safety** (16–17 Dec)
 - [x] **5 Harden and release** (17–19 Dec)
 
-Each phase's items and Done line are in `docs/PLAN.md`.
+What is being built now is under "Next" in `docs/PLAN.md`.
 
 ## Cut rules
 
@@ -151,14 +152,6 @@ Each phase's items and Done line are in `docs/PLAN.md`.
 
 ## Agent skills
 
-### Issue tracker
-
-GitHub Issues on astra-builds/meridian, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default vocabulary: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+- **Issues:** GitHub Issues on astra-builds/meridian, through the `gh` CLI. Pull requests are not a triage surface.
+- **Triage labels:** `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`.
+- **Domain words:** the Glossary in `docs/PLAN.md` (there is no `GLOSSARY.md`). Record a decision that reverses an earlier one in the plan, and say what it reverses.

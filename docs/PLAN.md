@@ -1,6 +1,6 @@
 # Meridian — Hackathon Implementation Plan
 
-> Agreed 13 Dec 2026. Companion to `CLAUDE.md` (the contract) and `GLOSSARY.md` (the words). `CLAUDE.md` wins where they differ.
+> Agreed 13 Dec 2026. The one plan: new ideas and changes of plan go here, not into new files. Companion to `CLAUDE.md` (the contract), which wins where they differ. The words to use are in the Glossary at the end.
 
 Meridian is an **order-risk and decision desk**: which orders are at risk, why, what each way out costs, and what a person decides, built on live operational records.
 
@@ -90,52 +90,32 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 
 **History is never overwritten.** A correction, rate change, condition change or revised promise is a new row pointing at the old one, with who, when and (for corrections) why. An approved decision keeps a copy of the inputs it used; if any of them change later it is marked **Inputs changed, review**.
 
-## The whole product (agreed 13 Dec)
+## The whole product (agreed 13 Dec, built)
+The target: **one garment company runs its own orders in Meridian, from new order to shipped**, with real sign-in. Serving several separate companies stays out. Built by 13 Dec in five phases: every order works · your own data · close the loop (buyer's reply, rebooking, shipping, real dates, holidays) · accounts and safety (sign-in, limits, backup) · harden and release (browser and accessibility tests).
 
-The PO-2048 story works end to end on the API. The target is now wider: **one garment company runs its own orders in Meridian, from new order to shipped**, with real sign-in. Serving several separate companies stays out.
+**Still out:** message inboxes, chat, warehouse inventory, ERP links, production planning.
 
-### Phase 1: every order works (13–14 Dec)
-- Enter rates, weights, prices and hours for any order.
-- An operator for every factory.
-- Orders not yet started appear in Floor entry.
-- The manager can reject a suggestion.
-- A wrong fabric arrival can be corrected.
-- Each risk reason opens its record; a failed calculation says so instead of breaking the page.
-- The network diagram is drawn from the records.
+## Next (14–18 Dec)
+Agreed 14 Dec, after testing every role in a browser. Feature freeze Sat 19 Dec. One branch and pull request per step.
 
-*Done when any order can go late, be costed, decided and emailed.*
+**A. Make "late" honest (14–15 Dec)**
+- A rebooked order must not be flagged "behind plan" for fabric it is still waiting for: restate each stage's plan from its projected finish, not from today's pace alone (`settle`, `projectFinish`).
+- One `lateDays` per option: air parts against the agreed ex-factory date, the next vessel against the booked sailing. Late air freight goes out **To propose** and needs the buyer's yes, like "Move the flight".
+- The option card and the buyer email say how many working days late. Code writes it. Kept with the decision.
+- Not added: a letter-of-credit gate for late air. Ask the merchandiser.
 
-### Phase 2: your own data (14–15 Dec)
-- Create and edit orders: colours, stage plan, materials and shipment.
-- Manage buyers, suppliers and lines.
+**B. "Fabric must arrive by X" (16 Dec)**
+- The latest arrival date at which the order still makes the vessel cut-off, computed by the projection, labelled *Estimated*. Shown on Materials, the order and the shortfall reason. If even today is too late, say so.
 
-*Done when an empty database can be filled entirely through the app.*
+**C. Paste a supplier note (17 Dec)**
+- On one material row already open: paste what the supplier sent, and AI fills quantity and date in the promise form. A person checks and saves. This reopens the "no pasted text" decision, and only this far.
+- The model returns each value with the words it came from. Code checks the words are in the note, the numbers and weekday agree, and the date is not past. A failed field stays blank.
+- With AI off, a small parser reads plain dates and quantities. The note is kept on the promise (limit 500). The screen says the note is sent to the model.
+- **Cut** if it is not reliable by the night of 17 Dec.
 
-### Phase 3: close the loop (15–16 Dec)
-- Record the buyer's reply; on agreement, rebook the dates and clear the risk.
-- Mark orders shipped so they leave the active list.
-- Today's real date, keeping the fixed clock only for sample data.
-- Editable holiday list.
+**Docs and demo (18 Dec):** this file, `CLAUDE.md` (deferred list, a third AI task, invariant 6), `README.md`, the story copy, `npm run ai:warm`.
 
-*Done when an order goes from created to shipped.*
-
-### Phase 4: accounts and safety (16–17 Dec)
-- Real sign-in replacing the role switcher.
-- Limits on sign-in attempts and AI calls.
-- Backup and export.
-- Stay fast as history grows (a change currently reloads all records).
-
-*Done when a stranger with the link can see and change nothing.*
-
-### Phase 5: harden and release (17–19 Dec)
-- Browser tests in the repo.
-- Keyboard, screen-reader and phone fixes.
-- Faster first load.
-- Merge to `main`.
-
-**Still out:** message reading, chat, warehouse inventory, ERP links, production planning.
-
-**Outside the code:** a merchandiser checks split shipments and the cost method (by 18 Dec). The daily overtime cap (10 h/day) is checked against the Bangladesh Labour Act 2006 (§§ 100, 102 & 108).
+**Outside the code:** a merchandiser checks split shipments, the cost method, Friday working and the question in A (by 18 Dec). The Labour Act sections quoted for the overtime cap are checked against the text. Redo the pitch deck and name an SDG target. Free port 8787 on the demo laptop.
 
 ## Demo (8 min)
 Problem (0:45) · Today (1:00) · floor entry with the 18,500 typo (1:30) · supplier promise slips (1:00) · why, four options, labels, conditions (2:00) · explain, choose, draft, approve (1:15) · fabric arrives; AI off (0:30).
@@ -199,17 +179,54 @@ Drizzle ORM → libSQL: SQLite file locally · Turso when deployed
 
 Each of the two tasks has zod-checked input and output, a cache key, a 15 s timeout and a template fallback, and returns `{output, source: model | cache | fallback}`. Models get only the facts they need, no tools and no database access.
 
-## UX rules
-
-- Every important value shows its source and time.
-- State words: *Planned · Reported · Confirmed · Estimated · Proposed · Stale*.
-- Anything red has a reason, an owner and a next action.
-- AI text is visibly marked. It is never the only path to data.
-- Motion only to show change. Keep both themes readable.
-- Floor entry: few fields, large targets, numeric keypad, and a preview of the effect.
-
 ## Parking lot
 
 Ideas go here instead of into the code.
 
 - A what-if in plain words that only fills the options calculator's inputs.
+
+## Glossary
+
+Use these words in code, UI copy, issues and commits. Where a row lists words to avoid, don't use them as synonyms.
+
+| Term | Meaning in Meridian | Avoid |
+|---|---|---|
+| **Order** | A buyer's purchase order (PO). In the MVP an order has one style, one factory and one shipment. | job, ticket, project |
+| **PO number** | The human reference, e.g. `PO-2048`. Shown everywhere, but never the database key. | — |
+| **Style** | The garment being made, e.g. "Utility jacket". | product, SKU |
+| **Stage** | One step of the fixed route: `cutting → sewing → finishing → packing`. | phase (reserved for build phases), step, status |
+| **Line** | A production line in a factory, e.g. Line 7 at Dhaka Unit 3. | workstation (not modelled) |
+| **Operator** | The person who already compiles the daily production sheet (line data operator or IE). UI label: *Floor data*. | supervisor (for the persona) |
+| **Working day** | A day the factory runs: not a Friday and not a listed holiday. | calendar day |
+| **Production report** | An incremental daily entry, made by the operator, for one order, stage, line and date: good, reject and rework quantities, downtime, note. Append-only. | update, log |
+| **Stage progress** | Accepted good quantity ÷ stage target. Shown per stage and **never averaged** into one order percentage. | overall progress |
+| **Material requirement** | What an order needs of one material, and its **need-by** date. | BOM line |
+| **Needed for** | The stage a material holds back while it is missing: fabric for cutting, trims for sewing, cartons for packing. | — |
+| **Commitment** | A supplier's promise: quantity plus ETA, recorded by a person with a note on how it was received. UI label: *Supplier promise*. States: reported, confirmed, superseded. **Not stock.** | delivery, ETA (when you mean received) |
+| **Receipt** | Material physically received into stores. | arrival (ambiguous) |
+| **Coverage** | (received + confirmed commitments due by need-by) ÷ required. | availability |
+| **Ex-factory date** | The agreed date the goods must leave the factory. | due date, deadline (in code) |
+| **Shipment / milestone** | Shipping plan for an order (vessel cutoff, ETD) and its dated checkpoints. | — |
+| **Event** | An append-only record that something happened: report submitted, promise revised, option approved. Powers the timeline, audit trail and evidence links. | activity, history row |
+| **Risk** | A rule-detected exception on an order. It has a severity, reasons, evidence, an owner and a status. | alert, score, flag |
+| **Reason** | One explanation line within a risk, linked to its evidence record. | cause (fine in UI copy) |
+| **Severity** | One of `at_risk`, `watch` or `on_track`. UI labels: *At risk*, *Watch*, *On track*. | critical/warning/ok in new code |
+| **Projected slip** | Estimated days late against the ex-factory date. Computed by code and labelled *Estimated*, with its assumptions. | forecast, probability |
+| **Option** | One of four computed ways to handle a late order: overtime, air everything, split shipment, next vessel. | recommendation (implies AI) |
+| **Baseline** | The whole order by sea on the booked vessel at budgeted cost. Added cost is measured against it. | current plan (ambiguous) |
+| **Added cost** | Freight or overtime cost above the baseline, from factory-entered rates. | loss, ROI |
+| **Break-even discount** | The share of order FOB value at which waiting costs the same as another option's added cost. | predicted discount |
+| **Fabric per piece** | Metres of fabric one garment of a colour uses, with wastage. Used only to estimate what fabric could make. | weight |
+| **Chargeable kg per piece** | Freight weight of one packed garment. Used only for freight cost. | consumption |
+| **Could be made** | Pieces the received fabric allows. An estimate, never finished goods. | available, ready |
+| **Ready to dispatch** | Quantity the operator confirms can ship by the cutoff. | produced |
+| **Condition** | Something a split or later shipment depends on (letter of credit, packing, buyer agreement): `unknown`, `confirmed` or `not_allowed`. | assumption |
+| **Departure** | Pieces that left the factory, by sea or air, recorded by the merchandiser. | shipment (the booking) |
+| **Closed order** | Everything has left, or it was closed short with a reason. It leaves the active lists. | done, archived |
+| **Rebook** | Move an order to the plan the manager approved and, if needed, the buyer agreed. | reschedule |
+| **Decision** | The option a manager chose, with a copy of the inputs used. It is **to propose** while buyer agreement is pending. | recommendation |
+| **Action** | Something a person approves: a chosen option or a buyer email. States: `draft → pending_approval → approved → executed`, or `rejected`. | task, job |
+| **Persona** | A demo identity with a role (`manager`, `merchandiser`, `operator`) and a scope. Stands in for real auth. The buyer is a record, not a persona. | user (for the demo identity), account |
+| **Scope** | The records a persona may see or change. Enforced in API queries. | permissions (fine in prose) |
+| **Demo clock** | The single source of "now" (`server/domain/clock.ts`), anchored at Mon 21 Dec 2026, 09:41. | `new Date()` in domain code |
+| **AI mode** | `live` · `cached` · `off`. The demo must work in all three. | — |
