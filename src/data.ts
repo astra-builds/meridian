@@ -130,7 +130,7 @@ export const ORDERS: Order[] = [
 export type Option = { id: string; t: string; cost: string; effect: string; possible: boolean };
 export const OPTIONS: Option[] = [
   { id: "split", t: "Split the shipment", cost: "+$8,000 freight", effect: `15,500 pcs by sea on ${PO.etd}, 2,500 by air. Needs the letter of credit, packing and ${PO.buyer} to allow it.`, possible: true },
-  { id: "air", t: "Air everything", cost: "+$57,600 freight", effect: `All 18,000 pcs fly once packed, ${PO.exfProj}.`, possible: true },
+  { id: "air", t: "Air everything", cost: "+$57,600 freight", effect: `All 18,000 pcs fly once packed, ${PO.exfProj}: a week late, so ${PO.buyer} has to agree.`, possible: true },
   { id: "next", t: "Wait for the next vessel", cost: "No added freight", effect: `Sails ${PO.nextEtd}. Costs the same as the split if the buyer asks a 3.7% discount.`, possible: true },
   { id: "overtime", t: "Recover with overtime", cost: "Not possible", effect: `The missing fabric arrives too late for the ${PO.cutoff} cut-off.`, possible: false },
 ];

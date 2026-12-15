@@ -185,7 +185,7 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
         if (problem) return fail(problem);
       }
       /* Composed here from the approved decision: the browser cannot alter a figure. */
-      const body = emailText(draftEmail({ order, buyer, sender: rows.personas.find((p) => p.id === order.merchandiserId)!.name, needsBuyer: !!inputs.buyer, departures: inputs.departures, buyerAgreed: buyerAgreed(rows, order.id, inputs.buyer), opening }));
+      const body = emailText(draftEmail({ order, buyer, sender: rows.personas.find((p) => p.id === order.merchandiserId)!.name, needsBuyer: !!inputs.buyer, departures: inputs.departures, late: inputs.late, buyerAgreed: buyerAgreed(rows, order.id, inputs.buyer), opening }));
       if (body !== command.seen) return fail("The draft changed while you were reading it. Check it again.", 409);
       const id = newId();
       change.insert.actions = [{ id, orderId: order.id, kind: "buyer_email", title: "Buyer email", body, effect: { decisionId: decision.id, opening }, status: "approved", requiredRole: "merchandiser", createdBy: persona.id, decidedBy: persona.id, decidedAt: at }];

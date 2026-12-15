@@ -90,6 +90,11 @@ function Card({ item, option: o, cheapest, soonest, explanation }: { item: Item;
           ))}
         </ul>
       )}
+      {o.late && (
+        <p className="mt-2 text-[12.5px]" style={{ color: color("warn") }}>
+          {o.late.days} working {o.late.days === 1 ? "day" : "days"} after the {o.late.sailing ? "booked sailing" : "agreed date"}, {dayName(o.late.since)}
+        </p>
+      )}
       {o.addedCost !== null && (
         <div className="mt-3">
           <p className="display text-[2rem] leading-none">

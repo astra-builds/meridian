@@ -22,10 +22,17 @@ const LONGEST = 1000;
 const later = (a: string, b: string) => (a > b ? a : b);
 
 /** The date packing finishes, or null when it cannot be estimated. */
-export function projectFinish({ calendar, today, starts, remaining, rates, holds, inspectionDays = 1 }: ProjectionInput): string | null {
+export function projectFinish(input: ProjectionInput): string | null {
+  const finishes = stageFinishes(input);
+  return finishes && (Object.values(finishes).at(-1) ?? input.today);
+}
+
+/** The date each unfinished stage is done, or null when that cannot be estimated. */
+export function stageFinishes({ calendar, today, starts, remaining, rates, holds, inspectionDays = 1 }: ProjectionInput): Partial<Record<StageKey, string>> | null {
   const { addWorkingDays, nextWorkingDay } = calendar;
   const finishOn = (start: string, qty: number, rate: number) => addWorkingDays(nextWorkingDay(start), Math.ceil(qty / rate) - 1);
   let previous: string | null = null;
+  const finishes: Partial<Record<StageKey, string>> = {};
   for (const stage of STAGE_KEYS) {
     const left = remaining[stage];
     if (left <= 0) continue;
@@ -41,7 +48,7 @@ export function projectFinish({ calendar, today, starts, remaining, rates, holds
       finish = finishOn(starts[stage], left, rates[stage]);
     }
     if (previous) finish = later(finish, addWorkingDays(previous, 1));
-    previous = finish;
+    previous = finishes[stage] = finish;
   }
-  return previous ?? today;
+  return finishes;
 }

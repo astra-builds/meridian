@@ -9,7 +9,8 @@ import { current } from "../domain/history.js";
 import type { ConditionKind } from "../domain/options.js";
 import { orderToForm } from "../domain/orderForm.js";
 import type { Persona } from "../domain/permissions.js";
-import { stageEnd } from "../domain/plan.js";
+import { stageDays, stageEnd } from "../domain/plan.js";
+import { stageFinishes } from "../domain/projection.js";
 import type { Rows } from "../domain/rows.js";
 import { shippingOf } from "../domain/shipping.js";
 import { fail, type Change, type Context, type Outcome } from "./outcome.js";
@@ -57,12 +58,20 @@ export function settle(rows: Rows, persona: Persona, order: Order, { agreed, dat
 
   /* The plan is restated from where the work stands, so "behind" means behind the agreed plan. */
   const health = assess(rows, order, today);
+  const finishes = stageFinishes(health.input);
   let prevStart = "";
   const stages = STAGE_KEYS.map((stage) => {
     const plan = rows.orderStages.find((x) => x.orderId === order.id && x.stage === stage)!;
     const good = health.stages.find((x) => x.stage === stage)!.good;
     const begun = good > 0 || plan.plannedStart <= today;
-    const rawStart = begun ? addWorkingDays(today, -Math.floor(good / Math.max(1, plan.dailyPlan))) : plan.plannedStart;
+    let rawStart = begun ? addWorkingDays(today, -Math.floor(good / Math.max(1, plan.dailyPlan))) : plan.plannedStart;
+    /* A stage waiting for material cannot keep a daily pace from today, so its
+       plan also never asks for more than the projected finish needs. */
+    const finish = finishes?.[stage];
+    if (begun && finish) {
+      const fromFinish = addWorkingDays(finish, 1 - stageDays(order.qty, plan.dailyPlan));
+      if (fromFinish > rawStart) rawStart = fromFinish;
+    }
     const plannedStart = prevStart && rawStart < prevStart ? prevStart : rawStart;
     prevStart = plannedStart;
     return { ...plan, plannedStart, plannedEnd: stageEnd(calendarOf(rows), plannedStart, order.qty, plan.dailyPlan) };
