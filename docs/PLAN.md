@@ -115,7 +115,22 @@ Agreed 14 Dec, after testing every role in a browser. A, B and C were built on 1
 
 **Docs and demo (18 Dec):** this file, `CLAUDE.md` (deferred list, a third AI task, invariant 6), `README.md`, the story copy, `npm run ai:warm`.
 
-**Outside the code:** a merchandiser checks split shipments, the cost method, Friday working and the question in A (by 18 Dec). The Labour Act sections quoted for the overtime cap are checked against the text. Redo the pitch deck and name an SDG target. Free port 8787 on the demo laptop.
+## To Demo Day (15–20 Dec)
+Agreed 15 Dec. Order matters: the stop rules come before the features.
+
+**D. Goods flown (16 Dec).** Each option shows the kg that go by air: pieces by air × chargeable kg per piece, with its formula. Blank without a weight. No CO2 figure.
+
+**E. Read a delivery slip (16–17 Dec).** On the arrival form, the operator photographs the supplier's challan and AI fills the quantity and challan number. They check it beside the photo and save. This reopens "no uploads" and "no Bangla" for this one form only.
+- The model copies words; code turns Bangla digits into numbers, adds lots of the same material, refuses a slip in another unit, and warns above the outstanding quantity.
+- Code cannot compare the answer with the photo, and the screen says so. Photos are not stored.
+- It needs its own model. On five made-up printed slips (15 Dec) the model used for text invented Bangla quantities; `meta/muse-ember-1.1:free` had every quantity right in the nine calls that completed, and misread one challan number. Handwriting and real slips are untested.
+- **Cut** on the night of 17 Dec if any real slip gives a confidently wrong quantity, or fewer than 4 of 5 are right. Printed slips only is the fallback.
+
+**Stop rules.** No new feature after 17 Dec. Without a garments professional by 18 Dec, split shipment leaves the headline. On 19 Dec a failing demo step is the only thing worked on.
+
+**SDG.** Target 9.4, resource-use efficiency in industry. The measure is kg of goods not flown, against flying everything. Not indicator 9.4.1, which counts fuel burnt by manufacturing.
+
+**Outside the code:** a merchandiser checks split shipments, the cost method, Friday working and the question in A (by 18 Dec). The Labour Act sections quoted for the overtime cap are checked against the text. Redo the pitch deck. Free port 8787 on the demo laptop.
 
 ## Demo (8 min)
 Problem (0:45) · Today (1:00) · floor entry with the 18,500 typo (1:30) · supplier promise slips: paste their note (1:00) · why, four options, labels, conditions (2:00) · explain, choose, draft, approve (1:15) · fabric arrives; AI off (0:30).
