@@ -6,7 +6,7 @@ Meridian is an order-risk and decision desk for ready-made-garment (RMG) manufac
 
 ## Status
 
-- **Current phase: released (Phases 1–5 complete)** ("The whole product" in `docs/PLAN.md`); polishing for Demo Day (Mon 21 Dec).
+- **Current work:** the five build phases are done. Now: "Next" in `docs/PLAN.md`, then polish for Demo Day (Mon 21 Dec).
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
   - Feature freeze: Sat 19 Dec.
@@ -26,7 +26,8 @@ The factory pays; the merchandiser is the daily user. Build **one loop deep**: r
 ## Read before working
 
 - `docs/PLAN.md`: read it before starting, scoping or cutting any task. It holds the split-shipment rules, the four options, the permission table, the schedule and the demo script. It also has the architecture and risk rules.
-- `GLOSSARY.md`: read it before naming a table, type, route or piece of UI copy.
+- The Glossary at the end of `docs/PLAN.md`: read it before naming a table, type, route or piece of UI copy.
+- Don't create plan, handoff or notes files. Changes of plan go into `docs/PLAN.md`.
 - The Product & Architecture Playbook (outside the repo) is the long-term vision. Scope comes from this file and `docs/PLAN.md`.
 
 ## Scope: MUST, in build order
@@ -43,13 +44,13 @@ The factory pays; the merchandiser is the daily user. Build **one loop deep**: r
 6. Rules risk engine: `MATERIAL_SHORTFALL`, `BEHIND_PLAN`, `DELIVERY_SLIP`, `STALE_REPORT`. Each risk carries reasons, evidence links and projected slip.
 7. Options engine: overtime, air everything, split shipment, next vessel, each against the booked sea shipment, with factory-entered rates and a break-even discount.
 8. Decisions: manager chooses and approves an option; merchandiser approves the buyer email and copies it into their own mail client.
-9. AI, two tasks only: explain the trade-offs between computed options, and draft the opening and context of the buyer email. Cached, with a template fallback, and switchable.
+9. AI, three tasks only: explain the trade-offs between computed options, draft the opening and context of the buyer email, and read a supplier's pasted note into the promise form. Cached, with a template fallback, and switchable.
 10. Demo controls: reset, set AI mode.
 11. Routes: `/` is the existing story; `/app/*` is the product.
 
 **Deferred.** The target is one convincing single-tenant story, so these stay out:
 - a buyer login or view;
-- messages, an inbox, pasted text, email intake, WhatsApp, Bangla/Banglish, voice notes;
+- messages, an inbox, email intake, WhatsApp, Bangla/Banglish support, voice notes (pasting one supplier note into one promise form is in, since 14 Dec);
 - chat, natural-language querying, text-to-SQL, RAG, agents, AI-written risk explanations;
 - roll, lot, warehouse or stock allocation;
 - serving several separate companies (multi-tenancy), ERP, Sheets or carrier integrations;
@@ -81,7 +82,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 3. Every number opens to show its source: a record, an entered figure (who, when) or a formula with its inputs.
 4. Every risk has at least one reason, and each reason links to its evidence record.
 5. Projections carry the label *Estimated*, show a range with a likely date, and state their assumptions.
-6. Code computes every number, date, ranking and commitment. The model only phrases.
+6. Code computes every number, date, ranking and commitment. The model only phrases, with one exception: it may point at the quantity and date in a pasted note. Code checks them against the note's words, and nothing is recorded until a person saves.
 7. Scope lives in the API query and DTO redaction. The UI and prompts only mirror it.
 8. History is never overwritten: reports, material events, rates, conditions and events are append-only. A change is a new row that points at the old one. An order's plan is edited in place, and the event keeps the form it replaced.
 9. "Now" comes from `server/domain/clock.ts`. The sample is anchored at Mon 21 Dec 2026, 09:41, frozen, and advances only on actions. A company's own records use the real date in Dhaka.
@@ -94,7 +95,8 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 
 ## AI strategy
 
-- Code calculates, the model phrases, a person approves. There are two tasks: `explainOptions` and `draftBuyerEmail`.
+- Code calculates, the model phrases, a person approves. There are three tasks: `explainOptions`, `draftBuyerEmail` and `readNote`.
+- **Reading a note:** the model returns each value with the words it came from (`server/domain/note.ts` checks them). Money is removed before the note is sent. With AI off, plain dates and quantities are read by code; the rest is left blank.
 - **Rankings are code.** "Lowest added freight or overtime cost" (next vessel excluded, its discount is unknown), "Whole order departs earliest", "Not possible" and "Conditional" are computed and tested without a model.
 - **Explanations:** one short trade-off text per option id. Text with digits or ranking words is replaced by a template.
 - **Buyer email:** code writes quantities, dates and the commitment or request paragraph. The model writes only the opening and context, with no digits. Costs, rates and FOB are never sent to the model or put in the email.
@@ -131,7 +133,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - [x] **4 Accounts and safety** (16–17 Dec)
 - [x] **5 Harden and release** (17–19 Dec)
 
-Each phase's items and Done line are in `docs/PLAN.md`.
+What is being built now is under "Next" in `docs/PLAN.md`.
 
 ## Cut rules
 
@@ -151,14 +153,6 @@ Each phase's items and Done line are in `docs/PLAN.md`.
 
 ## Agent skills
 
-### Issue tracker
-
-GitHub Issues on astra-builds/meridian, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default vocabulary: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+- **Issues:** GitHub Issues on astra-builds/meridian, through the `gh` CLI. Pull requests are not a triage surface.
+- **Triage labels:** `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`.
+- **Domain words:** the Glossary in `docs/PLAN.md` (there is no `GLOSSARY.md`). Record a decision that reverses an earlier one in the plan, and say what it reverses.

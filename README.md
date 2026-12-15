@@ -11,7 +11,7 @@ Live: https://meridian-bay-seven.vercel.app. The story is open to everyone; the 
 Open `/app` and create the first account (it is the manager). On the sample data the manager can look through the other roles with the switcher at the top. Everything starts on Monday 21 December 2026 at 09:41.
 
 1. As **Operator**, on Floor entry, type 18500 good pieces for Packing: it is blocked. Enter 1850 and save.
-2. As **Merchandiser**, open Materials, pick the olive twill for PO-2048 and record that Alba now promises it for 28 December. PO-2048 turns At risk with a projected slip of six working days.
+2. As **Merchandiser**, open Materials, pick the olive twill for PO-2048, paste this under "Paste what they sent" and read it: *Sir, sorry, a dye lot problem. The remaining olive will reach your store next Monday, not this Tuesday.* Check the date (28 December) and quantity, then save the promise. PO-2048 turns At risk with a projected slip of six working days.
 3. Open PO-2048: the reasons, then four options against the booked vessel. Confirm the two packing and letter-of-credit conditions.
 4. As **Operator**, on the same order, confirm the quantity ready by the cut-off (6250, 5750, 3500).
 5. As **Manager**, approve the split shipment as a proposal to the buyer.
@@ -31,7 +31,7 @@ npm run dev
 
 This starts the site on http://localhost:5173 and the API on port 8787, creating `data/meridian.db` on first run. `npm run check` runs the typecheck, the tests and the production build; `npm run e2e` runs the browser tests, including accessibility rules on every screen. `npm run demo` serves the built site and the API from one process, with no network needed.
 
-The demo's steps have saved model answers, so they work with no key and no network (`npm run ai:warm` renews them). To use a model live for the two AI tasks, copy `.env.example` to `.env.local` and fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible endpoint). Without them the app uses templates.
+The demo's steps have saved model answers, so they work with no key and no network (`npm run ai:warm` renews them). To use a model live for the three AI tasks, copy `.env.example` to `.env.local` and fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible endpoint). Without them the app uses templates.
 
 To use your own records instead of the sample, switch to Manager, open **Setup** and start empty. The app then walks you through adding a factory, people and the first order.
 
@@ -46,7 +46,7 @@ To use your own records instead of the sample, switch to Manager, open **Setup**
 - Every write is one checked command (`shared/commands.ts`): validated, permitted and applied in one transaction. Records are added, not overwritten.
 - Projection, risks, options and costs are computed from those records on every read (`server/domain/`). Nothing derived is stored, so it cannot go stale.
 - Each persona receives only its own orders. The floor operator receives no money, decisions or emails.
-- A model only words the trade-offs and the email opening. It is sent no figures, its text is rejected if it contains any, and it changes no record.
+- A model words the trade-offs and the email opening; for those it is sent no figures and its text is rejected if it contains any. It also reads a pasted supplier note: amounts of money are removed first, code checks what it read against the note's words, and a person saves it. It changes no record.
 
 ## What is simulated
 
@@ -58,7 +58,7 @@ To use your own records instead of the sample, switch to Manager, open **Setup**
 
 We list every AI tool used for this submission, as rule 7.2 asks.
 
-- **In the product:** NVIDIA Nemotron 3.5 Super VL (free tier), called through the OpenRouter API, words the option trade-offs and the opening of the buyer email.
+- **In the product:** NVIDIA Nemotron 3.5 Super VL (free tier), called through the OpenRouter API, words the option trade-offs and the opening of the buyer email, and points at the quantity and date in a pasted supplier note, which code then checks.
 - **Code and copy:** Claude Code (Anthropic) helps write the product's code, tests and documents. It helped edit this mockup and its interface text. It also wrote the pitch deck, the video script, and the code that renders the video and its soundtrack.
 - **Pitch video voiceover:** generated with Kokoro-82M, an open-weight text-to-speech model (Apache 2.0), run locally through kokoro-js.
 - **Subtitle timing:** Whisper base.en, an open-weight speech recognition model (MIT), run locally through Transformers.js. It found when each word is spoken, so the subtitles and animations follow the voice.

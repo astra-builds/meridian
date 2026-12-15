@@ -125,7 +125,7 @@ function EmailDraft({ item, decisionId }: { item: Item; decisionId: string }) {
   const sent = emailOf(state.rows, decisionId);
   /* A freshly written opening wins, then the approved one, then the template. */
   const opening = drafted?.opening ?? (sent?.effect as EmailEffect | undefined)?.opening ?? null;
-  const email = draftEmail({ order: item.order, buyer: item.buyer, sender: nameOf(state.rows, item.order.merchandiserId), needsBuyer: !!inputs.buyer, departures: inputs.departures, buyerAgreed: buyerAgreed(state.rows, item.order.id, inputs.buyer), opening });
+  const email = draftEmail({ order: item.order, buyer: item.buyer, sender: nameOf(state.rows, item.order.merchandiserId), needsBuyer: !!inputs.buyer, departures: inputs.departures, late: inputs.late, buyerAgreed: buyerAgreed(state.rows, item.order.id, inputs.buyer), opening });
   const text = emailText(email);
   const approved = sent?.body === text;
   const template = !opening || opening === templateOpening(item.buyer, item.order.style);

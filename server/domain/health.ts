@@ -6,7 +6,7 @@ import { dayName, num } from "./format.js";
 import { current } from "./history.js";
 import { couldBeMade, coverage, requiredQty } from "./materials.js";
 import { effectiveReports, stageProgress } from "./progress.js";
-import { projectFinish, type ProjectionInput } from "./projection.js";
+import { latestArrival, projectFinish, type ProjectionInput } from "./projection.js";
 import type { Rows } from "./rows.js";
 import { shippingOf } from "./shipping.js";
 
@@ -39,7 +39,11 @@ export function materialsOf(rows: Rows, order: Order) {
       return { ...req, neededFor: req.neededFor ?? "cutting", required, ...cover, outstanding, coveredBy, promises, events, pieces, canMake };
     });
 }
-export type Material = ReturnType<typeof materialsOf>[number];
+/** When the rest of a material must be in for the order to make its booking. */
+export type ArriveBy = { date: string | null; cutoff: string };
+export type Material = ReturnType<typeof materialsOf>[number] & { arriveBy?: ArriveBy };
+export const arriveByText = ({ date, cutoff }: ArriveBy) =>
+  date ? `Must arrive by ${dayName(date)} to make the ${dayName(cutoff)} cut-off (estimated).` : `Even arriving today, it would miss the ${dayName(cutoff)} cut-off (estimated).`;
 
 function calculate(rows: Rows, order: Order, today: string) {
   const calendar = calendarOf(rows);
@@ -85,12 +89,21 @@ function calculate(rows: Rows, order: Order, today: string) {
   /* Once everything is packed the date is a fact: the last packing report. */
   const packedOn = remaining.packing === 0 ? reports.filter((r) => r.stage === "packing").map((r) => r.reportDate).sort().at(-1) : undefined;
   const likely = packedOn ?? projectFinish(input);
+  const dated: Material[] = materials.map((m) => {
+    const stage = m.neededFor;
+    const others = waiting.filter((o) => o.id !== m.id && o.neededFor === stage);
+    /* Nothing to say when it is all in, the stage can finish on what is here, or
+       something else it waits for has no date. */
+    if (closed || m.outstanding <= 0 || remaining[stage] <= holds[stage].now || others.some((o) => !o.coveredBy)) return m;
+    const last = others.map((o) => o.coveredBy!).sort().at(-1) ?? null;
+    return { ...m, arriveBy: { date: latestArrival(input, stage, last, order.shipCutoff), cutoff: order.shipCutoff } };
+  });
   const best = packedOn ?? projectFinish({ ...input, rates: perStage((k) => rates[k] * 1.05), inspectionDays: 0 });
   const worstRates = perStage((k) => (k === "sewing" && recent(k).length ? Math.min(...recent(k)) : rates[k]));
   const worst = packedOn ?? projectFinish({ ...input, rates: worstRates, inspectionDays: 2 });
 
   const risks: Risk[] = [];
-  const short = materials.filter((m) => m.shortByNeedBy > 0);
+  const short = dated.filter((m) => m.shortByNeedBy > 0);
   if (short.length) {
     risks.push({
       rule: "MATERIAL_SHORTFALL",
@@ -100,7 +113,7 @@ function calculate(rows: Rows, order: Order, today: string) {
         const last = m.promises.at(-1);
         const name = `${m.item}${m.colour ? ` (${m.colour})` : ""}`;
         return {
-          text: `${name}: ${num(m.shortByNeedBy)} ${m.unit} short on ${dayName(m.needBy)}. ${last ? `Now promised for ${dayName(last.date)}.` : "Nothing is promised."}`,
+          text: `${name}: ${num(m.shortByNeedBy)} ${m.unit} short on ${dayName(m.needBy)}. ${last ? `Now promised for ${dayName(last.date)}.` : "Nothing is promised."}${m.arriveBy ? ` ${arriveByText(m.arriveBy)}` : ""}`,
           source: last ? `Supplier promise, recorded ${last.recordedAt.slice(11, 16)} on ${dayName(last.recordedAt.slice(0, 10))}` : "Material requirement",
           evidence: last ? { type: "material_event", id: last.id } : { type: "requirement", id: m.id },
         };
@@ -175,7 +188,7 @@ function calculate(rows: Rows, order: Order, today: string) {
   ];
   /* A finished order has nothing left to be late. */
   if (closed) risks.length = 0;
-  return { stages, materials, risks, severity, slipDays: closed ? 0 : slipDays, missesVessel: !closed && missesVessel, firstLate: !closed && firstLate, shipped, closed, projected: { likely, best, worst }, input, assumptions, fabricPieces, problem: null as string | null };
+  return { stages, materials: dated, risks, severity, slipDays: closed ? 0 : slipDays, missesVessel: !closed && missesVessel, firstLate: !closed && firstLate, shipped, closed, projected: { likely, best, worst }, input, assumptions, fabricPieces, problem: null as string | null };
 }
 export type Health = ReturnType<typeof calculate>;
 

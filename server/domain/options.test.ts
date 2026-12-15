@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { buildSeed } from "../db/scenario.js";
+import { makeCalendar } from "./calendar.js";
 import { draftEmail, emailText } from "./email.js";
 import { assess } from "./health.js";
 import { buildOptions } from "./options.js";
@@ -102,4 +103,31 @@ test("the buyer email never carries a cost, a rate or FOB, and is a request unti
   expect(email.kind).toBe("request");
   expect(emailText(email)).not.toMatch(/\$|FOB|rate|cost|8,000|57,600/i);
   expect(email.opening).not.toMatch(/\d/);
+});
+
+test("air after the agreed date is late, and waits for the buyer's yes", () => {
+  const { rows, order } = story();
+  slip(rows, "2026-12-28");
+  const air = options(rows).of("air");
+  expect([air.status, air.late]).toEqual(["to_propose", { days: 6, since: "2026-12-26", sailing: false }]);
+  /* The next vessel is measured against the booked sailing. */
+  expect(options(rows).of("next_vessel").late).toMatchObject({ since: "2026-12-31", sailing: true });
+  const email = draftEmail({ order, buyer: "Northgate Apparel", sender: "Nadia", needsBuyer: true, departures: air.departures, late: air.late, buyerAgreed: false });
+  expect(emailText(email)).toContain("This is later than agreed: the last pieces leave 6 working days after Sat 26 Dec (estimated)");
+});
+
+test("the date the missing fabric must arrive by is the last one that still makes the vessel", () => {
+  const { rows, order } = story();
+  slip(rows, "2026-12-28");
+  const olive = assess(rows, order, TODAY).materials.find((m) => m.colour === "Olive" && m.canMake !== null)!;
+  const by = olive.arriveBy!;
+  expect(by.cutoff).toBe("2026-12-29");
+  /* Promised exactly then, the order makes the cut-off; a working day later, it does not. */
+  const projectedIf = (date: string) => {
+    const again = story();
+    slip(again.rows, date);
+    return assess(again.rows, again.order, TODAY).projected.likely!;
+  };
+  expect(projectedIf(by.date!) <= by.cutoff).toBe(true);
+  expect(projectedIf(makeCalendar(rows.holidays.map((h) => h.date)).addWorkingDays(by.date!, 1)) > by.cutoff).toBe(true);
 });

@@ -1,5 +1,6 @@
 /* Talking to the API. The server is the only store: windows poll it every few
    seconds, and after a write the data is fetched again, never guessed. */
+import type { NoteRead } from "../../server/domain/note.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AiMode, AiSource, Command } from "../../shared/commands.js";
 import type { OptionId } from "../../server/domain/options.js";
@@ -62,4 +63,5 @@ export function useSnapshot(persona: string, order?: string) {
 export const sendCommand = (persona: string, command: Command) => call<{ ok: true }>(persona, "/commands", command);
 export const askExplanations = (persona: string, po: string) => call<Record<OptionId, { text: string; source: AiSource }>>(persona, "/ai/explain", { po });
 export const askOpening = (persona: string, po: string) => call<{ opening: string; source: AiSource }>(persona, "/ai/draft", { po });
+export const askNote = (persona: string, requirementId: string, note: string) => call<NoteRead & { source: AiSource }>(persona, "/ai/read-note", { requirementId, note });
 export const SOURCE_LABEL: Record<AiSource, string> = { model: "Written by a model", cache: "Model text, cached", fallback: "Template" };
