@@ -9,7 +9,9 @@ import { dayName } from "../../server/domain/format.js";
 import { current } from "../../server/domain/history.js";
 import { arriveByText, type Material } from "../../server/domain/health.js";
 import { can } from "../../server/domain/permissions.js";
+import { askNote } from "./api";
 import { nameOf, stamp, useWorld, type Item } from "./world";
+import type { AiSource } from "../../shared/commands.js";
 
 type Row = { item: Item; m: Material; status: Status; label: string };
 type Filter = "outstanding" | "short" | "all";
@@ -161,12 +163,32 @@ function Correct({ requirementId, event }: { requirementId: string; event: Mater
   );
 }
 
+const READ_BY: Record<AiSource, string> = { model: "Read by a model", cache: "Read by a model, saved answer", fallback: "Read by rules, without a model" };
+
 function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promises"][number] | null }) {
-  const { run, busy } = useWorld();
+  const { run, busy, persona, warn } = useWorld();
+  const [pasted, setPasted] = useState("");
+  const [read, setRead] = useState<Awaited<ReturnType<typeof askNote>> | null>(null);
+  const [reading, setReading] = useState(false);
   const [qty, setQty] = useState(String(replaces?.qty ?? m.outstanding));
   const [date, setDate] = useState("");
   const [via, setVia] = useState("phone");
   const [note, setNote] = useState("");
+  /* Fills the form. Nothing is recorded until the person saves it. */
+  const readIt = async () => {
+    setReading(true);
+    try {
+      const answer = await askNote(persona.id, m.id, pasted);
+      setRead(answer);
+      if (answer.qty) setQty(String(answer.qty));
+      setDate(answer.date ?? "");
+      setNote(pasted.trim());
+    } catch (error) {
+      warn((error as Error).message);
+    } finally {
+      setReading(false);
+    }
+  };
   return (
     <form
       className="space-y-3"
@@ -176,6 +198,22 @@ function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promise
       }}
     >
       <p className="mono text-amber">{replaces ? "Revise the supplier promise" : "Record a supplier promise"}</p>
+      <div className="space-y-2 border hair-dark p-3">
+        <Field label="Paste what they sent (optional)" hint="With AI live, the note is sent to a language model. Amounts of money are removed first.">
+          {(id) => <textarea id={id} rows={2} maxLength={500} className={inputClass} value={pasted} onChange={(e) => setPasted(e.target.value)} />}
+        </Field>
+        <Button look="outline" disabled={!pasted.trim() || reading} onClick={readIt}>
+          {reading ? "Reading…" : "Read the note"}
+        </Button>
+        {read && (
+          <div className="text-[12.5px] leading-snug text-ivory/75" role="status">
+            <p className="mono !text-[10px] text-ivory/50">{READ_BY[read.source]} · check before saving</p>
+            {read.date && <p>Date {dayName(read.date)}{read.dateWords && `, from “${read.dateWords}”`}</p>}
+            {read.qty && <p>Quantity {fmt(read.qty)} {m.unit}{read.qtyWords && `, from “${read.qtyWords}”`}</p>}
+            {read.problems.map((p) => <p key={p} className="text-amber">{p}</p>)}
+          </div>
+        )}
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label={`Quantity (${m.unit})`}>{(id) => <input id={id} type="number" min="1" className={inputClass} value={qty} onChange={(e) => setQty(e.target.value)} />}</Field>
         <Field label="Arrives on">{(id) => <input id={id} type="date" required className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>

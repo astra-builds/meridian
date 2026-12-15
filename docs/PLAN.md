@@ -12,9 +12,9 @@ Meridian is an **order-risk and decision desk**: which orders are at risk, why, 
 
 - **Screens:** Today, Order, Materials, Floor entry.
 - **Personas:** Manager, Merchandiser, Operator. No buyer login.
-- **Input:** forms only. No messages, Inbox, pasting, email intake or WhatsApp.
+- **Input:** forms. A supplier's note may be pasted into the promise form. No messages, inbox, email intake or WhatsApp.
 - **Materials:** cross-order view of required, promised, received, outstanding and risk. Promises and arrivals are separate append-only events. No rolls, lots, warehouse or allocation.
-- **AI, two tasks:** explain trade-offs; draft the buyer email.
+- **AI, three tasks:** explain trade-offs; draft the buyer email; read a pasted supplier note.
 - **Rule for every number:** it opens to show its source: a record, an entered figure (who, when) or a formula with its inputs.
 
 ## Split shipment: what can and cannot be claimed
@@ -96,7 +96,7 @@ The target: **one garment company runs its own orders in Meridian, from new orde
 **Still out:** message inboxes, chat, warehouse inventory, ERP links, production planning.
 
 ## Next (14–18 Dec)
-Agreed 14 Dec, after testing every role in a browser. Feature freeze Sat 19 Dec. One branch and pull request per step.
+Agreed 14 Dec, after testing every role in a browser. A, B and C were built on 14 Dec. Feature freeze Sat 19 Dec. One branch and pull request per step.
 
 **A. Make "late" honest (14–15 Dec)**
 - A rebooked order must not be flagged "behind plan" for fabric it is still waiting for: restate each stage's plan from its projected finish, not from today's pace alone (`settle`, `projectFinish`).
@@ -118,10 +118,10 @@ Agreed 14 Dec, after testing every role in a browser. Feature freeze Sat 19 Dec.
 **Outside the code:** a merchandiser checks split shipments, the cost method, Friday working and the question in A (by 18 Dec). The Labour Act sections quoted for the overtime cap are checked against the text. Redo the pitch deck and name an SDG target. Free port 8787 on the demo laptop.
 
 ## Demo (8 min)
-Problem (0:45) · Today (1:00) · floor entry with the 18,500 typo (1:30) · supplier promise slips (1:00) · why, four options, labels, conditions (2:00) · explain, choose, draft, approve (1:15) · fabric arrives; AI off (0:30).
+Problem (0:45) · Today (1:00) · floor entry with the 18,500 typo (1:30) · supplier promise slips: paste their note (1:00) · why, four options, labels, conditions (2:00) · explain, choose, draft, approve (1:15) · fabric arrives; AI off (0:30).
 
 ## Say openly to judges
-Production is not tracked per colour. Shared line capacity is not modelled. Supplier dates and ready quantities are people's statements. AI explains and drafts; it calculates nothing.
+Production is not tracked per colour. Shared line capacity is not modelled. Supplier dates and ready quantities are people's statements. AI explains, drafts and reads a note; it calculates nothing, and a person saves what it read. A buyer must agree to any late departure.
 
 ## Industry check (pitch member, by 18 Dec)
 1. When one colour's fabric is short, do you ship in parts? Who has to agree?
@@ -177,7 +177,7 @@ Drizzle ORM → libSQL: SQLite file locally · Turso when deployed
 
 ## AI gateway
 
-Each of the two tasks has zod-checked input and output, a cache key, a 15 s timeout and a template fallback, and returns `{output, source: model | cache | fallback}`. Models get only the facts they need, no tools and no database access.
+Each of the three tasks has zod-checked input and output, a cache key, a 15 s timeout and a template fallback, and returns `{output, source: model | cache | fallback}`. Models get only the facts they need, no tools and no database access.
 
 ## Parking lot
 
@@ -230,3 +230,4 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Scope** | The records a persona may see or change. Enforced in API queries. | permissions (fine in prose) |
 | **Demo clock** | The single source of "now" (`server/domain/clock.ts`), anchored at Mon 21 Dec 2026, 09:41. | `new Date()` in domain code |
 | **AI mode** | `live` · `cached` · `off`. The demo must work in all three. | — |
+| **Supplier note** | Words a supplier sent, pasted to fill a promise form and kept on the promise. Not a message store. | message, inbox |

@@ -1,0 +1,103 @@
+/* Reading a supplier's note into a promise. A model may point at the words and
+   say what they mean; code checks that the words are in the note and that the
+   value agrees with them. Without a model, only plain dates and quantities are
+   read. Whatever is unsure is left blank for the person to type. */
+import { addDays } from "./calendar.js";
+import { dayName, num } from "./format.js";
+
+export type NoteFacts = { note: string; today: string; unit: string; outstanding: number };
+export type NoteRead = { qty: number | null; qtyWords: string | null; date: string | null; dateWords: string | null; problems: string[] };
+export type NoteClaim = { qty: number | null; qtyWords: string | null; date: string | null; dateWords: string | null };
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const MONTH = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
+const DAY_MONTH = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?${MONTH}\\b`, "g");
+const MONTH_DAY = new RegExp(`\\b${MONTH}\\.?\\s*(\\d{1,2})(?:st|nd|rd|th)?\\b`, "g");
+/* Day before month, as dates are written in Bangladesh. */
+const SLASHED = /\b(\d{1,2})[/.](\d{1,2})(?:[/.]\d{2,4})?\b/g;
+const REST = /\b(rest|balance|remaining|remainder)\b/i;
+const UNITS: Record<string, string> = { m: "m|mtr|mtrs|meter|meters|metre|metres", yd: "yd|yds|yard|yards", pcs: "pc|pcs|piece|pieces", kg: "kg|kgs" };
+
+const flat = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
+/** The model is never sent money. */
+export const withoutMoney = (note: string) => note.replace(/(?:[$৳€£]|\b(?:usd|bdt|tk\.?)\s?)\s?\d+(?:[,.]\d+)*|\b\d+(?:[,.]\d+)*\s?(?:usd|bdt|taka|tk)\b/gi, "[amount]");
+
+/** Days and months written out in a piece of text. */
+function writtenDates(text: string) {
+  const t = flat(text);
+  return [
+    ...[...t.matchAll(DAY_MONTH)].map((m) => ({ day: Number(m[1]), month: MONTHS.indexOf(m[2]) + 1 })),
+    ...[...t.matchAll(MONTH_DAY)].map((m) => ({ day: Number(m[2]), month: MONTHS.indexOf(m[1]) + 1 })),
+    ...[...t.matchAll(SLASHED)].map((m) => ({ day: Number(m[1]), month: Number(m[2]) })),
+  ].filter((d) => d.day >= 1 && d.day <= 31 && d.month >= 1 && d.month <= 12);
+}
+const amounts = (text: string) => [...flat(text).matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(k\b)?/g)].map((m) => Math.round(Number(m[1].replaceAll(",", "")) * (m[2] ? 1000 : 1)));
+
+const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+const realDate = (date: string) => /^20\d\d-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date);
+
+/** What is wrong with a date against the words it was read from, or null. */
+function dateProblem(date: string, words: string, today: string): string | null {
+  if (!realDate(date)) return "The date read is not a real date.";
+  if (date < today) return "The date read is in the past.";
+  if (date > addDays(today, 366)) return "The date read is more than a year away.";
+  const t = flat(words);
+  const [month, day] = [Number(date.slice(5, 7)), Number(date.slice(8))];
+  const written = writtenDates(t);
+  const ordinals = [...t.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)\b/g)].map((m) => Number(m[1]));
+  const weekdays = WEEKDAYS.flatMap((w, i) => (new RegExp(`\\b${w}(?:day|sday|nesday|rsday|urday|s|rs)?\\b`).test(t) ? [i] : []));
+  const relative = /day after tomorrow/.test(t) ? 2 : /\btomorrow\b/.test(t) ? 1 : /\btoday\b/.test(t) ? 0 : null;
+  if (!written.length && !ordinals.length && !weekdays.length && relative === null) return `“${words}” does not name a day.`;
+  const agrees =
+    (!written.length || written.some((d) => d.day === day && d.month === month)) &&
+    (written.length > 0 || !ordinals.length || ordinals.includes(day)) &&
+    (!weekdays.length || weekdays.includes(weekdayOf(date))) &&
+    (relative === null || date === addDays(today, relative));
+  return agrees ? null : `${dayName(date)} does not agree with “${words}”.`;
+}
+
+/** Keeps only what the note bears out. */
+export function checkRead(claim: NoteClaim, { note, today, outstanding }: NoteFacts): NoteRead {
+  const read: NoteRead = { qty: null, qtyWords: null, date: null, dateWords: null, problems: [] };
+  const inNote = (words: string | null): words is string => !!words && flat(note).includes(flat(words));
+
+  if (claim.date && inNote(claim.dateWords)) {
+    const problem = dateProblem(claim.date, claim.dateWords, today);
+    if (problem) read.problems.push(problem);
+    else [read.date, read.dateWords] = [claim.date, claim.dateWords];
+  } else if (claim.date) read.problems.push("The date could not be found in the note.");
+
+  if (inNote(claim.qtyWords)) {
+    const written = amounts(claim.qtyWords);
+    /* "The balance" is worked out here, never by the model. */
+    const qty = !written.length && REST.test(claim.qtyWords) ? Math.ceil(outstanding) : claim.qty;
+    /* The figure has to be in the words, unless the words say "the rest". */
+    if (qty && Number.isInteger(qty) && qty > 0 && (written.length ? written.includes(qty) : REST.test(claim.qtyWords))) [read.qty, read.qtyWords] = [qty, claim.qtyWords];
+    else read.problems.push(`The quantity does not agree with “${claim.qtyWords}”.`);
+  } else if (claim.qty) read.problems.push("The quantity could not be found in the note.");
+  return read;
+}
+
+/** Without a model: one plainly written date and quantity, or nothing. */
+export function plainRead({ note, today, unit, outstanding }: NoteFacts): NoteRead {
+  const read: NoteRead = { qty: null, qtyWords: null, date: null, dateWords: null, problems: [] };
+
+  const year = Number(today.slice(0, 4));
+  const dates = new Set(
+    writtenDates(note).flatMap(({ day, month }) => {
+      const on = (y: number) => `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const date = on(year) < today ? on(year + 1) : on(year);
+      return realDate(date) && date <= addDays(today, 300) ? [date] : [];
+    }),
+  );
+  if (dates.size === 1) [read.date] = dates;
+  else read.problems.push(dates.size ? "The note names more than one date." : "No plain date was found. Type it.");
+
+  const pattern = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?\\s*(?:${UNITS[unit.toLowerCase()] ?? unit.toLowerCase().replace(/[^a-z]/g, "")})\\b`, "g");
+  const found = new Map([...flat(note).matchAll(pattern)].map((m) => [Math.round(Number(m[1].replaceAll(",", "")) * (m[2] ? 1000 : 1)), m[0]]));
+  if (found.size === 1) [[read.qty, read.qtyWords]] = found;
+  else if (!found.size && REST.test(note)) [read.qty, read.qtyWords] = [Math.ceil(outstanding), REST.exec(note)![0]];
+  else read.problems.push(found.size ? `The note names more than one quantity in ${unit}.` : `No quantity in ${unit} was found. ${num(Math.ceil(outstanding))} is outstanding.`);
+  return read;
+}
