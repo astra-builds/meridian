@@ -113,6 +113,21 @@ describe("signing in", () => {
     expect((await thief.send("/sign-in", { username: "nadia", password: PASSWORD })).status).toBe(200);
   });
 
+  test("guesses sent all at once are stopped too", async () => {
+    await join_("nadia", "nadia");
+    const thief = browser("6.6.6.6");
+    const burst = await Promise.all(Array.from({ length: 30 }, (_, i) => thief.send("/sign-in", { username: "nadia", password: `guess ${i}` })));
+    expect(burst.filter((r) => r.status === 401).length).toBeLessThanOrEqual(5);
+    /* The refused ones are not counted, so they do not lengthen the wait. */
+    expect(await db.$count(signInAttempts)).toBeLessThanOrEqual(6);
+  });
+
+  test("guesses at the current password are limited, even all at once", async () => {
+    const nadia = await join_("nadia", "nadia");
+    const burst = await Promise.all(Array.from({ length: 30 }, (_, i) => nadia.send("/password", { current: `guess ${i}`, next: "another long phrase" })));
+    expect(burst.filter((r) => r.status === 400).length).toBeLessThanOrEqual(5);
+  });
+
   test("an unknown name and a wrong password get the same answer", async () => {
     await join_("nadia", "nadia");
     const wrong = await browser().json("/sign-in", { username: "nadia", password: "wrong" });

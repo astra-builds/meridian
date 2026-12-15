@@ -55,7 +55,7 @@ Any *not allowed* makes the option **Not possible**. Any letter-of-credit or pac
 
 - Fabric metres per piece (production) and chargeable kg per packed piece (freight) are separate fields and are never converted into each other.
 - Not counted, and the screen says so: storage, handling, documents, bank charges, holding cost, any discount the buyer asks. The break-even is not a prediction of that discount.
-- The legal overtime cap is checked against the Labour Act before coding.
+- Daily overtime is capped at 10 hours/day (8 h regular + 2 h overtime) under the Bangladesh Labour Act 2006 (§§ 100, 102 & 108); weekly (60 h) and yearly-average (56 h) caps are not modelled.
 
 Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air all $57,600 (break-even 26.7%); split $8,000 (3.7%).
 
@@ -135,7 +135,7 @@ The PO-2048 story works end to end on the API. The target is now wider: **one ga
 
 **Still out:** message reading, chat, warehouse inventory, ERP links, production planning.
 
-**Outside the code:** a merchandiser checks split shipments and the cost method (it may change the Phase 2 order form); the overtime cap is checked against the Labour Act.
+**Outside the code:** a merchandiser checks split shipments and the cost method (by 18 Dec). The daily overtime cap (10 h/day) is checked against the Bangladesh Labour Act 2006 (§§ 100, 102 & 108).
 
 ## Demo (8 min)
 Problem (0:45) · Today (1:00) · floor entry with the 18,500 typo (1:30) · supplier promise slips (1:00) · why, four options, labels, conditions (2:00) · explain, choose, draft, approve (1:15) · fabric arrives; AI off (0:30).

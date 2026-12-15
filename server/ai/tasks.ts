@@ -30,7 +30,8 @@ const jsonIn = (reply: string): unknown => {
    used, so nobody can drain the quota or run up a bill by clicking. */
 const PER_MINUTE = 10;
 async function spent(db: Db) {
-  const perDay = Number(process.env.AI_DAILY_LIMIT ?? 45);
+  const raw = process.env.AI_DAILY_LIMIT;
+  const perDay = raw !== undefined && raw !== "" && Number.isFinite(Number(raw)) ? Number(raw) : 45;
   const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
   const [used] = await db
     .select({ day: sql<number>`count(*)`, minute: sql<number>`count(*) filter (where ${aiCalls.createdAt} > ${ago(60_000)})` })
@@ -73,6 +74,7 @@ const PAYS: Record<OptionId, string> = {
 const moved = (o: Option) => o.id === "air" && o.addedCost === 0;
 
 export async function explainOptions(ai: Ai, rows: Rows, order: Order, options: Option[]) {
+  if (!options.length) return {} as Record<OptionId, { text: string; source: AiSource }>;
   const { conditions } = inputsOf(rows, order);
   const facts = {
     style: order.style,

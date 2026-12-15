@@ -54,7 +54,7 @@ export default function Options({ item }: { item: Item }) {
         ))}
       </div>
       <p className="px-5 py-3 text-[12px] leading-relaxed text-ivory/55">
-        Added freight or overtime only. Storage, handling, documents, bank charges, holding cost and any discount the buyer asks are not counted. The overtime cap still has to be checked against the Labour Act.
+        Added freight or overtime only. Storage, handling, documents, bank charges, holding cost and any discount the buyer asks are not counted. Daily hours are capped at 10 h under the Bangladesh Labour Act 2006 (§§ 100 & 108; weekly 60 h and yearly-average 56 h caps are not tracked here).
       </p>
     </section>
   );

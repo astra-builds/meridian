@@ -29,11 +29,16 @@ function reachOf(command: Command): Reach {
 
 export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetup = false, identify }: { llm?: Llm | null } & Partial<AuthOptions> = {}) {
   const app = new Hono<Env>().basePath("/api");
+  app.use("*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
   const readSettings = () => read(db, now());
   const today = async () => (await readSettings()).today;
   /* Only a restored backup is large; Vercel itself stops at 4.5 MB. */
-  const small = bodyLimit({ maxSize: 16 * 1024 });
-  const large = bodyLimit({ maxSize: 4 * 1024 * 1024 });
+  const tooBig = (c: { json: (body: { error: string }, status: 413) => Response }) => c.json({ error: "That request is too large." }, 413);
+  const small = bodyLimit({ maxSize: 16 * 1024, onError: tooBig });
+  const large = bodyLimit({ maxSize: 4 * 1024 * 1024, onError: tooBig });
   app.use("*", (c, next) => (c.req.path === "/api/restore" ? large : small)(c, next));
   app.onError((error, c) => {
     console.error(error);
@@ -80,7 +85,7 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
     const settings = await readSettings();
     const ai = { mode: settings.aiMode, configured: !!llm };
     const also = c.req.query("order");
-    const version = `${settings.epoch}:${settings.minutes}:${settings.today}:${settings.aiMode}:${also ?? ""}`;
+    const version = `${settings.epoch}:${settings.minutes}:${settings.today}:${settings.aiMode}:${c.var.persona.id}:${also ?? ""}`;
     if (c.req.query("since") === version) return c.json({ unchanged: true });
     const rows = await loadRows(db, { today: settings.today, also });
     return c.json({ version, today: settings.today, minutes: settings.minutes, own: settings.own, ai, me: c.var.persona.id, older: rows.older, rows: scopeRows(rows, c.var.persona) });
@@ -91,7 +96,7 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "That request is not valid." }, 400);
     /* The clock is read first: if anyone saves while we check, our save is refused. */
     const settings = await readSettings();
-    const outcome = execute(await loadRows(db, reachOf(parsed.data)), c.var.persona, parsed.data, { today: settings.today, at: settings.at, newId: () => crypto.randomUUID() });
+    const outcome = execute(await loadRows(db, reachOf(parsed.data)), c.var.persona, parsed.data, { today: settings.today, at: settings.at, newId: () => crypto.randomUUID(), accountId: c.var.account.id });
     if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
     if (!(await saveChange(db, settings, outcome.change))) return c.json({ error: "Someone else saved first. Check the figures and try again." }, 409);
     return c.json({ ok: true });

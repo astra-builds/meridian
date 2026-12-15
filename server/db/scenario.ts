@@ -205,7 +205,7 @@ export function buildSeed(): Rows {
   figure("air_rate_per_kg", 4.5);
   figure("sea_rate_per_kg", 0.5);
   for (const colour of ["Olive", "Navy", "Black"]) figure("fabric_per_piece", 1.6, colour);
-  /* The overtime cap still has to be checked against the Labour Act text. */
+  /* Bangladesh Labour Act 2006, §§ 100, 102 & 108: 8 h regular, 10 h max/day (60 h/week, 56 h/week yearly average). */
   figure("regular_hours", 8);
   figure("max_hours", 10);
   figure("overtime_cost_per_line_hour", 25);

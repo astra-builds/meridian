@@ -67,7 +67,7 @@ function calculate(rows: Rows, order: Order, today: string) {
   const allowed = perStage((stage) => {
     const needed = materials.filter((m) => m.neededFor === stage);
     const colours = needed.filter((m) => m.canMake !== null);
-    const limits = needed.filter((m) => m.canMake === null).map((m) => Math.floor((order.qty * Math.min(m.required, m.received)) / m.required));
+    const limits = needed.filter((m) => m.canMake === null).map((m) => (m.required > 0 ? Math.floor((order.qty * Math.min(m.required, m.received)) / m.required) : order.qty));
     if (colours.length) limits.push(sum(colours.map((m) => m.canMake!)));
     return Math.min(order.qty, ...limits);
   });

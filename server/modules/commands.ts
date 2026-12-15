@@ -25,7 +25,7 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
   const { today, at, newId } = context;
   if (command.type === "order_create" || command.type === "order_edit") return saveOrder(rows, persona, command, context);
   if (command.type === "setup") return saveSetup(rows, persona, command, context);
-  if (command.type === "remove") return removeSetup(rows, persona, command);
+  if (command.type === "remove") return removeSetup(rows, persona, command, context);
 
   const orderId = "po" in command
     ? rows.orders.find((o) => o.poNumber === command.po)?.id
@@ -121,6 +121,8 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
       if (name === "max_hours" && value > LEGAL_MAX_HOURS) return fail(`The working day cannot be set above ${LEGAL_MAX_HOURS} hours.`);
       if (name === "max_hours" && value < (figure("regular_hours")?.value ?? 0)) return fail("The most hours cannot be below the regular hours.");
       if (name === "regular_hours" && value > (figure("max_hours")?.value ?? LEGAL_MAX_HOURS)) return fail("Regular hours cannot be above the most hours.");
+      if (name === "air_rate_per_kg" && value < (figure("sea_rate_per_kg")?.value ?? 0)) return fail("Air freight rate cannot be below sea freight rate.");
+      if (name === "sea_rate_per_kg" && figure("air_rate_per_kg") && value > figure("air_rate_per_kg")!.value) return fail("Sea freight rate cannot be above air freight rate.");
       const old = figure(name, colour);
       const id = newId();
       change.insert.figures = [{ id, orderId: order.id, name, colour, value, enteredBy: persona.id, enteredAt: at, supersedesId: old?.id ?? null }];
@@ -138,7 +140,9 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
       const health = assess(rows, order, today);
       const { colours } = inputsOf(rows, order);
       const names = colours.map((c) => c.colour);
-      if (!names.length || Object.keys(command.quantities).sort().join() !== [...names].sort().join()) return fail("Enter a quantity for every colour.");
+      const given = Object.keys(command.quantities);
+      const expected = new Set(names);
+      if (!names.length || given.length !== expected.size || given.some((k) => !expected.has(k))) return fail("Enter a quantity for every colour.");
       for (const [colour, qty] of Object.entries(command.quantities)) {
         const most = health.materials.find((m) => m.colour === colour && m.canMake !== null)?.canMake ?? 0;
         if (qty > most) return fail(`${colour}: the fabric in hand is estimated to make at most ${num(most)}.`);
@@ -174,9 +178,12 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
       if (inputsChanged(rows, order, decision, today)) return fail("The inputs changed since approval. Ask the manager to review.", 409);
       const { inputs } = decision.effect as DecisionEffect;
       const buyer = rows.buyers.find((b) => b.id === order.buyerId)!.name;
-      const opening = command.opening ?? templateOpening(buyer, order.style);
-      const problem = proseProblem(opening, "email");
-      if (problem) return fail(problem);
+      const fallback = templateOpening(buyer, order.style);
+      const opening = command.opening ?? fallback;
+      if (opening !== fallback) {
+        const problem = proseProblem(opening, "email");
+        if (problem) return fail(problem);
+      }
       /* Composed here from the approved decision: the browser cannot alter a figure. */
       const body = emailText(draftEmail({ order, buyer, sender: rows.personas.find((p) => p.id === order.merchandiserId)!.name, needsBuyer: !!inputs.buyer, departures: inputs.departures, buyerAgreed: buyerAgreed(rows, order.id, inputs.buyer), opening }));
       if (body !== command.seen) return fail("The draft changed while you were reading it. Check it again.", 409);

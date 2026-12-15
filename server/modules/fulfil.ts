@@ -2,7 +2,7 @@
 import type { Command } from "../../shared/commands.js";
 import { STAGE_KEYS } from "../../shared/enums.js";
 import { calendarOf } from "../domain/calendar.js";
-import { decisionOf, type DecisionEffect } from "../domain/decision.js";
+import { decisionOf, inputsChanged, type DecisionEffect } from "../domain/decision.js";
 import { dayName, num } from "../domain/format.js";
 import { assess, type Order } from "../domain/health.js";
 import { current } from "../domain/history.js";
@@ -21,6 +21,7 @@ export function settle(rows: Rows, persona: Persona, order: Order, { agreed, dat
   if (decision?.status !== "approved") return fail("The manager has not approved an option yet.");
   const { option, title, buyer, departures } = (decision.effect as DecisionEffect).inputs;
   if (option === "overtime") return fail("Overtime keeps the booked dates, so there is nothing to rebook.");
+  if (inputsChanged(rows, order, decision, today)) return fail("The inputs changed since approval. Ask the manager to review.", 409);
 
   const conditions = current(rows.conditions.filter((c) => c.orderId === order.id));
   const record = (kind: ConditionKind, state: "unknown" | "confirmed" | "not_allowed", why: string | null, replaces = conditions.find((c) => c.kind === kind)?.id) => ({ id: newId(), orderId: order.id, kind, state, note: why, recordedBy: persona.id, recordedAt: at, supersedesId: replaces ?? null });
@@ -38,13 +39,17 @@ export function settle(rows: Rows, persona: Persona, order: Order, { agreed, dat
   if (!date) return fail("Enter the agreed ex-factory date.");
   if (date < today) return fail("The agreed date is in the past.");
   if (!isWorkingDay(date)) return fail(`${dayName(date)} is a day off.`);
+  const plannedDate = departures.at(-1)?.date;
+  if (option !== "next_vessel" && plannedDate && date > addWorkingDays(plannedDate, 14)) {
+    return fail("The agreed date is too far past the approved plan. Ask the manager to review.");
+  }
 
   let booked = { ...shipment, nextVessel: shipment.nextVessel ?? null };
   if (option === "next_vessel") {
     if (!shipment.nextEtd || !shipment.nextBookingCutoff || shipment.nextEtd !== departures[0].date) return fail("The next vessel has changed since the approval. Ask the manager to review.", 409);
     if (date > shipment.nextBookingCutoff) return fail(`The agreed date is after the next vessel's cut-off, ${dayName(shipment.nextBookingCutoff)}.`);
     booked = { ...booked, vessel: shipment.nextVessel ?? "To be named", bookingCutoff: shipment.nextBookingCutoff, etd: shipment.nextEtd, nextVessel: null, nextBookingCutoff: null, nextEtd: null };
-  } else if (departures.length > 1) {
+  } else if (departures.length > 1 || (option === "air" && shipment.mode === "sea" && shipment.restQty !== null && title === "Move the flight")) {
     booked = { ...booked, restQty: departures.at(-1)!.qty, restBy: date };
   } else {
     booked = { ...booked, mode: "air", vessel: "By air", bookingCutoff: date, etd: date, restQty: null, restBy: null };
@@ -52,11 +57,14 @@ export function settle(rows: Rows, persona: Persona, order: Order, { agreed, dat
 
   /* The plan is restated from where the work stands, so "behind" means behind the agreed plan. */
   const health = assess(rows, order, today);
+  let prevStart = "";
   const stages = STAGE_KEYS.map((stage) => {
     const plan = rows.orderStages.find((x) => x.orderId === order.id && x.stage === stage)!;
     const good = health.stages.find((x) => x.stage === stage)!.good;
     const begun = good > 0 || plan.plannedStart <= today;
-    const plannedStart = begun ? addWorkingDays(today, -Math.floor(good / plan.dailyPlan)) : plan.plannedStart;
+    const rawStart = begun ? addWorkingDays(today, -Math.floor(good / Math.max(1, plan.dailyPlan))) : plan.plannedStart;
+    const plannedStart = prevStart && rawStart < prevStart ? prevStart : rawStart;
+    prevStart = plannedStart;
     return { ...plan, plannedStart, plannedEnd: stageEnd(calendarOf(rows), plannedStart, order.qty, plan.dailyPlan) };
   });
   const materials = rows.materialRequirements.filter((m) => m.orderId === order.id).map((m) => {
