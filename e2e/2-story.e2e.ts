@@ -15,7 +15,18 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await page.getByLabel("Good pieces").fill("18500");
   await expect(page.getByRole("alert")).toContainText("above the order's 18,000");
   await expect(page.getByRole("button", { name: "Save report" })).toBeDisabled();
-  await page.getByLabel("Good pieces").fill("1850");
+  /* What was typed stays on screen: dropping the point would turn 12.5 into 125. */
+  for (const typed of ["12.5", "12,5", "1e5"]) {
+    await page.getByLabel("Good pieces").fill(typed);
+    await expect(page.getByLabel("Good pieces")).toHaveValue(typed);
+    await expect(page.getByRole("alert")).toContainText("Good pieces must be a whole number");
+    await expect(page.getByRole("button", { name: "Save report" })).toBeDisabled();
+  }
+  await page.getByLabel("Good pieces").fill("1,850");
+  await page.getByLabel("Reject").fill("2.5");
+  await expect(page.getByRole("alert")).toContainText("Reject must be a whole number");
+  await expect(page.getByRole("button", { name: "Save report" })).toBeDisabled();
+  await page.getByLabel("Reject").fill("");
   await page.getByRole("button", { name: "Save report" }).click();
   await said(page, "Report saved");
 
