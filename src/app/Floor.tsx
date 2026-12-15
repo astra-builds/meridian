@@ -57,6 +57,13 @@ export default function Floor() {
   );
 }
 
+/* A whole number, with or without thousands commas (1,850 or 1,00,000). Anything
+   else is refused as typed: dropping the point would turn 12.5 into 125. */
+const WHOLE = /^-?(\d+|\d{1,3}(,\d{2,3})*,\d{3})$/;
+const FIGURES = { good: "Good pieces", reject: "Reject", rework: "Rework", downtimeMin: "Downtime (min)" };
+type Figure = keyof typeof FIGURES;
+const whole = (typed: string) => Number(typed.replaceAll(",", ""));
+
 function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
   const { state, persona, run, busy, today, calendar } = useWorld();
   const color = useStatusColor();
@@ -70,8 +77,9 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
   const [correction, setCorrection] = useState("");
   const lineName = (id: string) => state.rows.lines.find((l) => l.id === id)?.name ?? id;
 
-  const draft: ReportDraft = { stage, lineId, reportDate: date, good: Number(values.good), reject: Number(values.reject), rework: Number(values.rework), downtimeMin: Number(values.downtimeMin) };
-  const filled = values.good !== "" && date !== "" && lineId !== "";
+  const draft: ReportDraft = { stage, lineId, reportDate: date, good: whole(values.good), reject: whole(values.reject), rework: whole(values.rework), downtimeMin: whole(values.downtimeMin) };
+  const notWhole = (Object.keys(FIGURES) as Figure[]).filter((key) => values[key].trim() !== "" && !WHOLE.test(values[key].trim()));
+  const filled = values.good.trim() !== "" && !notWhole.length && date !== "" && lineId !== "";
   const checked = filled ? checkReport(state.rows, item.order, draft, today) : null;
   const ok = checked && !checked.errors.length;
 
@@ -82,9 +90,9 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
   const k = STAGE_KEYS.indexOf(stage);
   const ready = !busy && ok && (!checked.warnings.length || unusual.trim()) && (!checked.duplicate || correction.trim());
 
-  const number = (key: keyof typeof values, label: string, big?: boolean) => (
-    <Field label={label}>
-      {(id) => <input id={id} inputMode="numeric" className={`${inputClass} ${big ? "!py-3 font-mono !text-[22px]" : ""}`} value={values[key]} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value.replace(/[^\d-]/g, "") }))} />}
+  const number = (key: Figure, big?: boolean) => (
+    <Field label={FIGURES[key]}>
+      {(id) => <input id={id} inputMode="numeric" className={`${inputClass} ${big ? "!py-3 font-mono !text-[22px]" : ""}`} value={values[key]} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} />}
     </Field>
   );
 
@@ -127,13 +135,14 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
         </Field>
       </div>
       {!lineId && <Problem>This factory has no line for {stage}. The manager adds one in Setup.</Problem>}
-      {number("good", "Good pieces", true)}
+      {number("good", true)}
       <div className="grid grid-cols-3 gap-3">
-        {number("reject", "Reject")}
-        {number("rework", "Rework")}
-        {number("downtimeMin", "Downtime (min)")}
+        {number("reject")}
+        {number("rework")}
+        {number("downtimeMin")}
       </div>
 
+      {notWhole.map((key) => <Problem key={key}>{FIGURES[key]} must be a whole number, such as 1850.</Problem>)}
       {checked?.errors.map((e) => <Problem key={e}>{e}</Problem>)}
       {checked && !checked.errors.length && checked.warnings.map((w) => (
         <p key={w} className="border-l-2 pl-3 text-[13px]" style={{ borderColor: color("warn"), color: color("warn") }}>
