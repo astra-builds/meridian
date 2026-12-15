@@ -22,7 +22,10 @@ export default function OrderPage() {
   const { items, shipped, older, persona } = useWorld();
   const { po } = useParams();
   const navigate = useNavigate();
-  const current = po ? [...items, ...shipped].find((i) => i.po === po) : items[0];
+  /* With no order in the address the page opens on the most urgent one, then stays there: a refresh can change the ranking under someone who is typing. */
+  const [held, setHeld] = useState<string>();
+  const current = [...items, ...shipped].find((i) => i.po === (po ?? held)) ?? (po ? undefined : items[0]);
+  if (current && current.po !== held) setHeld(current.po);
   const [past, setPast] = useState(!!current?.health.closed);
   const list = past ? shipped : items;
   return (

@@ -61,8 +61,10 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await split.getByRole("button", { name: "Approve: propose to buyer" }).click();
   await said(boss, "Split the shipment approved");
 
+  /* Opened from the menu, not by its address: the order on screen must stay when it stops being the most urgent. */
   await lookAs(page, "Merchandiser");
-  await page.goto("/app/order/PO-2048");
+  await menu(page, "Orders");
+  await expect(page.getByRole("heading", { name: "PO-2048" })).toBeVisible();
   const decision = page.getByRole("region", { name: "Decision" });
   await expect(decision).toContainText("2,500 pieces · by air");
   await expect(decision).not.toContainText("$");
@@ -71,6 +73,8 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await page.getByLabel("What they said").fill("Agreed by phone");
   await page.getByRole("button", { name: /They agreed/ }).click();
   await said(page, /Rebooked/);
+  await expect(page.getByRole("button", { name: /They agreed/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "PO-2048" })).toBeVisible();
   await expect(page.getByText("No rule has fired.", { exact: false })).toBeVisible();
 });
 
