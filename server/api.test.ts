@@ -155,6 +155,16 @@ test("state answers cheaply until something changes, and a reset changes it", as
   expect((await since()).unchanged).toBeUndefined();
 });
 
+test("a reset puts the AI mode back to the one it starts in", async () => {
+  const mode = async () => (await (await app.request("/api/state", { headers: { "x-persona": "manager" } })).json()).ai.mode;
+  await reset();
+  const start = await mode();
+  await send("manager", "/demo/ai-mode", { mode: start === "off" ? "live" : "off" });
+  expect(await mode()).not.toBe(start);
+  await reset();
+  expect(await mode()).toBe(start);
+});
+
 test("only a manager resets the records or changes the AI mode", async () => {
   expect((await send("nadia", "/demo/reset", {})).status).toBe(403);
   expect((await send("jahid", "/demo/ai-mode", { mode: "off" })).status).toBe(403);

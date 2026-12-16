@@ -11,7 +11,7 @@ export { buildSeed };
 
 const tables = [s.actions, s.events, s.departures, s.figures, s.conditions, s.dispatchConfirmations, s.orderColours, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.holidays];
 
-/** Clears every record. The AI mode is a setting of the room, so it stays. */
+/** Clears every record. The AI mode is a setting, not a record, so it stays here. */
 const clear = (db: Db) => [...tables.map((table) => db.delete(table)), db.delete(s.settings).where(ne(s.settings.key, "ai_mode"))];
 /** A new epoch tells every open window that the data was replaced. */
 const newEpoch = (db: Db) => db.insert(s.settings).values({ key: "epoch", value: crypto.randomUUID() });
@@ -50,7 +50,7 @@ export async function emptyDb(db: Db, now = Date.now(), actor = { id: "manager",
   ]);
 }
 
-/** Restores the scenario and the clock. The AI cache (ai_calls) is left alone. */
+/** Restores the scenario, the clock and the AI mode it starts in. The AI cache (ai_calls) is left alone. */
 export async function seedDb(db: Db, actorId?: string) {
   const rows = buildSeed();
   if (rows.productionReports.some((r) => !calendarOf(rows).isWorkingDay(r.reportDate))) throw new Error("seed has a report on a day off");
@@ -58,6 +58,7 @@ export async function seedDb(db: Db, actorId?: string) {
     Array.from({ length: Math.ceil(values.length / 50) }, (_, i) => db.insert(table).values(values.slice(i * 50, i * 50 + 50)));
   const [first, ...rest] = [
     ...clear(db),
+    db.delete(s.settings).where(eq(s.settings.key, "ai_mode")),
     ...keepAccounts(db, rows.personas.map((p) => p.id), actorId),
     ...insert(s.buyers, rows.buyers),
     ...insert(s.suppliers, rows.suppliers),

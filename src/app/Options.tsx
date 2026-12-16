@@ -108,6 +108,12 @@ function Card({ item, option: o, cheapest, soonest, explanation }: { item: Item;
           )}
         </div>
       )}
+      {o.flown && (
+        <div className="mt-2 text-[12.5px] text-ivory/75">
+          {o.flown.kg === 0 ? "Nothing goes by air" : <><b className="font-medium">{num(Math.round(o.flown.kg))} kg</b> by air</>}
+          {o.flown.kg > 0 && <Source label="How?">{o.flown.formula}, the chargeable weight entered by the factory.</Source>}
+        </div>
+      )}
       {o.breakEven.length > 0 && (
         <ul className="mt-2 space-y-1 text-[12.5px] leading-snug text-ivory/75">
           {o.breakEven.map((b) => (
