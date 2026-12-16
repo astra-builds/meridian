@@ -34,9 +34,12 @@ export default function OrderPage() {
       {/* on a phone the list and the order are two steps, not one long page */}
       <div className={`min-h-[280px] ${po ? "hidden lg:block" : ""}`}>
         {may(persona, "edit_orders") && (
-          <Button look="outline" className="mb-3 w-full" onClick={() => navigate("/app/new")}>
-            New order
-          </Button>
+          <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <Button onClick={() => navigate("/app/check")}>Can we take it?</Button>
+            <Button look="outline" onClick={() => navigate("/app/new")}>
+              New order
+            </Button>
+          </div>
         )}
         {(shipped.length > 0 || older > 0) && (
           <div className="mono mb-3 flex border hair-dark" role="group" aria-label="Which orders">

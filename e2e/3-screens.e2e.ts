@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { post, signIn } from "./helpers";
 
-const SCREENS = ["/app", "/app/order", "/app/order/PO-2048", "/app/order/PO-2066/edit", "/app/new", "/app/materials", "/app/floor", "/app/setup", "/app/account"];
+const SCREENS = ["/app", "/app/order", "/app/order/PO-2048", "/app/order/PO-2066/edit", "/app/new", "/app/check", "/app/materials", "/app/floor", "/app/setup", "/app/account"];
 const slip = { type: "promise", requirementId: "mat-po-2048-olive", qty: 4000, date: "2026-12-28", via: "phone", note: "", replaces: "mat-po-2048-olive-eta" };
 
 async function problems(page: Page, skip: string[] = []) {

@@ -105,3 +105,22 @@ test("the server going away is said plainly, and the screen recovers", async ({ 
   await page.unroute("**/api/**");
   await expect(page.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
 });
+
+test("an order too big for legal hours is caught before the yes, and a later date fits", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Today");
+  await post(page, "/demo/reset");
+  await menu(page, "Orders");
+  await page.getByRole("button", { name: "Can we take it?" }).click();
+  await page.getByLabel("Pieces", { exact: true }).fill("60000");
+  await page.getByLabel("Pieces one line sews a day").fill("1000");
+  await page.getByLabel("Ex-factory date the buyer wants").fill("2027-01-11");
+  const answer = page.getByRole("region", { name: "Answer" });
+  await expect(answer).toContainText("Not within legal hours");
+  await expect(answer).toContainText("Over the limit");
+  await page.getByLabel("Ex-factory date the buyer wants").fill("2027-01-20");
+  await expect(answer).toContainText("Yes, in normal hours");
+  await page.getByRole("button", { name: "Enter this order" }).click();
+  await expect(page.getByLabel("Pieces", { exact: true }).first()).toHaveValue("60000");
+  await expect(page.getByLabel("Ex-factory date")).toHaveValue("2027-01-20");
+});
