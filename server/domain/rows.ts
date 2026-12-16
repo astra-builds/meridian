@@ -18,6 +18,7 @@ export type Rows = {
   orderColours: Row<typeof s.orderColours>[];
   figures: Row<typeof s.figures>[];
   conditions: Row<typeof s.conditions>[];
+  approvals: Row<typeof s.approvals>[];
   dispatchConfirmations: Row<typeof s.dispatchConfirmations>[];
   shipments: Row<typeof s.shipments>[];
   departures: Row<typeof s.departures>[];

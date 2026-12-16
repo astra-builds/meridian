@@ -27,7 +27,7 @@ export function saveOrder(rows: Rows, persona: Persona, command: Extract<Command
 
   const orderId = existing?.id ?? newId();
   const { shipment } = form;
-  const materials = form.materials.map((m) => ({ row: { id: m.id ?? newId(), orderId, item: m.item, colour: m.colour, unit: m.unit, requiredQty: m.required, neededFor: m.neededFor, needBy: m.needBy, supplierId: m.supplierId }, promised: m.promised }));
+  const materials = form.materials.map((m) => ({ row: { id: m.id ?? newId(), orderId, item: m.item, colour: m.colour, unit: m.unit, requiredQty: m.required, neededFor: m.neededFor, needBy: m.needBy, supplierId: m.supplierId, chosenBy: m.chosenBy }, promised: m.promised }));
   const figures = current(rows.figures.filter((f) => f.orderId === orderId && f.name === "fabric_per_piece"));
   const change: Change = {
     rejectActions: [],
@@ -79,6 +79,10 @@ function differences(rows: Rows, a: OrderForm, b: OrderForm): string[] {
   say("vessel cut-off", dayName(a.shipment.cutoff), dayName(b.shipment.cutoff));
   say("departure", dayName(a.shipment.etd), dayName(b.shipment.etd));
   if (fingerprint(a.colours) !== fingerprint(b.colours)) out.push(`colours now ${b.colours.map((c) => `${c.colour} ${num(c.qty)}`).join(", ") || "none"}`);
+  for (const m of b.materials) {
+    const old = a.materials.find((x) => x.id && x.id === m.id);
+    if (old) say(`${m.item}${m.colour ? ` (${m.colour})` : ""}, supplier chosen by`, old.chosenBy, m.chosenBy);
+  }
   if (fingerprint(a.materials) !== fingerprint(b.materials)) out.push("materials");
   if (fingerprint(a.stages) !== fingerprint(b.stages)) out.push("production plan");
   return out.length ? out : ["shipment details"];
