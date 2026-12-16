@@ -48,6 +48,11 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await page.getByLabel("Packing assortment allows a split").selectOption("confirmed");
   await expect(page.getByText(/Not yet confirmed: packing/)).toHaveCount(0);
 
+  /* Whose delay: the buyer's supplier, and the vessel was lost because of it. */
+  const whose = page.getByRole("region", { name: "Whose delay" });
+  await expect(whose).toContainText("Sun 27 Dec, 1 working day late and on the vessel");
+  await expect(whose).toContainText("Alba Fabrics changed its date");
+
   await lookAs(page, "Operator");
   await page.goto("/app/order/PO-2048");
   await expect(page.getByRole("main")).not.toContainText("$");
@@ -76,6 +81,20 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await expect(page.getByRole("button", { name: /They agreed/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "PO-2048" })).toBeVisible();
   await expect(page.getByText("No rule has fired.", { exact: false })).toBeVisible();
+
+  /* Who pays: the manager approves the request, the merchandiser records the answer. */
+  const pays = (p: typeof page) => p.getByRole("region", { name: "Who pays" });
+  await boss.goto("/app/order/PO-2048");
+  await pays(boss).getByLabel("Ask the buyer to pay ($)").fill("9000");
+  await expect(pays(boss).getByRole("button", { name: "Approve this request" })).toBeDisabled();
+  await pays(boss).getByLabel("Ask the buyer to pay ($)").fill("8000");
+  await expect(pays(boss)).toContainText("moved from Tue 22 Dec to Mon 28 Dec");
+  await pays(boss).getByRole("button", { name: "Approve this request" }).click();
+  await said(boss, /Request approved/);
+  await pays(page).getByLabel("They will pay ($)").fill("4000");
+  await pays(page).getByLabel("Their answer on the cost").fill("Half, on the next invoice");
+  await pays(page).getByRole("button", { name: "Record answer" }).click();
+  await expect(pays(page)).toContainText("The buyer pays $4,000 of $8,000");
 });
 
 test("the server going away is said plainly, and the screen recovers", async ({ page }) => {
