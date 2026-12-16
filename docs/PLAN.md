@@ -82,6 +82,9 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 | Choose and approve the option | **yes** | suggests | no |
 | Approve the buyer email | view | **own orders** | no |
 | Record the buyer's reply and rebook | view | **own orders** | no |
+| Record what the buyer must approve, and when they answered | view | **own orders** | view |
+| Ask the buyer to share a cost | **approves** | prepares, **own orders** | no |
+| Record the buyer's answer on the cost | view | **own orders** | no |
 | Record what has shipped | view | **own orders** | view |
 | Create and edit orders | **all** | **own orders** | no |
 | Buyers and suppliers | **yes** | **yes** | no |
@@ -256,3 +259,7 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Demo clock** | The single source of "now" (`server/domain/clock.ts`), anchored at Mon 21 Dec 2026, 09:41. | `new Date()` in domain code |
 | **AI mode** | `live` · `cached` · `off`. The demo must work in all three. | — |
 | **Supplier note** | Words a supplier sent, pasted to fill a promise form and kept on the promise. Not a message store. | message, inbox |
+| **Cause** | One delay still holding an order back, with a side and the days won back if it had not happened. Estimated. | blame, fault |
+| **Side** | Whose delay a cause is: the buyer's (their chosen supplier) or the factory's. | liable party |
+| **Approval** | Something the buyer must answer (lab dip, sample, trim card), with when it was sent, due and answered. Evidence only; it adds no days. | sign-off |
+| **Cost request** | The text asking the buyer to share an added cost, approved by the manager. | claim, invoice |
