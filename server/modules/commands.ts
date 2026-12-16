@@ -5,6 +5,9 @@
 import type { Command } from "../../shared/commands.js";
 import { dayName, num } from "../domain/format.js";
 import { decisionOf, buyerAgreed, inputsChanged, type DecisionEffect } from "../domain/decision.js";
+import { approvalsOf, causesOf } from "../domain/causes.js";
+import { costBasis, costRequestOf, costRequestText, mostToAsk } from "../domain/costRequest.js";
+import { calendarOf } from "../domain/calendar.js";
 import { draftEmail, emailText, templateOpening } from "../domain/email.js";
 import { assess, materialsOf } from "../domain/health.js";
 import { current } from "../domain/history.js";
@@ -36,11 +39,13 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
 
   const permission: Permission = {
     report: "report", promise: "promise", arrival: "arrival", correct_arrival: "arrival", reject: "decide", figure: "rates", condition: "conditions", ready: "confirm_ready",
-    decision: persona.role === "manager" ? "decide" : "suggest", email: "approve_email", settle: "settle", ship: "ship", undo_ship: "ship",
+    decision: persona.role === "manager" ? "decide" : "suggest", email: "approve_email", settle: "settle", approval: "approvals", cost_request: "cost_request", cost_reply: "cost_reply", ship: "ship", undo_ship: "ship",
   }[command.type] as Permission;
   if (!can(persona, permission, order)) return fail("Your role cannot do this on this order.", 403);
 
-  if (command.type !== "undo_ship" && shippingOf(rows, order).closed) return fail("This order has shipped and is closed.", 409);
+  /* Who pays is often settled after the goods have left. */
+  const afterwards = ["undo_ship", "cost_request", "cost_reply"].includes(command.type);
+  if (!afterwards && shippingOf(rows, order).closed) return fail("This order has shipped and is closed.", 409);
 
   const change: Change = { insert: {}, rejectActions: [] };
   const event = (type: string, summary: string, sourceType: string, sourceId: string) => {
@@ -166,10 +171,57 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
       const id = newId();
       change.insert.actions = [{
         id, orderId: order.id, kind: "option", title: option.title, body: option.status === "to_propose" ? "to_propose" : "",
-        effect: { inputs: snapshot(rows, order, health, option) }, status: decided ? "approved" : "pending_approval", requiredRole: "manager",
+        effect: { inputs: snapshot(rows, order, health, option), causes: causesOf(rows, order, today, health) }, status: decided ? "approved" : "pending_approval", requiredRole: "manager",
         createdBy: persona.id, decidedBy: decided ? persona.id : null, decidedAt: decided ? at : null,
       }];
       event("decision", `${option.title} ${decided ? "approved" : "suggested to the manager"}`, "action", id);
+      return done();
+    }
+    case "approval": {
+      const old = command.replaces ? current(rows.approvals.filter((a) => a.orderId === order.id)).find((a) => a.id === command.replaces) : null;
+      if (command.replaces && !old) return fail("That approval was already changed. Reload and try again.", 409);
+      /* What was asked and when it was due stays as first written: only the answer is added. */
+      const { item, sentOn, answerDue } = old ?? command;
+      if (old && !command.answeredOn) return fail("Enter the day the buyer answered.");
+      if (old?.answeredOn) return fail("That answer is already recorded.", 409);
+      if (sentOn > today) return fail("It cannot have been sent after today.");
+      if (answerDue < sentOn) return fail("The answer is due before it was sent.");
+      if (!old && !calendarOf(rows).isWorkingDay(answerDue)) return fail(`${dayName(answerDue)} is a day off.`);
+      if (command.answeredOn && (command.answeredOn > today || command.answeredOn < sentOn)) return fail("The answer must be between the day it was sent and today.");
+      const id = newId();
+      change.insert.approvals = [{ id, orderId: order.id, item, sentOn, answerDue, answeredOn: command.answeredOn, recordedBy: persona.id, recordedAt: at, supersedesId: old?.id ?? null }];
+      event("approval", command.answeredOn ? `The buyer answered on ${item.toLowerCase()}, ${dayName(command.answeredOn)} (due ${dayName(answerDue)})` : `${item} sent to the buyer, answer due ${dayName(answerDue)}`, "approval", id);
+      return done();
+    }
+    case "cost_request": {
+      const decision = costBasis(rows, order.id);
+      const most = mostToAsk(decision);
+      if (!decision || most === null) return fail("There is no added cost here that a delay on the buyer's side explains.");
+      if (decision.status === "approved" && inputsChanged(rows, order, decision, today)) return fail("The inputs changed since approval. Review the decision first.", 409);
+      if (command.amount > most) return fail(`The added cost is $${num(most)}, so ask for no more than that.`);
+      const { request } = costRequestOf(rows, decision.id!);
+      if (request?.status === "approved") return fail("A request was already approved for this plan.", 409);
+      const { inputs, causes } = decision.effect as DecisionEffect;
+      const body = costRequestText({ order, buyer: rows.buyers.find((b) => b.id === order.buyerId)!.name, sender: rows.personas.find((p) => p.id === order.merchandiserId)!.name, inputs, causes: causes!, approvals: approvalsOf(rows, order.id, today), amount: command.amount });
+      if (body !== command.seen) return fail("The request changed while you were reading it. Check it again.", 409);
+      const decided = persona.role === "manager";
+      if (request) change.rejectActions = [request.id!];
+      const id = newId();
+      change.insert.actions = [{ id, orderId: order.id, kind: "cost_request", title: "Request to share the cost", body, effect: { decisionId: decision.id, amount: command.amount }, status: decided ? "approved" : "pending_approval", requiredRole: "manager", createdBy: persona.id, decidedBy: decided ? persona.id : null, decidedAt: decided ? at : null }];
+      event("cost", decided ? `Request to the buyer approved: share $${num(command.amount)} of $${num(most)}` : `Request for $${num(command.amount)} sent to the manager`, "action", id);
+      return done();
+    }
+    case "cost_reply": {
+      const decision = costBasis(rows, order.id);
+      const { request, reply } = decision ? costRequestOf(rows, decision.id!) : { request: null, reply: null };
+      if (request?.status !== "approved") return fail("No approved request is waiting for an answer.");
+      if (reply) return fail("The buyer's answer is already recorded.", 409);
+      const asked = (request.effect as { amount: number }).amount;
+      if (command.amount > asked) return fail(`The request was for $${num(asked)}.`);
+      if (!command.note.trim()) return fail("Write what the buyer said.");
+      const id = newId();
+      change.insert.actions = [{ id, orderId: order.id, kind: "cost_reply", title: "Buyer's answer on the cost", body: command.note, effect: { requestId: request.id, amount: command.amount }, status: "executed", requiredRole: "merchandiser", createdBy: persona.id, decidedBy: persona.id, decidedAt: at }];
+      event("cost", `${command.amount ? `The buyer agreed to pay $${num(command.amount)} of $${num(asked)}` : "The buyer refused to share the cost"}: ${command.note}`, "action", id);
       return done();
     }
     case "email": {
