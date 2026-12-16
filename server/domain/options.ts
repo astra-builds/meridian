@@ -26,6 +26,8 @@ export type Option = {
   departsBy: string | null;
   addedCost: number | null;
   formula: string;
+  /** Weight of the pieces that leave by air. Null when the weight is not entered or the option is out. */
+  flown: { pieces: number; kg: number } | null;
   breakEven: { against: OptionId; pct: number }[];
   /** How much later than agreed the last pieces leave, in working days. */
   late: Late | null;
@@ -90,9 +92,9 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
     if (buyer && state(buyer) !== "confirmed") return { status: "to_propose", notes: ["The buyer has not agreed yet, so this goes out as a request."], conditions: all };
     return { status: "available", notes: [], conditions: all };
   };
-  const impossible = (id: OptionId, why: string): Option => ({ id, title: OPTION_TITLES[id], status: "not_possible", notes: [why], departures: [], departsBy: null, addedCost: null, formula: "", breakEven: [], late: null, conditions: [] });
+  const impossible = (id: OptionId, why: string): Option => ({ id, title: OPTION_TITLES[id], status: "not_possible", notes: [why], departures: [], departsBy: null, addedCost: null, formula: "", flown: null, breakEven: [], late: null, conditions: [] });
   const make = (id: OptionId, departures: Option["departures"], addedCost: number | null, formula: string, gated: Pick<Option, "status" | "notes" | "conditions">, late: Late | null = null): Option => ({
-    id, title: OPTION_TITLES[id], departures, departsBy: departures.map((d) => d.date).sort().at(-1) ?? null, addedCost, formula, breakEven: [], late, ...gated,
+    id, title: OPTION_TITLES[id], departures, departsBy: departures.map((d) => d.date).sort().at(-1) ?? null, addedCost, formula, flown: flownBy(departures), breakEven: [], late, ...gated,
   });
 
   const kg = figure("kg_per_piece")?.value;
@@ -101,6 +103,10 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
   const freight = kg !== undefined && air !== undefined && sea !== undefined;
   const airCost = (pieces: number) => (freight ? pieces * kg! * (air! - sea!) : null);
   const airFormula = (pieces: number) => (freight ? `${num(pieces)} pieces × ${kg} kg × (${usd2(air!)} air − ${usd2(sea!)} sea per kg)` : "Enter the weight and both freight rates.");
+  const flownBy = (departures: Option["departures"]) => {
+    const pieces = departures.filter((d) => d.how.startsWith("Air")).reduce((total, d) => total + d.qty, 0);
+    return kg === undefined || !departures.length ? null : { pieces, kg: Math.round(pieces * kg) };
+  };
   const noRates = freight ? [] : ["Weight per piece or a freight rate has not been entered."];
 
   const overtime = (): Option => {
