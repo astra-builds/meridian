@@ -9,7 +9,7 @@ import { dayName } from "../../server/domain/format.js";
 import { current } from "../../server/domain/history.js";
 import { arriveByText, type Material } from "../../server/domain/health.js";
 import { can } from "../../server/domain/permissions.js";
-import { askNote } from "./api";
+import { askNote, askSlip } from "./api";
 import { nameOf, stamp, useWorld, type Item } from "./world";
 import type { AiSource } from "../../shared/commands.js";
 
@@ -235,10 +235,42 @@ function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promise
   );
 }
 
+/* Redrawn as a JPEG no larger than the reader needs, which also drops the
+   photo's location and camera details. */
+async function shrink(file: File) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [Math.round(bitmap.width * scale), Math.round(bitmap.height * scale)];
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
 function ArrivalForm({ m }: { m: Material }) {
-  const { run, busy } = useWorld();
+  const { run, busy, persona, state, warn } = useWorld();
   const [qty, setQty] = useState("");
   const [note, setNote] = useState("");
+  const [photo, setPhoto] = useState("");
+  const [read, setRead] = useState<Awaited<ReturnType<typeof askSlip>> | null>(null);
+  const [reading, setReading] = useState(false);
+  /* Fills the form. Nothing is recorded until the person saves it. */
+  const readPhoto = async (file: File) => {
+    setReading(true);
+    setRead(null);
+    try {
+      const image = await shrink(file);
+      setPhoto(image);
+      const answer = await askSlip(persona.id, m.id, image);
+      setRead(answer);
+      if (answer.qty) setQty(String(answer.qty));
+      if (answer.challanNo) setNote(`Challan ${answer.challanNo}`);
+    } catch (error) {
+      warn((error as Error).message);
+    } finally {
+      setReading(false);
+    }
+  };
   return (
     <form
       className="space-y-3"
@@ -248,6 +280,43 @@ function ArrivalForm({ m }: { m: Material }) {
       }}
     >
       <p className="mono text-amber">Record an arrival</p>
+      {state.ai.slips && state.ai.mode !== "off" && (
+        <div className="space-y-2 border hair-dark p-3">
+          <Field label="Photograph the slip (optional)" hint="The photo goes to a language model and is not stored. Cover prices and names first.">
+            {(id) => (
+              <input
+                id={id}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={reading}
+                className={inputClass}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) readPhoto(file);
+                }}
+              />
+            )}
+          </Field>
+          {reading && <p className="text-[12.5px] text-ivory/70" role="status">Reading… this can take 20 seconds.</p>}
+          {photo && <img src={photo} alt="The slip being read" className="max-h-72 w-full border hair-dark object-contain" />}
+          {read && (
+            <div className="text-[12.5px] leading-snug text-ivory/75" role="status">
+              <p className="mono !text-[10px] text-ivory/50">{READ_BY[read.source]} · compare with the photo before saving</p>
+              {read.lines.map((l, i) => (
+                <p key={i}>
+                  {l.words}: {fmt(l.qty)} {m.unit}
+                </p>
+              ))}
+              {read.qty && read.lines.length > 1 && <p>Added up: {fmt(read.qty)} {m.unit}</p>}
+              {read.challanNo && <p>Challan number {read.challanNo}: check it</p>}
+              {read.problems.map((p) => (
+                <p key={p} className="text-amber">{p}</p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label={`Received today (${m.unit})`} hint={`${fmt(m.outstanding)} outstanding`}>
           {(id) => <input id={id} type="number" min="1" required className={inputClass} value={qty} onChange={(e) => setQty(e.target.value)} />}
