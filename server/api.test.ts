@@ -366,3 +366,16 @@ describe("closing the loop on PO-2048", () => {
     expect((await run("jahid", packing(100))).error).toMatch(/shipped and is closed/);
   });
 });
+
+test("a factory's load is totals for those who take orders, over everyone's orders", async () => {
+  const ask = async (who: string, factory = "dhk3") => {
+    const r = await send(who, `/load?factory=${factory}`);
+    return { status: r.status, body: (await r.json()) as { lines: number; booked: Record<string, number> } };
+  };
+  const manager = await ask("manager");
+  expect([manager.status, manager.body.lines]).toEqual([200, 8]);
+  /* Nadia's own orders are only some of them, but the factory is as full for her. */
+  expect((await ask("nadia")).body).toEqual(manager.body);
+  expect(JSON.stringify(manager.body)).not.toContain("PO-");
+  expect([(await ask("jahid")).status, (await ask("manager", "nowhere")).status]).toEqual([403, 404]);
+});
