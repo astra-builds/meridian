@@ -29,6 +29,8 @@ export type Option = {
   breakEven: { against: OptionId; pct: number }[];
   /** How much later than agreed the last pieces leave, in working days. */
   late: Late | null;
+  /** Weight that travels by air, with its sum. Null when the weight per piece is unknown. */
+  flown: { kg: number; formula: string } | null;
   /** True when the split quantity is only what the fabric could make. */
   estimate?: boolean;
   conditions: ConditionKind[];
@@ -90,9 +92,14 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
     if (buyer && state(buyer) !== "confirmed") return { status: "to_propose", notes: ["The buyer has not agreed yet, so this goes out as a request."], conditions: all };
     return { status: "available", notes: [], conditions: all };
   };
-  const impossible = (id: OptionId, why: string): Option => ({ id, title: OPTION_TITLES[id], status: "not_possible", notes: [why], departures: [], departsBy: null, addedCost: null, formula: "", breakEven: [], late: null, conditions: [] });
+  const flownOf = (departures: Option["departures"]) => {
+    const weight = figure("kg_per_piece")?.value;
+    const pieces = departures.filter((d) => d.how.startsWith("Air")).reduce((total, d) => total + d.qty, 0);
+    return weight === undefined || !departures.length ? null : { kg: pieces * weight, formula: `${num(pieces)} pieces by air × ${weight} kg` };
+  };
+  const impossible = (id: OptionId, why: string): Option => ({ id, title: OPTION_TITLES[id], status: "not_possible", notes: [why], departures: [], departsBy: null, addedCost: null, formula: "", breakEven: [], late: null, flown: null, conditions: [] });
   const make = (id: OptionId, departures: Option["departures"], addedCost: number | null, formula: string, gated: Pick<Option, "status" | "notes" | "conditions">, late: Late | null = null): Option => ({
-    id, title: OPTION_TITLES[id], departures, departsBy: departures.map((d) => d.date).sort().at(-1) ?? null, addedCost, formula, breakEven: [], late, ...gated,
+    id, title: OPTION_TITLES[id], departures, departsBy: departures.map((d) => d.date).sort().at(-1) ?? null, addedCost, formula, breakEven: [], late, flown: flownOf(departures), ...gated,
   });
 
   const kg = figure("kg_per_piece")?.value;
