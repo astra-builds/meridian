@@ -1,7 +1,7 @@
 /* Every write the product can make, as one checked contract. The server parses
    requests with it and the browser is typed by it. */
 import { z } from "zod";
-import { CONDITION_KINDS, CONDITION_STATES, FIGURE_NAMES, ROLES, SHIP_MODES, STAGE_KEYS, SUPPLIER_KINDS } from "./enums.js";
+import { CHOOSERS, CONDITION_KINDS, CONDITION_STATES, FIGURE_NAMES, ROLES, SHIP_MODES, STAGE_KEYS, SUPPLIER_KINDS } from "./enums.js";
 
 const po = z.string().max(20);
 const id = z.string().max(120);
@@ -32,6 +32,7 @@ export const OrderForm = z.strictObject({
     neededFor: z.enum(STAGE_KEYS),
     needBy: date,
     supplierId: id,
+    chosenBy: z.enum(CHOOSERS).default("factory"),
     /* Only for a new material: the date already agreed with the supplier. */
     promised: date.nullable(),
   })).max(40),
@@ -72,6 +73,11 @@ export const Command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("reject"), po, reason: text }),
   z.strictObject({ type: z.literal("figure"), po, name: z.enum(FIGURE_NAMES), colour: z.string().max(40), value: z.number().positive().max(1_000_000) }),
   z.strictObject({ type: z.literal("condition"), po, kind: z.enum(CONDITION_KINDS), state: z.enum(CONDITION_STATES) }),
+  /* Something the buyer must approve. With replaces, the answer to one already recorded. */
+  z.strictObject({ type: z.literal("approval"), po, item: name, sentOn: date, answerDue: date, answeredOn: date.nullable(), replaces: id.nullable() }),
+  /* seen is the text the person read, so a figure that moved is never approved unread. */
+  z.strictObject({ type: z.literal("cost_request"), po, amount: z.number().int().min(1).max(100_000_000), seen: z.string().max(6000) }),
+  z.strictObject({ type: z.literal("cost_reply"), po, amount: z.number().int().min(0).max(100_000_000), note: text }),
   z.strictObject({ type: z.literal("ready"), po, quantities: z.record(z.string().max(40), count) }),
   z.strictObject({ type: z.literal("decision"), po, option: z.enum(["overtime", "air", "split", "next_vessel"]) }),
   /* seen is the text the person read; the server composes its own and both must match. */

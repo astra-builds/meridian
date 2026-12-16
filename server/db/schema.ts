@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { AnySQLiteColumn, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
   ACTION_STATUSES,
+  CHOOSERS,
   CONDITION_KINDS,
   CONDITION_STATES,
   FIGURE_NAMES,
@@ -110,6 +111,7 @@ export const materialRequirements = sqliteTable("material_requirements", {
   neededFor: text("needed_for", { enum: STAGE_KEYS }).notNull().default("cutting"),
   needBy: text("need_by").notNull(),
   supplierId: text("supplier_id").notNull().references(() => suppliers.id),
+  chosenBy: text("chosen_by", { enum: CHOOSERS }).notNull().default("factory"),
 }, (t) => [index("material_requirements_order").on(t.orderId)]);
 
 /* A commitment is a promise; a receipt is stock in hand. */
@@ -218,6 +220,24 @@ export const conditions = sqliteTable(
     uniqueIndex("conditions_one_original").on(t.orderId, t.kind).where(sql`supersedes_id IS NULL`),
     uniqueIndex("conditions_superseded_once").on(t.supersedesId),
   ],
+);
+
+/* What the buyer has to approve, and when they answered. A null answered_on means
+   still waiting. Append-only, like the tables above. */
+export const approvals = sqliteTable(
+  "approvals",
+  {
+    id: id(),
+    orderId: text("order_id").notNull().references(() => orders.id),
+    item: text("item").notNull(),
+    sentOn: text("sent_on").notNull(),
+    answerDue: text("answer_due").notNull(),
+    answeredOn: text("answered_on"),
+    recordedBy: text("recorded_by").notNull().references(() => personas.id),
+    recordedAt: text("recorded_at").notNull(),
+    supersedesId: text("supersedes_id").references((): AnySQLiteColumn => approvals.id),
+  },
+  (t) => [index("approvals_order").on(t.orderId), uniqueIndex("approvals_superseded_once").on(t.supersedesId)],
 );
 
 /* The floor's forecast of what can be dispatched by the cutoff, per colour. */

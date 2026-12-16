@@ -100,7 +100,7 @@ describe("regression guards for domain and workflow edge cases", () => {
       qty: 1000,
       exFactoryDate: "2027-01-10",
       colours: [{ colour: "Indigo", qty: 1000, perPiece: 1.5 }],
-      materials: [{ id: null, item: "Denim", colour: "Indigo", unit: "m", required: null, neededFor: "cutting", needBy: "2026-12-28", supplierId: supplier.id, promised: "2027-01-20" }],
+      materials: [{ id: null, item: "Denim", colour: "Indigo", unit: "m", required: null, neededFor: "cutting", needBy: "2026-12-28", supplierId: supplier.id, chosenBy: "factory", promised: "2027-01-20" }],
       stages: suggestPlan(makeCalendar(rows.holidays.map((h) => h.date)), 1000, "2027-01-10"),
       shipment: { route: "CGP to RTM", vessel: "MV Test", cutoff: "2027-01-12", etd: "2027-01-14", mode: "sea", rest: null, next: null },
     };
@@ -410,7 +410,7 @@ describe("critical QA security and integrity regression tests", () => {
       qty: 1000,
       exFactoryDate: "2027-01-10",
       colours: [{ colour: "A,B", qty: 1000, perPiece: 1.5 }],
-      materials: [{ id: null, item: "Cotton", colour: "A,B", unit: "m", required: null, neededFor: "cutting", needBy: "2026-12-28", supplierId: rows.suppliers[0].id, promised: null }],
+      materials: [{ id: null, item: "Cotton", colour: "A,B", unit: "m", required: null, neededFor: "cutting", needBy: "2026-12-28", supplierId: rows.suppliers[0].id, chosenBy: "factory", promised: null }],
       stages: suggestPlan(makeCalendar(rows.holidays.map((h) => h.date)), 1000, "2027-01-10"),
       shipment: { route: "CGP to RTM", vessel: "MV Comma", cutoff: "2027-01-12", etd: "2027-01-14", mode: "sea", rest: null, next: null },
     };
@@ -456,7 +456,7 @@ describe("critical QA security and integrity regression tests", () => {
       qty: 4000,
       exFactoryDate: "2026-12-24",
       colours: [{ colour: "Navy", qty: 4000, perPiece: 1.5 }],
-      materials: [{ id: null, item: "Twill", colour: "Navy", unit: "m", required: null, neededFor: "cutting", needBy: "2026-12-21", supplierId: rows.suppliers[0].id, promised: null }],
+      materials: [{ id: null, item: "Twill", colour: "Navy", unit: "m", required: null, neededFor: "cutting", needBy: "2026-12-21", supplierId: rows.suppliers[0].id, chosenBy: "factory", promised: null }],
       stages: [
         { stage: "cutting", start: "2026-12-21", daily: 2000 },
         { stage: "sewing", start: "2026-12-21", daily: 500 },

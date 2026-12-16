@@ -14,7 +14,8 @@ import PickOrAdd from "./PickOrAdd";
 import { useWorld, type Item } from "./world";
 
 type Colour = { colour: string; qty: string; perPiece: string };
-type Extra = { id: string | null; item: string; colour: string | null; unit: string; required: string; neededFor: StageKey; needBy: string; supplierId: string; promised: string };
+type Chooser = OrderForm["materials"][number]["chosenBy"];
+type Extra = { id: string | null; item: string; colour: string | null; unit: string; required: string; neededFor: StageKey; needBy: string; supplierId: string; chosenBy: Chooser; promised: string };
 type Draft = {
   poNumber: string;
   buyerId: string;
@@ -24,7 +25,7 @@ type Draft = {
   qty: string;
   exFactoryDate: string;
   colours: Colour[];
-  fabric: { item: string; unit: string; supplierId: string; needBy: string; promised: string };
+  fabric: { item: string; unit: string; supplierId: string; chosenBy: Chooser; needBy: string; promised: string };
   extras: Extra[];
   /** null until someone edits the plan: it then follows the quantity and date. */
   stages: { stage: StageKey; start: string; daily: string }[] | null;
@@ -48,6 +49,20 @@ export default function OrderFormPage() {
   return <Form key={po ?? "new"} item={item} />;
 }
 
+/* A delay from a supplier the buyer named counts on the buyer's side. */
+function ChosenBy({ value, onChange }: { value: Chooser; onChange: (v: Chooser) => void }) {
+  return (
+    <Field label="Supplier chosen by">
+      {(id) => (
+        <select id={id} className={inputClass} value={value} onChange={(e) => onChange(e.target.value as Chooser)}>
+          <option value="factory">Us</option>
+          <option value="buyer">The buyer</option>
+        </select>
+      )}
+    </Field>
+  );
+}
+
 function toDraft(was: OrderForm): Draft {
   /* The coloured fabric, even if it was entered as one total. */
   const main = was.materials.find((m) => m.required === null) ?? was.materials.find((m) => m.colour && m.neededFor === "cutting");
@@ -56,7 +71,7 @@ function toDraft(was: OrderForm): Draft {
     ...was,
     qty: String(was.qty),
     colours: was.colours.map((c) => ({ colour: c.colour, qty: String(c.qty), perPiece: String(c.perPiece) })),
-    fabric: { item: main?.item ?? "", unit: main?.unit ?? "m", supplierId: main?.supplierId ?? "", needBy: main?.needBy ?? "", promised: "" },
+    fabric: { item: main?.item ?? "", unit: main?.unit ?? "m", supplierId: main?.supplierId ?? "", chosenBy: main?.chosenBy ?? "factory", needBy: main?.needBy ?? "", promised: "" },
     extras: was.materials.filter((m) => m.required !== null).map((m) => ({ ...m, required: String(m.required), promised: "" })),
     stages: was.stages.map((s) => ({ ...s, daily: String(s.daily) })),
     route: shipment.route,
@@ -81,7 +96,7 @@ function Form({ item }: { item?: Item }) {
       ? toDraft(was)
       : {
           poNumber: "", buyerId: "", merchandiserId: persona.role === "merchandiser" ? persona.id : "", factoryId: rows.factories.length === 1 ? rows.factories[0].id : "", style: "", qty: "", exFactoryDate: "",
-          colours: [{ colour: "", qty: "", perPiece: "" }], fabric: { item: "", unit: "m", supplierId: "", needBy: "", promised: "" }, extras: [], stages: null,
+          colours: [{ colour: "", qty: "", perPiece: "" }], fabric: { item: "", unit: "m", supplierId: "", chosenBy: "factory", needBy: "", promised: "" }, extras: [], stages: null,
           route: "", vessel: "To be named", cutoff: "", etd: "", nextVessel: "", nextCutoff: "", nextEtd: "",
         },
   );
@@ -110,9 +125,9 @@ function Form({ item }: { item?: Item }) {
     materials: [
       ...colours.map((c) => {
         const row = rowFor(c.colour);
-        return { id: row?.id ?? null, item: d.fabric.item.trim(), colour: row?.colour ?? c.colour.trim(), unit: d.fabric.unit.trim(), required: null, neededFor: "cutting" as const, needBy: fabricNeedBy, supplierId: d.fabric.supplierId, promised: row ? null : d.fabric.promised || null };
+        return { id: row?.id ?? null, item: d.fabric.item.trim(), colour: row?.colour ?? c.colour.trim(), unit: d.fabric.unit.trim(), required: null, neededFor: "cutting" as const, needBy: fabricNeedBy, supplierId: d.fabric.supplierId, chosenBy: d.fabric.chosenBy, promised: row ? null : d.fabric.promised || null };
       }),
-      ...extras.map((x) => ({ id: x.id, item: x.item.trim(), colour: x.colour, unit: x.unit.trim(), required: Number(x.required), neededFor: x.neededFor, needBy: x.needBy || startOf(x.neededFor), supplierId: x.supplierId, promised: x.id ? null : x.promised || null })),
+      ...extras.map((x) => ({ id: x.id, item: x.item.trim(), colour: x.colour, unit: x.unit.trim(), required: Number(x.required), neededFor: x.neededFor, needBy: x.needBy || startOf(x.neededFor), supplierId: x.supplierId, chosenBy: x.chosenBy, promised: x.id ? null : x.promised || null })),
     ],
     stages: plan.map((s) => ({ stage: s.stage, start: s.start, daily: Number(s.daily) })),
     shipment: {
@@ -229,10 +244,11 @@ function Form({ item }: { item?: Item }) {
           </Button>
         </div>
         {colours.length > 0 && (
-          <div className="mt-5 grid gap-4 border-t hair-dark pt-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-5 grid gap-4 border-t hair-dark pt-4 sm:grid-cols-2 lg:grid-cols-3">
             {text("Main fabric", d.fabric.item, (v) => set({ fabric: { ...d.fabric, item: v } }), { placeholder: "Shell fabric · twill" })}
             {text("Unit", d.fabric.unit, (unit) => set({ fabric: { ...d.fabric, unit } }))}
             <PickOrAdd kind="supplier" supplies="fabric" value={d.fabric.supplierId} onPick={(supplierId) => set({ fabric: { ...d.fabric, supplierId } })} />
+            <ChosenBy value={d.fabric.chosenBy} onChange={(chosenBy) => set({ fabric: { ...d.fabric, chosenBy } })} />
             {text("Needed by", fabricNeedBy, (needBy) => set({ fabric: { ...d.fabric, needBy } }), { type: "date" })}
             {merch && colours.some((c) => !rowFor(c.colour)) && text("Supplier promised (optional)", d.fabric.promised, (promised) => set({ fabric: { ...d.fabric, promised } }), { type: "date" })}
           </div>
@@ -247,6 +263,7 @@ function Form({ item }: { item?: Item }) {
               {text("Total needed", x.required, (required) => extra(x, { required }), { type: "number" })}
               {text("Unit", x.unit, (unit) => extra(x, { unit }))}
               <PickOrAdd kind="supplier" supplies="trims" value={x.supplierId} onPick={(supplierId) => extra(x, { supplierId })} />
+              <ChosenBy value={x.chosenBy} onChange={(chosenBy) => extra(x, { chosenBy })} />
               <Field label="Needed for">
                 {(id) => (
                   <select id={id} className={inputClass} value={x.neededFor} onChange={(e) => extra(x, { neededFor: e.target.value as StageKey })}>
@@ -267,7 +284,7 @@ function Form({ item }: { item?: Item }) {
               </div>
             </div>
           ))}
-          <Button look="quiet" onClick={() => set({ extras: [...d.extras, { id: null, item: "", colour: null, unit: "pcs", required: "", neededFor: "sewing", needBy: "", supplierId: "", promised: "" }] })}>
+          <Button look="quiet" onClick={() => set({ extras: [...d.extras, { id: null, item: "", colour: null, unit: "pcs", required: "", neededFor: "sewing", needBy: "", supplierId: "", chosenBy: "factory", promised: "" }] })}>
             Add a material
           </Button>
         </div>

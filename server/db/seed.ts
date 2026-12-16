@@ -9,7 +9,7 @@ import * as s from "./schema.js";
 
 export { buildSeed };
 
-const tables = [s.actions, s.events, s.departures, s.figures, s.conditions, s.dispatchConfirmations, s.orderColours, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.holidays];
+const tables = [s.actions, s.events, s.departures, s.figures, s.conditions, s.approvals, s.dispatchConfirmations, s.orderColours, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.holidays];
 
 /** Clears every record. The AI mode is a setting, not a record, so it stays here. */
 const clear = (db: Db) => [...tables.map((table) => db.delete(table)), db.delete(s.settings).where(ne(s.settings.key, "ai_mode"))];
@@ -70,6 +70,7 @@ export async function seedDb(db: Db, actorId?: string) {
     ...insert(s.orderStages, rows.orderStages),
     ...insert(s.orderColours, rows.orderColours),
     ...insert(s.figures, rows.figures),
+    ...insert(s.approvals, rows.approvals),
     ...insert(s.productionReports, rows.productionReports),
     ...insert(s.materialRequirements, rows.materialRequirements),
     ...insert(s.materialEvents, rows.materialEvents),

@@ -68,7 +68,7 @@ export async function loadRows(db: Db, reach: Reach = "all"): Promise<Rows & { o
   const ids = chosen.map((o) => o.id);
   const whole = ids.length === orders.length;
   const mine = (column: SQLiteColumn) => (whole ? undefined : inArray(column, ids));
-  const [orderStages, productionReports, materialRequirements, materialEvents, orderColours, figures, conditions, dispatchConfirmations, shipments, events, actions] = await db.batch([
+  const [orderStages, productionReports, materialRequirements, materialEvents, orderColours, figures, conditions, approvals, dispatchConfirmations, shipments, events, actions] = await db.batch([
     db.select().from(s.orderStages).where(mine(s.orderStages.orderId)).orderBy(written),
     db.select().from(s.productionReports).where(mine(s.productionReports.orderId)).orderBy(written),
     db.select().from(s.materialRequirements).where(mine(s.materialRequirements.orderId)).orderBy(written),
@@ -76,6 +76,7 @@ export async function loadRows(db: Db, reach: Reach = "all"): Promise<Rows & { o
     db.select().from(s.orderColours).where(mine(s.orderColours.orderId)).orderBy(written),
     db.select().from(s.figures).where(mine(s.figures.orderId)).orderBy(written),
     db.select().from(s.conditions).where(mine(s.conditions.orderId)).orderBy(written),
+    db.select().from(s.approvals).where(mine(s.approvals.orderId)).orderBy(written),
     db.select().from(s.dispatchConfirmations).where(mine(s.dispatchConfirmations.orderId)).orderBy(written),
     db.select().from(s.shipments).where(mine(s.shipments.orderId)).orderBy(written),
     db.select().from(s.events).where(mine(s.events.orderId)).orderBy(written),
@@ -85,7 +86,7 @@ export async function loadRows(db: Db, reach: Reach = "all"): Promise<Rows & { o
   const listed = typeof reach === "object" && "today" in reach ? chosen : orders;
   const shown = new Set(listed.map((o) => o.id));
   return {
-    buyers, suppliers, factories, lines, holidays, personas, orders: listed, orderStages, productionReports, materialRequirements, materialEvents, orderColours, figures, conditions, dispatchConfirmations, shipments,
+    buyers, suppliers, factories, lines, holidays, personas, orders: listed, orderStages, productionReports, materialRequirements, materialEvents, orderColours, figures, conditions, approvals, dispatchConfirmations, shipments,
     departures: departures.filter((d) => shown.has(d.orderId)), events, actions, settings: [], older: orders.length - listed.length,
   };
 }
@@ -125,6 +126,7 @@ export async function saveChange(db: Db, { epoch, minutes }: { epoch: string; mi
     ...(insert.materialEvents?.length ? [db.insert(s.materialEvents).values(insert.materialEvents)] : []),
     ...(insert.figures?.length ? [db.insert(s.figures).values(insert.figures)] : []),
     ...(insert.conditions?.length ? [db.insert(s.conditions).values(insert.conditions)] : []),
+    ...(insert.approvals?.length ? [db.insert(s.approvals).values(insert.approvals)] : []),
     ...(insert.dispatchConfirmations?.length ? [db.insert(s.dispatchConfirmations).values(insert.dispatchConfirmations)] : []),
     ...(change.rejectActions.length ? [db.update(s.actions).set({ status: "rejected" }).where(inArray(s.actions.id, change.rejectActions))] : []),
     ...(insert.departures?.length ? [db.insert(s.departures).values(insert.departures)] : []),
