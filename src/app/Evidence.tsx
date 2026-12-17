@@ -26,7 +26,7 @@ function Record({ reference, health }: { reference: Ref; health: Health }) {
           Floor report: {r.stage}, {rows.lines.find((l) => l.id === r.lineId)?.name}, {dayName(r.reportDate)}
         </p>
         <p>
-          {fmt(r.good)} good · {fmt(r.reject ?? 0)} reject · {fmt(r.rework ?? 0)} rework · {fmt(r.downtimeMin ?? 0)} min down
+          {fmt(r.good)} good · {fmt(r.reject ?? 0)} reject · {fmt(r.rework ?? 0)} rework · {fmt(r.downtimeMin ?? 0)} min down{r.note && `: ${r.note.toLowerCase()}`}
         </p>
         <p>
           {nameOf(rows, r.reportedBy)}, {stamp(r.reportedAt)}

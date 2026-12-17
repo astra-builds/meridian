@@ -14,6 +14,8 @@ import Account from "./Account";
 import { call, sendCommand, useSnapshot, type ApiError, type Session, type Snapshot } from "./api";
 import Floor from "./Floor";
 import Materials from "./Materials";
+import Analytics from "./Analytics";
+import OrderCheck from "./OrderCheck";
 import OrderFormPage from "./OrderFormPage";
 import OrderPage from "./OrderPage";
 import Setup from "./Setup";
@@ -22,19 +24,20 @@ import { calendarOf } from "../../server/domain/calendar.js";
 import { dhakaNow } from "../../server/domain/clock.js";
 import { WorldContext, assessAll, type World } from "./world";
 
-type ViewId = "today" | "orders" | "materials" | "floor" | "setup" | "account";
+type ViewId = "today" | "orders" | "materials" | "floor" | "analytics" | "setup" | "account";
 const NAV: { id: ViewId; label: string; path: string; icon: ReactNode }[] = [
   { id: "today", label: "Today", path: "/app", icon: <path d="M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z" /> },
   { id: "orders", label: "Orders", path: "/app/order", icon: <path d="M4 5h16M4 10h16M4 15h10M4 20h6" /> },
   { id: "materials", label: "Materials", path: "/app/materials", icon: <path d="M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4" /> },
   { id: "floor", label: "Floor entry", path: "/app/floor", icon: <path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6" /> },
+  { id: "analytics", label: "Analytics", path: "/app/analytics", icon: <path d="M4 20h16M7 20v-7M12 20V5M17 20v-10" /> },
   { id: "setup", label: "Setup", path: "/app/setup", icon: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M11 14v6" /> },
 ];
 type RoleId = "merchandiser" | "manager" | "operator";
 const ROLES: Record<RoleId, { label: string; q: string; views: ViewId[]; home: string; first: string }> = {
-  merchandiser: { label: "Merchandiser", q: "What is waiting on me?", views: ["today", "orders", "materials", "floor", "setup"], home: "/app", first: "nadia" },
-  manager: { label: "Manager", q: "Where is the business exposed?", views: ["today", "orders", "materials", "floor", "setup"], home: "/app", first: "manager" },
-  operator: { label: "Operator", q: "What did the floor make?", views: ["floor", "orders", "materials", "today"], home: "/app/floor", first: "jahid" },
+  merchandiser: { label: "Merchandiser", q: "What is waiting on me?", views: ["today", "orders", "materials", "floor", "analytics", "setup"], home: "/app", first: "nadia" },
+  manager: { label: "Manager", q: "Where is the business exposed?", views: ["today", "orders", "materials", "floor", "analytics", "setup"], home: "/app", first: "manager" },
+  operator: { label: "Operator", q: "What did the floor make?", views: ["floor", "orders", "materials", "today", "analytics"], home: "/app/floor", first: "jahid" },
 };
 type Person = { id: string; name: string; role: RoleId; factoryId?: string | null };
 
@@ -160,7 +163,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
 
   const cfg = ROLES[role];
   const views = cfg.views.map((id) => NAV.find((n) => n.id === id)!);
-  const shown: ViewId = pathname.startsWith("/app/order") || pathname === "/app/new" ? "orders" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : pathname.startsWith("/app/setup") ? "setup" : pathname.startsWith("/app/account") ? "account" : "today";
+  const shown: ViewId = pathname.startsWith("/app/order") || pathname === "/app/new" || pathname === "/app/check" ? "orders" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : pathname.startsWith("/app/analytics") ? "analytics" : pathname.startsWith("/app/setup") ? "setup" : pathname.startsWith("/app/account") ? "account" : "today";
   const inRole = (r: RoleId) => people.find((p) => p.id === ROLES[r].first && p.role === r) ?? people.find((p) => p.role === r);
   const switchTo = (next: RoleId, id = inRole(next)?.id) => {
     if (!id) return;
@@ -326,6 +329,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
                       <Route path="/app/order" element={<OrderPage />} />
                       <Route path="/app/order/:po" element={<OrderPage />} />
                       <Route path="/app/order/:po/edit" element={<OrderFormPage />} />
+                      <Route path="/app/check" element={<OrderCheck />} />
                       <Route path="/app/new" element={<OrderFormPage />} />
                       <Route path="/app/account" element={<Account username={session.username} name={session.persona.name} />} />
                       <Route path="/app/setup" element={<Setup replaceData={replaceData} restored={async () => {
@@ -333,6 +337,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
                         flash("Backup restored");
                       }} account={session.persona} />} />
                       <Route path="/app/materials" element={<Materials />} />
+                      <Route path="/app/analytics" element={<Analytics />} />
                       <Route path="/app/floor" element={<Floor />} />
                       <Route path="/app/*" element={<Navigate to="/app" replace />} />
                     </Routes>

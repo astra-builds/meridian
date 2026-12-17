@@ -4,14 +4,15 @@ import { calendarOf } from "../domain/calendar.js";
 import { START_MINUTES, dhakaNow } from "../domain/clock.js";
 import { AI_CACHE } from "./ai-cache.js";
 import type { Db } from "./client.js";
+import { withPast } from "./past.js";
 import { buildSeed } from "./scenario.js";
 import * as s from "./schema.js";
 
 export { buildSeed };
 
-const tables = [s.actions, s.events, s.departures, s.figures, s.conditions, s.dispatchConfirmations, s.orderColours, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.holidays];
+const tables = [s.actions, s.events, s.departures, s.figures, s.conditions, s.approvals, s.dispatchConfirmations, s.orderColours, s.shipments, s.materialEvents, s.materialRequirements, s.productionReports, s.orderStages, s.orders, s.personas, s.lines, s.factories, s.suppliers, s.buyers, s.holidays];
 
-/** Clears every record. The AI mode is a setting of the room, so it stays. */
+/** Clears every record. The AI mode is a setting, not a record, so it stays here. */
 const clear = (db: Db) => [...tables.map((table) => db.delete(table)), db.delete(s.settings).where(ne(s.settings.key, "ai_mode"))];
 /** A new epoch tells every open window that the data was replaced. */
 const newEpoch = (db: Db) => db.insert(s.settings).values({ key: "epoch", value: crypto.randomUUID() });
@@ -50,14 +51,15 @@ export async function emptyDb(db: Db, now = Date.now(), actor = { id: "manager",
   ]);
 }
 
-/** Restores the scenario and the clock. The AI cache (ai_calls) is left alone. */
+/** Restores the scenario, the clock and the AI mode it starts in. The AI cache (ai_calls) is left alone. */
 export async function seedDb(db: Db, actorId?: string) {
-  const rows = buildSeed();
+  const rows = withPast(buildSeed());
   if (rows.productionReports.some((r) => !calendarOf(rows).isWorkingDay(r.reportDate))) throw new Error("seed has a report on a day off");
   const insert = <T extends Parameters<typeof db.insert>[0]>(table: T, values: T["$inferInsert"][]) =>
-    Array.from({ length: Math.ceil(values.length / 50) }, (_, i) => db.insert(table).values(values.slice(i * 50, i * 50 + 50)));
+    Array.from({ length: Math.ceil(values.length / 200) }, (_, i) => db.insert(table).values(values.slice(i * 200, i * 200 + 200)));
   const [first, ...rest] = [
     ...clear(db),
+    db.delete(s.settings).where(eq(s.settings.key, "ai_mode")),
     ...keepAccounts(db, rows.personas.map((p) => p.id), actorId),
     ...insert(s.buyers, rows.buyers),
     ...insert(s.suppliers, rows.suppliers),
@@ -69,10 +71,13 @@ export async function seedDb(db: Db, actorId?: string) {
     ...insert(s.orderStages, rows.orderStages),
     ...insert(s.orderColours, rows.orderColours),
     ...insert(s.figures, rows.figures),
+    ...insert(s.approvals, rows.approvals),
     ...insert(s.productionReports, rows.productionReports),
     ...insert(s.materialRequirements, rows.materialRequirements),
     ...insert(s.materialEvents, rows.materialEvents),
     ...insert(s.shipments, rows.shipments),
+    ...insert(s.departures, rows.departures),
+    ...insert(s.actions, rows.actions),
     ...insert(s.events, rows.events),
     ...insert(s.settings, rows.settings),
     newEpoch(db),

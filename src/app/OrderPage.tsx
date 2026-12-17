@@ -9,6 +9,7 @@ import { dayName } from "../../server/domain/format.js";
 import { arriveByText } from "../../server/domain/health.js";
 import { STAGE_KEYS } from "../../shared/enums.js";
 import { can, may } from "../../server/domain/permissions.js";
+import Causes, { CostRequest } from "./Causes";
 import DecisionPanel from "./DecisionPanel";
 import Dependencies from "./Dependencies";
 import Evidence from "./Evidence";
@@ -16,7 +17,7 @@ import Options from "./Options";
 import Shipping from "./Shipping";
 import { nameOf, panelOrder, stamp, useWorld, type Item } from "./world";
 
-const HIDDEN_FROM_FLOOR = new Set(["rate", "decision", "email", "condition", "reply"]);
+const HIDDEN_FROM_FLOOR = new Set(["rate", "decision", "email", "condition", "reply", "cost"]);
 
 export default function OrderPage() {
   const { items, shipped, older, persona } = useWorld();
@@ -33,9 +34,12 @@ export default function OrderPage() {
       {/* on a phone the list and the order are two steps, not one long page */}
       <div className={`min-h-[280px] ${po ? "hidden lg:block" : ""}`}>
         {may(persona, "edit_orders") && (
-          <Button look="outline" className="mb-3 w-full" onClick={() => navigate("/app/new")}>
-            New order
-          </Button>
+          <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <Button onClick={() => navigate("/app/check")}>Can we take it?</Button>
+            <Button look="outline" onClick={() => navigate("/app/new")}>
+              New order
+            </Button>
+          </div>
         )}
         {(shipped.length > 0 || older > 0) && (
           <div className="mono mb-3 flex border hair-dark" role="group" aria-label="Which orders">
@@ -202,6 +206,8 @@ function Workspace({ item }: { item: Item }) {
         </div>}
       </section>
 
+      <Causes item={item} />
+
       {health.materials.length > 0 && <section className="border hair-dark bg-coal p-5">
         <p className="mono text-amber">Materials</p>
         <ul className="mt-3 space-y-2">
@@ -228,6 +234,7 @@ function Workspace({ item }: { item: Item }) {
         </>
       )}
       {money && <DecisionPanel item={item} />}
+      {money && <CostRequest item={item} />}
       <Shipping key={health.shipped} item={item} />
 
       <section className="border hair-dark bg-coal p-5">

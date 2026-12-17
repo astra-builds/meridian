@@ -27,7 +27,7 @@ export function orderToForm(rows: Rows, order: Order): OrderForm {
     qty: order.qty,
     exFactoryDate: order.exFactoryDate,
     colours: rows.orderColours.filter((c) => c.orderId === order.id).map((c) => ({ colour: c.colour, qty: c.qty, perPiece: figures.find((f) => f.colour === c.colour)?.value ?? 0 })),
-    materials: rows.materialRequirements.filter((m) => m.orderId === order.id).map((m) => ({ id: m.id, item: m.item, colour: m.colour ?? null, unit: m.unit, required: m.requiredQty ?? null, neededFor: m.neededFor ?? "cutting", needBy: m.needBy, supplierId: m.supplierId, promised: null })),
+    materials: rows.materialRequirements.filter((m) => m.orderId === order.id).map((m) => ({ id: m.id, item: m.item, colour: m.colour ?? null, unit: m.unit, required: m.requiredQty ?? null, neededFor: m.neededFor ?? "cutting", needBy: m.needBy, supplierId: m.supplierId, chosenBy: m.chosenBy ?? "factory", promised: null })),
     stages: STAGE_KEYS.flatMap((stage) => rows.orderStages.filter((x) => x.orderId === order.id && x.stage === stage).map((x) => ({ stage, start: x.plannedStart, daily: x.dailyPlan }))),
     shipment: {
       route: shipment?.route ?? "",

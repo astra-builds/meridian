@@ -13,7 +13,7 @@ export type OrderWrite = {
   removedMaterials: string[];
 };
 export type Change = {
-  insert: Partial<Pick<Rows, "productionReports" | "materialEvents" | "figures" | "conditions" | "dispatchConfirmations" | "departures" | "actions" | "events">>;
+  insert: Partial<Pick<Rows, "productionReports" | "materialEvents" | "figures" | "conditions" | "approvals" | "dispatchConfirmations" | "departures" | "actions" | "events">>;
   rejectActions: string[];
   /** A decision that has been carried out, and when. */
   executeAction?: { id: string; at: string };

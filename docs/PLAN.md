@@ -10,7 +10,7 @@ Meridian is an **order-risk and decision desk**: which orders are at risk, why, 
 ## The product
 `record → order health → at risk and why → compare options → a person decides → approved buyer email`
 
-- **Screens:** Today, Order, Materials, Floor entry.
+- **Screens:** Today, Orders (with "Can we take it?"), Materials, Floor entry, Analytics, Setup.
 - **Personas:** Manager, Merchandiser, Operator. No buyer login.
 - **Input:** forms. A supplier's note may be pasted into the promise form. No messages, inbox, email intake or WhatsApp.
 - **Materials:** cross-order view of required, promised, received, outstanding and risk. Promises and arrivals are separate append-only events. No rolls, lots, warehouse or allocation.
@@ -82,7 +82,12 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 | Choose and approve the option | **yes** | suggests | no |
 | Approve the buyer email | view | **own orders** | no |
 | Record the buyer's reply and rebook | view | **own orders** | no |
+| Record what the buyer must approve, and when they answered | view | **own orders** | view |
+| Ask the buyer to share a cost | **approves** | prepares, **own orders** | no |
+| Record the buyer's answer on the cost | view | **own orders** | no |
 | Record what has shipped | view | **own orders** | view |
+| Check whether a factory can take an order (totals over everyone's orders) | **yes** | **yes** | no |
+| Analytics | all factories | any factory's load and lines, **own orders'** suppliers and costs | own factory, no money |
 | Create and edit orders | **all** | **own orders** | no |
 | Buyers and suppliers | **yes** | **yes** | no |
 | Factories, lines, people and holidays | **yes** | no | no |
@@ -115,25 +120,35 @@ Agreed 14 Dec, after testing every role in a browser. A, B and C were built on 1
 
 **Docs and demo (18 Dec):** this file, `CLAUDE.md` (deferred list, a third AI task, invariant 6), `README.md`, the story copy, `npm run ai:warm`.
 
-## To Demo Day (15–20 Dec)
-Agreed 15 Dec. Order matters: the stop rules come before the features.
+## To Demo Day (16–20 Dec)
+Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec" rule. Build window closes Sun 20 Dec 23:59; Mon 21 Dec is setup and polish, code freeze 14:00.
 
-**D. Goods flown (16 Dec).** Each option shows the kg that go by air: pieces by air × chargeable kg per piece, with its formula. Blank without a weight. No CO2 figure.
+**Why.** Garment ERPs in Bangladesh already sell line dashboards and production planning. On the pages we read, none covers whose delay it was and who should pay. Meridian follows one order's journey, *accept → supply → make → rescue → ship → learn*, and sits beside an ERP, or stands alone in a factory without one.
 
-**E. Read a delivery slip (16–17 Dec).** On the arrival form, the operator photographs the supplier's challan and AI fills the quantity and challan number. They check it beside the photo and save. This reopens "no uploads" and "no Bangla" for this one form only.
-- The model copies words; code turns Bangla digits into numbers, adds lots of the same material, refuses a slip in another unit, and warns above the outstanding quantity.
-- Code cannot compare the answer with the photo, and the screen says so. Photos are not stored.
-- It needs its own model. On five made-up printed slips (15 Dec) the model used for text invented Bangla quantities; `meta/muse-ember-1.1:free` had every quantity right in the nine calls that completed, and misread one challan number. Handwriting and real slips are untested.
-- **Cut** on the night of 17 Dec if any real slip gives a confidently wrong quantity, or fewer than 4 of 5 are right. Printed slips only is the fallback.
+**0. Small fixes.** Reset puts AI back to its starting mode. Each option shows the kg that go by air (pieces by air × chargeable kg per piece), blank without a weight. No CO2 figure.
 
-**Stop rules.** No new feature after 17 Dec. Without a garments professional by 18 Dec, split shipment leaves the headline. On 19 Dec a failing demo step is the only thing worked on.
+**1. Whose delay, who pays (the headline).**
+- A material records who chose its supplier, the factory or the buyer. Approvals the buyer owes are kept append-only: sent on, answer due, answered on.
+- Code re-runs the projection with one delay removed at a time, and reports the side, the days it adds and whether the vessel would have been made without it. Days no single cause explains are shown as shared or other. Approvals are dated evidence and add no days.
+- A cost request is offered only when the order would have made its vessel without the buyer's side. Code writes it, the factory's own delays included, with no FOB, rates or margins. The manager approves it, and the buyer's answer is recorded.
+- This reverses "costs never go to the buyer" for this one document; the buyer email is unchanged. It is evidence for a negotiation, never called proof.
+
+**2. Can we take this order?** Weekly sewing load in line-days against the lines a factory has, with and without a new order. Up to 100% is normal hours, to 125% is overtime, above that passes the 10-hour legal day. It gives the earliest date that fits. *Estimated*; nothing is saved.
+
+**3. Sample history.** 59 finished orders over six months (`server/db/past.ts`), labelled illustrative. The 20 current orders do not change. The orders are invented; the daily swing of output against plan follows 691 real sewing-team days from a Bangladeshi factory (UCI "Productivity Prediction of Garment Employees", CC BY 4.0).
+
+**4. Analytics.** Load past and ahead; lines (output, swings, downtime, never ranked); suppliers (promises kept); what late orders cost by side, also in monthly minimum wages. An operator who reports downtime can say why, from a fixed list. No price seasons, demand prediction, worker scores or loans: there are no records for them.
+
+**5. Waiting on others.** Washing hand-over (pieces sent, returned, rewashed) after talking to a washing head. Reading a delivery slip: the operator photographs the challan, AI fills quantity and number, code converts Bangla digits, refuses another unit and warns above the outstanding quantity, and the operator checks beside the photo. Photos are not stored. It is cut if any real slip gives a confidently wrong quantity, or fewer than 4 of 5 are right.
+
+**Cut in this order:** slip reader, washing, the lines and suppliers cards, order check. Never step 1 or the existing demo. If factories turn out never to challenge a buyer, keep the causes as a better "why" and drop the cost request.
 
 **SDG.** Target 9.4, resource-use efficiency in industry. The measure is kg of goods not flown, against flying everything. Not indicator 9.4.1, which counts fuel burnt by manufacturing.
 
-**Outside the code:** a merchandiser checks split shipments, the cost method, Friday working and the question in A (by 18 Dec). The Labour Act sections quoted for the overtime cap are checked against the text. Redo the pitch deck. Free port 8787 on the demo laptop.
+**Outside the code:** a garments professional checks split shipments, who pays for delays, the cost method and Friday working. The Labour Act sections quoted are checked against the text. Redo the pitch deck. Free port 8787 on the demo laptop.
 
 ## Demo (8 min)
-Problem (0:45) · Today (1:00) · floor entry with the 18,500 typo (1:30) · supplier promise slips: paste their note (1:00) · why, four options, labels, conditions (2:00) · explain, choose, draft, approve (1:15) · fabric arrives; AI off (0:30).
+Can we take this order (1:15) · Today, and the 18,500 typo refused (1:00) · supplier's note pasted, the order turns late (1:00) · whose delay (1:15) · four options, conditions, approval (1:45) · cost request (0:45) · what lateness cost (0:45) · AI off (0:15). Steps not built yet are skipped.
 
 ## Say openly to judges
 Production is not tracked per colour. Shared line capacity is not modelled. Supplier dates and ready quantities are people's statements. AI explains, drafts and reads a note; it calculates nothing, and a person saves what it read. A buyer must agree to any late departure.
@@ -246,3 +261,11 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Demo clock** | The single source of "now" (`server/domain/clock.ts`), anchored at Mon 21 Dec 2026, 09:41. | `new Date()` in domain code |
 | **AI mode** | `live` · `cached` · `off`. The demo must work in all three. | — |
 | **Supplier note** | Words a supplier sent, pasted to fill a promise form and kept on the promise. Not a message store. | message, inbox |
+| **Cause** | One delay still holding an order back, with a side and the days won back if it had not happened. Estimated. | blame, fault |
+| **Side** | Whose delay a cause is: the buyer's (their chosen supplier) or the factory's. | liable party |
+| **Approval** | Something the buyer must answer (lab dip, sample, trim card), with when it was sent, due and answered. Evidence only; it adds no days. | sign-off |
+| **Cost request** | The text asking the buyer to share an added cost, approved by the manager. | claim, invoice |
+| **Load** | Sewing work booked in a factory against the lines it has, in line-days. 100% is normal hours; 125% is the 10-hour legal day. Estimated. | capacity utilisation, efficiency |
+| **Line-day** | One sewing line working one normal day. | man-day |
+| **Of plan** | A line's good pieces against its share of that order's daily plan. Lets different styles be compared. Never a ranking. | efficiency, performance score |
+| **Kept promise** | Everything arrived by the first date the supplier gave. | on-time rate |

@@ -1,15 +1,14 @@
 # Meridian
 
-Meridian is an order-risk and decision desk for ready-made-garment (RMG) manufacturing. From floor reports, supplier promises and fabric arrivals it shows **which orders are at risk → why → what each way out costs → what a person decides**, then drafts the buyer email.
+Meridian follows one garment order from "can we take it" to shipped, and shows whose delay it was when it runs late. At its core is an order-risk and decision desk for ready-made-garment (RMG) manufacturing. From floor reports, supplier promises and fabric arrivals it shows **which orders are at risk → why → what each way out costs → what a person decides**, then drafts the buyer email.
 
 **Goal (13 Dec):** one garment company runs its own orders in Meridian, from new order to shipped. The seeded PO-2048 story stays **demo-safe**: it runs end to end with AI switched off. The phase plan is "The whole product" in `docs/PLAN.md`.
 
 ## Status
 
-- **Current work:** the five build phases are done. Now: "Next" in `docs/PLAN.md`, then polish for Demo Day (Mon 21 Dec).
+- **Current work:** the five build phases are done. Now: "To Demo Day" in `docs/PLAN.md`.
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
-  - Feature freeze: Sat 19 Dec.
   - **Demo Day: Mon 21 Dec.** Code freeze 14:00. Slot: 8 min demo, 5 min business, 5 min Q&A.
 
 ## Competition rules that bind the repo
@@ -92,6 +91,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 13. Overtime respects the legal working-hours cap.
 14. Production is not tracked per colour, so no screen or email claims how many pieces of a colour are finished. Fabric in hand gives an **estimate** of what could be made; only a floor confirmation makes a quantity dispatchable.
 15. An option with an unmet condition cannot be committed. Buyer agreement may be pending, and then the email is a request.
+16. Whose delay it was is computed by re-running the projection without it (`server/domain/causes.ts`), shows the factory's own delays too, and is called evidence, never proof.
 
 ## AI strategy
 
@@ -100,14 +100,14 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - **Reading a slip:** its own model (`LLM_VISION_MODEL`). The model copies words; `server/domain/slip.ts` makes the figure. The photo is not stored. Without a model the person types it.
 - **Rankings are code.** "Lowest added freight or overtime cost" (next vessel excluded, its discount is unknown), "Whole order departs earliest", "Not possible" and "Conditional" are computed and tested without a model.
 - **Explanations:** one short trade-off text per option id. Text with digits or ranking words is replaced by a template.
-- **Buyer email:** code writes quantities, dates and the commitment or request paragraph. The model writes only the opening and context, with no digits. Costs, rates and FOB are never sent to the model or put in the email.
+- **Buyer email:** code writes quantities, dates and the commitment or request paragraph. The model writes only the opening and context, with no digits. Costs, rates and FOB are never sent to the model or put in the email. One document for the buyer does name a cost: the request to share added freight, written by code and approved by the manager (`server/domain/costRequest.ts`).
 - The LLM is any free OpenAI-compatible endpoint (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`). Call it only on an explicit click and cache every call in `ai_calls` by input hash; keep the cache when the demo resets.
 - Every task returns `{output, source: model|cache|fallback}`. AI mode is `live`, `cached` or `off`, and the demo must pass in all three.
 - Models receive the minimum fields and get no tools or DB access.
 
 ## Data strategy
 
-- One scenario, seeded deterministically in `server/db/seed.ts`. Generated orders use a seeded RNG, and every date derives from the demo clock.
+- One scenario, seeded deterministically in `server/db/seed.ts`. Generated orders use a seeded RNG, and every date derives from the demo clock. The finished orders behind Analytics come from `server/db/past.ts`, added after the story so its figures never move.
 - Reset (`POST /api/demo/reset`, manager only) restores the seed and the clock and keeps the AI cache.
 - Every write goes through one function per record type (report, promise, arrival, rate, condition), so a later import or integration can call the same ones.
 - Secrets live in `.env.local` (gitignored). `.env.example` lists every key.
@@ -118,7 +118,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - Use the state words *Planned · Reported · Confirmed · Estimated · Proposed · Stale*.
 - Every red item shows a reason, an owner and the next permissible action.
 - AI output is marked as such and shows its sources. Tables, filters and forms reach the same data without AI.
-- Four screens. Persona landings:
+- Six screens: Today, Orders, Materials, Floor entry, Analytics, Setup. Analytics counts records; it predicts nothing and ranks no line. Persona landings:
   - Manager → Today
   - Merchandiser → Today
   - Operator → Floor entry
@@ -134,7 +134,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - [x] **4 Accounts and safety** (16–17 Dec)
 - [x] **5 Harden and release** (17–19 Dec)
 
-What is being built now is under "Next" in `docs/PLAN.md`.
+What is being built now is under "To Demo Day" in `docs/PLAN.md`.
 
 ## Cut rules
 

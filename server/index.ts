@@ -10,10 +10,12 @@ import type { Db } from "./db/client.js";
 import * as s from "./db/schema.js";
 import { addAuth, type AuthOptions, type Env } from "./auth/routes.js";
 import { emptyDb, seedDb } from "./db/seed.js";
+import { analyticsOf } from "./domain/analytics.js";
+import { loadOf } from "./domain/capacity.js";
 import { decisionOf, inputsChanged, type DecisionEffect } from "./domain/decision.js";
 import { assess, materialsOf } from "./domain/health.js";
 import { buildOptions } from "./domain/options.js";
-import { can, type Persona } from "./domain/permissions.js";
+import { can, may, type Persona } from "./domain/permissions.js";
 import { execute } from "./modules/commands.js";
 import { listOrders, orderDetail } from "./modules/orders.js";
 import { restoreBackup, takeBackup } from "./modules/backup.js";
@@ -100,6 +102,25 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
     if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
     if (!(await saveChange(db, settings, outcome.change))) return c.json({ error: "Someone else saved first. Check the figures and try again." }, 409);
     return c.json({ ok: true });
+  });
+
+  /* How full a factory is, as daily totals: the answer needs every order, and names none. */
+  app.get("/load", async (c) => {
+    if (!may(c.var.persona, "edit_orders")) return c.json({ error: "Your role cannot do this." }, 403);
+    const day = await today();
+    const rows = await loadRows(db, { today: day });
+    const factoryId = c.req.query("factory") ?? "";
+    if (!rows.factories.some((f) => f.id === factoryId)) return c.json({ error: "Factory not found." }, 404);
+    return c.json(loadOf(rows, factoryId, day));
+  });
+
+  /* Six months of records, read when the screen is opened: too much to poll. */
+  app.get("/analytics", async (c) => {
+    const { persona } = c.var;
+    const rows = await loadRows(db);
+    const factoryId = persona.factoryId ?? c.req.query("factory") ?? "";
+    if (!rows.factories.some((f) => f.id === factoryId)) return c.json({ error: "Factory not found." }, 404);
+    return c.json(analyticsOf(rows, scopeRows(rows, persona), persona.role, factoryId, await today()));
   });
 
   app.get("/orders", async (c) => c.json(listOrders(await loadRows(db, { today: await today() }), c.var.persona, await today())));
