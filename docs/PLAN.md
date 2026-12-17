@@ -14,7 +14,7 @@ Meridian is an **order-risk and decision desk**: which orders are at risk, why, 
 - **Personas:** Manager, Merchandiser, Operator. No buyer login.
 - **Input:** forms. A supplier's note may be pasted into the promise form. No messages, inbox, email intake or WhatsApp.
 - **Materials:** cross-order view of required, promised, received, outstanding and risk. Promises and arrivals are separate append-only events. No rolls, lots, warehouse or allocation.
-- **AI, three tasks:** explain trade-offs; draft the buyer email; read a pasted supplier note.
+- **AI, four tasks:** explain trade-offs; draft the buyer email; read a pasted supplier note; read a photo of a delivery slip.
 - **Rule for every number:** it opens to show its source: a record, an entered figure (who, when) or a formula with its inputs.
 
 ## Split shipment: what can and cannot be claimed
@@ -207,7 +207,7 @@ Drizzle ORM → libSQL: SQLite file locally · Turso when deployed
 
 ## AI gateway
 
-Each of the three tasks has zod-checked input and output, a cache key, a 15 s timeout and a template fallback, and returns `{output, source: model | cache | fallback}`. Models get only the facts they need, no tools and no database access.
+Each task has zod-checked input and output, a cache key, a timeout (15 s, 40 s for a photo) and a fallback (a template, or typing it in), and returns `{output, source: model | cache | fallback}`. Models get only the facts they need, no tools and no database access.
 
 ## Parking lot
 

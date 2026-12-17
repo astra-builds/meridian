@@ -1,13 +1,14 @@
 /* Talking to the API. The server is the only store: windows poll it every few
    seconds, and after a write the data is fetched again, never guessed. */
 import type { NoteRead } from "../../server/domain/note.js";
+import type { SlipRead } from "../../server/domain/slip.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AiMode, AiSource, Command } from "../../shared/commands.js";
 import type { OptionId } from "../../server/domain/options.js";
 import type { Persona } from "../../server/domain/permissions.js";
 import type { Rows } from "../../server/domain/rows.js";
 
-export type Snapshot = { version: string; today: string; minutes: number; own: boolean; me: string; older: number; ai: { mode: AiMode; configured: boolean }; rows: Rows };
+export type Snapshot = { version: string; today: string; minutes: number; own: boolean; me: string; older: number; ai: { mode: AiMode; configured: boolean; slips: boolean }; rows: Rows };
 
 export type Session = { signedIn: false; firstRun: boolean } | { signedIn: true; persona: Persona; username: string; mustChange: boolean; viewAs: boolean };
 
@@ -64,4 +65,5 @@ export const sendCommand = (persona: string, command: Command) => call<{ ok: tru
 export const askExplanations = (persona: string, po: string) => call<Record<OptionId, { text: string; source: AiSource }>>(persona, "/ai/explain", { po });
 export const askOpening = (persona: string, po: string) => call<{ opening: string; source: AiSource }>(persona, "/ai/draft", { po });
 export const askNote = (persona: string, requirementId: string, note: string) => call<NoteRead & { source: AiSource }>(persona, "/ai/read-note", { requirementId, note });
+export const askSlip = (persona: string, requirementId: string, image: string) => call<SlipRead & { source: AiSource }>(persona, "/ai/read-slip", { requirementId, image });
 export const SOURCE_LABEL: Record<AiSource, string> = { model: "Written by a model", cache: "Model text, cached", fallback: "Template" };

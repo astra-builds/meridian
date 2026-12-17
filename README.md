@@ -31,7 +31,7 @@ npm run dev
 
 This starts the site on http://localhost:5173 and the API on port 8787, creating `data/meridian.db` on first run. `npm run check` runs the typecheck, the tests and the production build; `npm run e2e` runs the browser tests, including accessibility rules on every screen. `npm run demo` serves the built site and the API from one process, with no network needed.
 
-The demo's steps have saved model answers, so they work with no key and no network (`npm run ai:warm` renews them). To use a model live for the three AI tasks, copy `.env.example` to `.env.local` and fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible endpoint). Without them the app uses templates.
+The demo's steps have saved model answers, so they work with no key and no network (`npm run ai:warm` renews them). To use a model live for the four AI tasks, copy `.env.example` to `.env.local` and fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible endpoint). Without them the app uses templates. Reading a photo of a delivery slip also needs `LLM_VISION_MODEL`, a model that accepts images.
 
 To use your own records instead of the sample, switch to Manager, open **Setup** and start empty. The app then walks you through adding a factory, people and the first order.
 
@@ -58,7 +58,7 @@ To use your own records instead of the sample, switch to Manager, open **Setup**
 
 We list every AI tool used for this submission, as rule 7.2 asks.
 
-- **In the product:** NVIDIA Nemotron 3.5 Super VL (free tier), called through the OpenRouter API, words the option trade-offs and the opening of the buyer email, and points at the quantity and date in a pasted supplier note, which code then checks.
+- **In the product:** NVIDIA Nemotron 3.5 Super VL (free tier), called through the OpenRouter API, words the option trade-offs and the opening of the buyer email, and points at the quantity and date in a pasted supplier note, which code then checks. Meta Muse Ember (free tier, same API) reads a photo of a delivery slip; code turns what it copied into a figure, and a person compares it with the photo.
 - **Code and copy:** Claude Code (Anthropic) helps write the product's code, tests and documents. It helped edit this mockup and its interface text. It also wrote the pitch deck, the video script, and the code that renders the video and its soundtrack.
 - **Pitch video voiceover:** generated with Kokoro-82M, an open-weight text-to-speech model (Apache 2.0), run locally through kokoro-js.
 - **Subtitle timing:** Whisper base.en, an open-weight speech recognition model (MIT), run locally through Transformers.js. It found when each word is spoken, so the subtitles and animations follow the voice.

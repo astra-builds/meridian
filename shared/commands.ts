@@ -100,4 +100,6 @@ export const ConfirmBody = z.object({ confirm: z.literal("delete my data") });
 export const AiBody = z.strictObject({ po });
 /* A supplier's words, pasted against the material they are about. */
 export const ReadNoteBody = z.strictObject({ requirementId: id, note: z.string().trim().min(1, "Paste the note first.").max(500, "Keep the note under 500 characters.") });
+/* A photo of a delivery slip, sent against the material it is for. It is not kept. */
+export const ReadSlipBody = z.strictObject({ requirementId: id, image: z.string().regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/, "Send a JPEG, PNG or WebP photo.") });
 export type AiSource = "model" | "cache" | "fallback";

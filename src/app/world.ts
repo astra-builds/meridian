@@ -1,4 +1,5 @@
 /* What the signed-in persona can see, with every order assessed. */
+import type { AiMode } from "../../shared/commands.js";
 import { createContext, useContext } from "react";
 import type { Order as PanelOrder, Status, Stages } from "../data";
 import { dayName } from "../../server/domain/format.js";
@@ -59,7 +60,7 @@ export const panelOrder = ({ order, buyer, factory, status, health }: Item): Pan
 });
 
 export type World = {
-  state: { rows: Rows; /** The company's own records, not the sample. */ own: boolean };
+  state: { rows: Rows; /** The company's own records, not the sample. */ own: boolean; ai: { mode: AiMode; /** A model that reads photos is set. */ slips: boolean } };
   persona: Persona;
   /** Orders still in hand. */
   items: Item[];
