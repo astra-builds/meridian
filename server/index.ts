@@ -10,6 +10,7 @@ import type { Db } from "./db/client.js";
 import * as s from "./db/schema.js";
 import { addAuth, type AuthOptions, type Env } from "./auth/routes.js";
 import { emptyDb, seedDb } from "./db/seed.js";
+import { analyticsOf } from "./domain/analytics.js";
 import { loadOf } from "./domain/capacity.js";
 import { decisionOf, inputsChanged, type DecisionEffect } from "./domain/decision.js";
 import { assess, materialsOf } from "./domain/health.js";
@@ -111,6 +112,15 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
     const factoryId = c.req.query("factory") ?? "";
     if (!rows.factories.some((f) => f.id === factoryId)) return c.json({ error: "Factory not found." }, 404);
     return c.json(loadOf(rows, factoryId, day));
+  });
+
+  /* Six months of records, read when the screen is opened: too much to poll. */
+  app.get("/analytics", async (c) => {
+    const { persona } = c.var;
+    const rows = await loadRows(db);
+    const factoryId = persona.factoryId ?? c.req.query("factory") ?? "";
+    if (!rows.factories.some((f) => f.id === factoryId)) return c.json({ error: "Factory not found." }, 404);
+    return c.json(analyticsOf(rows, scopeRows(rows, persona), persona.role, factoryId, await today()));
   });
 
   app.get("/orders", async (c) => c.json(listOrders(await loadRows(db, { today: await today() }), c.var.persona, await today())));
