@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { post, signIn } from "./helpers";
 
-const SCREENS = ["/app", "/app/order", "/app/order/PO-2048", "/app/order/PO-2066/edit", "/app/new", "/app/check", "/app/materials", "/app/floor", "/app/setup", "/app/account"];
+const SCREENS = ["/app", "/app/order", "/app/order/PO-2048", "/app/order/PO-2066/edit", "/app/new", "/app/check", "/app/materials", "/app/floor", "/app/analytics", "/app/setup", "/app/account"];
 const slip = { type: "promise", requirementId: "mat-po-2048-olive", qty: 4000, date: "2026-12-28", via: "phone", note: "", replaces: "mat-po-2048-olive-eta" };
 
 async function problems(page: Page, skip: string[] = []) {
@@ -27,7 +27,7 @@ for (const theme of ["dark", "light"]) {
     await page.request.post("/api/commands", { headers: { "x-meridian": "1", "x-persona": "nadia" }, data: slip });
     for (const persona of ["nadia", "jahid"]) {
       await page.evaluate((p) => sessionStorage.setItem("meridian-persona", p), persona);
-      for (const path of persona === "nadia" ? SCREENS : ["/app/floor", "/app/order/PO-2048"]) {
+      for (const path of persona === "nadia" ? SCREENS : ["/app/floor", "/app/order/PO-2048", "/app/analytics"]) {
         await page.goto(path);
         await ready(page);
         found[`${persona} ${path}`] = await problems(page);

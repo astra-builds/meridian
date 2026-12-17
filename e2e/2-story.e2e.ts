@@ -124,3 +124,32 @@ test("an order too big for legal hours is caught before the yes, and a later dat
   await expect(page.getByLabel("Pieces", { exact: true }).first()).toHaveValue("60000");
   await expect(page.getByLabel("Ex-factory date")).toHaveValue("2027-01-20");
 });
+
+test("analytics: a stop and its reason count at once, and the floor sees no money", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Today");
+  await post(page, "/demo/reset");
+  await menu(page, "Analytics");
+  const cost = page.getByRole("region", { name: "Cost of late orders", exact: true });
+  await expect(cost).toContainText("was never raised with them");
+  await expect(page.getByRole("region", { name: "Sewing lines", exact: true })).toContainText("Line 7 swings the most");
+  await expect(page.getByRole("region", { name: "Why lines stopped" })).not.toContainText("Other");
+
+  await lookAs(page, "Operator");
+  await page.getByLabel("Stage").selectOption("sewing");
+  await page.getByLabel("Good pieces").fill("900");
+  await page.getByLabel("Downtime (min)").fill("240");
+  await page.getByLabel("What stopped the line?").selectOption("Other");
+  await page.getByRole("button", { name: "Save report" }).click();
+  await said(page, "Report saved");
+  await menu(page, "Analytics");
+  await expect(page.getByRole("region", { name: "Why lines stopped" })).toContainText("Other 4 h");
+  await expect(page.getByRole("region", { name: "Suppliers" })).toContainText("Alba Fabrics");
+  await expect(page.getByRole("main")).not.toContainText("$");
+
+  /* A past order opens from the list, with its cause and the buyer's answer. */
+  await lookAs(page, "Manager");
+  await menu(page, "Analytics");
+  await cost.getByRole("button", { name: "PO-1238" }).click();
+  await expect(page.getByRole("region", { name: "Who pays" })).toContainText("The buyer pays $18,000 of $18,000");
+});
