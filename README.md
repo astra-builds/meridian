@@ -58,7 +58,7 @@ To use your own records instead of the sample, switch to Manager, open **Setup**
 
 We list every AI tool used for this submission, as rule 7.2 asks.
 
-- **In the product:** NVIDIA Nemotron 3.5 Super VL (free tier), called through the OpenRouter API, words the option trade-offs and the opening of the buyer email, and points at the quantity and date in a pasted supplier note, which code then checks. Meta Muse Ember (free tier, same API) reads a photo of a delivery slip; code turns what it copied into a figure, and a person compares it with the photo.
+- **In the product:** Google Gemini 3.5 Flash-Lite (free tier, Google AI Studio API) words the option trade-offs and the opening of the buyer email, points at the quantity and date in a pasted supplier note, which code then checks, and reads a photo of a delivery slip; code turns what it copied into a figure, and a person compares it with the photo. The demo's saved answers came from NVIDIA Nemotron 3.5 Super VL (free tier, OpenRouter).
 - **Code and copy:** Claude Code (Anthropic) helps write the product's code, tests and documents. It helped edit this mockup and its interface text. It also wrote the pitch deck, the video script, and the code that renders the video and its soundtrack.
 - **Pitch video voiceover:** generated with Kokoro-82M, an open-weight text-to-speech model (Apache 2.0), run locally through kokoro-js.
 - **Subtitle timing:** Whisper base.en, an open-weight speech recognition model (MIT), run locally through Transformers.js. It found when each word is spoken, so the subtitles and animations follow the voice.
