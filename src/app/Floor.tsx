@@ -10,9 +10,10 @@ import { can } from "../../server/domain/permissions.js";
 import { checkReport, type ReportDraft } from "../../server/domain/report.js";
 import type { Rows } from "../../server/domain/rows.js";
 import type { StageKey } from "../../shared/enums.js";
-import { STAGE_KEYS } from "../../shared/enums.js";
+import { DOWNTIME_REASONS, STAGE_KEYS } from "../../shared/enums.js";
 import { STATUS_OF, nameOf, stamp, useWorld, type Item } from "./world";
 
+type Reason = (typeof DOWNTIME_REASONS)[number];
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export default function Floor() {
@@ -75,6 +76,7 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
   const [values, setValues] = useState({ good: "", reject: "", rework: "", downtimeMin: "" });
   const [unusual, setUnusual] = useState("");
   const [correction, setCorrection] = useState("");
+  const [stopped, setStopped] = useState<Reason | "">("");
   const lineName = (id: string) => state.rows.lines.find((l) => l.id === id)?.name ?? id;
 
   const draft: ReportDraft = { stage, lineId, reportDate: date, good: whole(values.good), reject: whole(values.reject), rework: whole(values.rework), downtimeMin: whole(values.downtimeMin) };
@@ -101,8 +103,9 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await run({ type: "report", po: item.po, draft, unusual: unusual || undefined, correction: correction || undefined }, checked?.duplicate ? "Correction saved. The original is kept." : "Report saved")) {
+        if (await run({ type: "report", po: item.po, draft, stopped: draft.downtimeMin && stopped ? stopped : undefined, unusual: unusual || undefined, correction: correction || undefined }, checked?.duplicate ? "Correction saved. The original is kept." : "Report saved")) {
           setValues({ good: "", reject: "", rework: "", downtimeMin: "" });
+          setStopped("");
           setUnusual("");
           setCorrection("");
         }
@@ -141,6 +144,21 @@ function Entry({ item, pick }: { item: Item; pick: React.ReactNode }) {
         {number("rework")}
         {number("downtimeMin")}
       </div>
+
+      {draft.downtimeMin > 0 && (
+        <Field label="What stopped the line?">
+          {(id) => (
+            <select id={id} className={inputClass} value={stopped} onChange={(e) => setStopped(e.target.value as Reason | "")}>
+              <option value="">Not given</option>
+              {DOWNTIME_REASONS.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
 
       {notWhole.map((key) => <Problem key={key}>{FIGURES[key]} must be a whole number, such as 1850.</Problem>)}
       {checked?.errors.map((e) => <Problem key={e}>{e}</Problem>)}

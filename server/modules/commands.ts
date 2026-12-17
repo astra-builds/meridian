@@ -72,6 +72,7 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
       const id = newId();
       change.insert.productionReports = [{
         id, orderId: order.id, ...draft, reportedBy: persona.id, reportedAt: at,
+        note: draft.downtimeMin ? (command.stopped ?? null) : null,
         unusualReason: warnings.length ? command.unusual : null,
         correctsId: duplicate?.id ?? null, correctionReason: duplicate ? command.correction : null,
       }];

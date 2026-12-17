@@ -1,7 +1,7 @@
 /* Every write the product can make, as one checked contract. The server parses
    requests with it and the browser is typed by it. */
 import { z } from "zod";
-import { CHOOSERS, CONDITION_KINDS, CONDITION_STATES, FIGURE_NAMES, ROLES, SHIP_MODES, STAGE_KEYS, SUPPLIER_KINDS } from "./enums.js";
+import { CHOOSERS, CONDITION_KINDS, CONDITION_STATES, DOWNTIME_REASONS, FIGURE_NAMES, ROLES, SHIP_MODES, STAGE_KEYS, SUPPLIER_KINDS } from "./enums.js";
 
 const po = z.string().max(20);
 const id = z.string().max(120);
@@ -65,7 +65,7 @@ export const SETUP_KINDS = ["buyer", "supplier", "factory", "line", "person", "h
 export const ReportDraft = z.strictObject({ stage: z.enum(STAGE_KEYS), lineId: id, reportDate: date, good: z.number().finite().max(10_000_000), reject: z.number().finite().max(10_000_000), rework: z.number().finite().max(10_000_000), downtimeMin: z.number().finite().max(10_000_000) });
 
 export const Command = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("report"), po, draft: ReportDraft, unusual: text.optional(), correction: text.optional() }),
+  z.strictObject({ type: z.literal("report"), po, draft: ReportDraft, stopped: z.enum(DOWNTIME_REASONS).optional(), unusual: text.optional(), correction: text.optional() }),
   z.strictObject({ type: z.literal("promise"), requirementId: id, qty: count.min(1), date, via: z.enum(["phone", "email", "in_person"]), note: z.string().max(500), replaces: id.nullable() }),
   z.strictObject({ type: z.literal("arrival"), requirementId: id, qty: count.min(1), note: text }),
   /* A wrong arrival is replaced by a new record; zero means it never arrived. */
