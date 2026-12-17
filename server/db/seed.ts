@@ -4,6 +4,7 @@ import { calendarOf } from "../domain/calendar.js";
 import { START_MINUTES, dhakaNow } from "../domain/clock.js";
 import { AI_CACHE } from "./ai-cache.js";
 import type { Db } from "./client.js";
+import { withPast } from "./past.js";
 import { buildSeed } from "./scenario.js";
 import * as s from "./schema.js";
 
@@ -52,10 +53,10 @@ export async function emptyDb(db: Db, now = Date.now(), actor = { id: "manager",
 
 /** Restores the scenario, the clock and the AI mode it starts in. The AI cache (ai_calls) is left alone. */
 export async function seedDb(db: Db, actorId?: string) {
-  const rows = buildSeed();
+  const rows = withPast(buildSeed());
   if (rows.productionReports.some((r) => !calendarOf(rows).isWorkingDay(r.reportDate))) throw new Error("seed has a report on a day off");
   const insert = <T extends Parameters<typeof db.insert>[0]>(table: T, values: T["$inferInsert"][]) =>
-    Array.from({ length: Math.ceil(values.length / 50) }, (_, i) => db.insert(table).values(values.slice(i * 50, i * 50 + 50)));
+    Array.from({ length: Math.ceil(values.length / 200) }, (_, i) => db.insert(table).values(values.slice(i * 200, i * 200 + 200)));
   const [first, ...rest] = [
     ...clear(db),
     db.delete(s.settings).where(eq(s.settings.key, "ai_mode")),
@@ -75,6 +76,8 @@ export async function seedDb(db: Db, actorId?: string) {
     ...insert(s.materialRequirements, rows.materialRequirements),
     ...insert(s.materialEvents, rows.materialEvents),
     ...insert(s.shipments, rows.shipments),
+    ...insert(s.departures, rows.departures),
+    ...insert(s.actions, rows.actions),
     ...insert(s.events, rows.events),
     ...insert(s.settings, rows.settings),
     newEpoch(db),

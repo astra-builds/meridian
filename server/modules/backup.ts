@@ -124,7 +124,7 @@ export async function restoreBackup(db: Db, file: Uint8Array, actorId: string): 
   if (!people.some((p) => p.id === actorId && p.role === "manager")) return "You are not a manager in that backup, so you would be locked out.";
   const ids = people.map((p) => p.id as string);
 
-  const chunks = NAMES.flatMap((name) => Array.from({ length: Math.ceil((tables[name]?.length ?? 0) / 50) }, (_, i) => db.insert(TABLES[name]).values(tables[name].slice(i * 50, i * 50 + 50) as never)));
+  const chunks = NAMES.flatMap((name) => Array.from({ length: Math.ceil((tables[name]?.length ?? 0) / 200) }, (_, i) => db.insert(TABLES[name]).values(tables[name].slice(i * 200, i * 200 + 200) as never)));
   try {
     await db.batch([
       db.delete(s.actions),
