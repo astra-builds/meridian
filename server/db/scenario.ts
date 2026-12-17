@@ -6,6 +6,7 @@ import type { StageKey } from "../../shared/enums.js";
 import { addDays, makeCalendar } from "../domain/calendar.js";
 import { DEMO_TODAY, START_MINUTES, instant } from "../domain/clock.js";
 import type { Rows } from "../domain/rows.js";
+import { rng } from "./random.js";
 import type * as s from "./schema.js";
 
 const HOLIDAYS = [{ id: "holiday-victory", date: "2026-12-16", name: "Victory Day" }];
@@ -13,16 +14,6 @@ const { addWorkingDays, nextWorkingDay } = makeCalendar(HOLIDAYS.map((h) => h.da
 const day = (offset: number) => addDays(DEMO_TODAY, offset);
 const workDay = (offset: number) => nextWorkingDay(day(offset));
 const at = (offset: number, hhmm: string) => `${day(offset)}T${hhmm}:00+06:00`;
-
-/* mulberry32: the same seed always gives the same background orders. */
-function rng(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const BUYERS = { northgate: "Northgate Apparel", halden: "Halden & Co", mareno: "Mareno", solstice: "Solstice" };
 const FACTORIES = { dhk3: "Dhaka · Unit 3", gzp1: "Gazipur · Unit 1", ctg2: "Chattogram · Unit 2", nar4: "Narayanganj · Unit 4" };

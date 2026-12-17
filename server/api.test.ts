@@ -127,7 +127,7 @@ test("a slipped promise turns the order at risk, and an unmet option cannot be c
 test("approve, draft and send: the server composes the email and the arrival retires the decision", async () => {
   expect((await toDecision()).status).toBe(200);
   const { rows } = await state("nadia");
-  const decision = rows.actions.find((a) => a.kind === "option")!;
+  const decision = rows.actions.find((a) => a.kind === "option" && a.orderId === "po-2048")!;
   expect(decision.status).toBe("approved");
   const order = rows.orders.find((o) => o.id === "po-2048")!;
   const { departures, late } = (decision.effect as { inputs: { departures: { qty: number; how: string; date: string }[]; late: { days: number; since: string; sailing: boolean } } }).inputs;
@@ -250,7 +250,7 @@ describe("every order, not only the story", () => {
     expect((await run("manager", { type: "decision", po: "PO-2066", option: "air" })).status).toBe(200);
     const { rows } = await state("nadia");
     const order = rows.orders.find((o) => o.id === "po-2066")!;
-    const { inputs } = rows.actions[0].effect as DecisionEffect;
+    const { inputs } = rows.actions.find((a) => a.orderId === "po-2066")!.effect as DecisionEffect;
     const seen = emailText(draftEmail({ order, buyer: "Halden & Co", sender: "Nadia", needsBuyer: !!inputs.buyer, departures: inputs.departures, late: inputs.late, buyerAgreed: false }));
     expect((await run("nadia", { type: "email", po: "PO-2066", opening: null, seen })).status).toBe(200);
   });
@@ -282,7 +282,7 @@ describe("every order, not only the story", () => {
     expect((await run("manager", reject(""))).status).toBe(400);
     expect((await run("manager", reject("too costly"))).status).toBe(200);
     expect((await run("manager", reject("again"))).status).toBe(400);
-    expect((await state("nadia")).rows.actions.map((a) => a.status)).toEqual(["rejected"]);
+    expect((await state("nadia")).rows.actions.filter((a) => a.orderId === "po-2048").map((a) => a.status)).toEqual(["rejected"]);
   });
 });
 
@@ -357,7 +357,7 @@ describe("closing the loop on PO-2048", () => {
     expect((await run("nadia", shipOut(6300, { date: "2026-12-22" }))).error).toMatch(/after today/);
     expect((await run("nadia", shipOut(6300))).status).toBe(200);
     expect((await run("nadia", shipOut(1))).error).toMatch(/No packed pieces/);
-    const first = (await state("nadia")).rows.departures[0];
+    const first = (await state("nadia")).rows.departures.find((d) => d.orderId === "po-2048")!;
     expect((await run("nadia", { type: "undo_ship", po: "PO-2048", departureId: first.id!, reason: "wrong PO" })).status).toBe(200);
     expect((await run("nadia", { type: "undo_ship", po: "PO-2048", departureId: first.id!, reason: "wrong PO" })).status).toBe(409);
     expect((await run("nadia", shipOut(6300, { final: true }))).error).toMatch(/11,700 pieces short/);

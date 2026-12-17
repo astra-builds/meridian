@@ -187,7 +187,7 @@ describe("the company's lists", () => {
 test("every seeded order opens as a form and saves back", async () => {
   expect((await send("manager", "/demo/reset", CONFIRM)).status).toBe(200);
   const r = await rowsOf("manager");
-  for (const o of r.orders) {
+  for (const o of r.orders.filter((x) => !r.departures.some((d) => d.orderId === x.id && d.final))) {
     const was = orderToForm(r, o);
     const result = await run("manager", { type: "order_edit", po: o.poNumber, was, order: { ...was, style: `${was.style} 2` } });
     expect([o.poNumber, result.error ?? "ok"]).toEqual([o.poNumber, "ok"]);

@@ -220,6 +220,6 @@ describe("backup", () => {
     expect(await attempt((b) => (b.tables.orders[0].qty = "many"))).toMatch(/wrong qty/);
     expect(await attempt((b) => (b.tables.orders[0].buyerId = "ghost"))).toMatch(/do not fit together/);
     expect(await attempt((b) => (b.tables.personas = b.tables.personas.filter((p: { id: string }) => p.id !== "manager")))).toMatch(/locked out/);
-    expect(((await boss.json("/state")) as { rows: { orders: unknown[] } }).rows.orders).toHaveLength(20);
+    expect(((await boss.json("/state")) as { rows: { orders: unknown[] } }).rows.orders).toHaveLength(34);
   });
 });
