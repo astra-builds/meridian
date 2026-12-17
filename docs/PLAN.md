@@ -86,6 +86,7 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 | Ask the buyer to share a cost | **approves** | prepares, **own orders** | no |
 | Record the buyer's answer on the cost | view | **own orders** | no |
 | Record what has shipped | view | **own orders** | view |
+| Check whether a factory can take an order (totals over everyone's orders) | **yes** | **yes** | no |
 | Create and edit orders | **all** | **own orders** | no |
 | Buyers and suppliers | **yes** | **yes** | no |
 | Factories, lines, people and holidays | **yes** | no | no |
@@ -263,3 +264,5 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Side** | Whose delay a cause is: the buyer's (their chosen supplier) or the factory's. | liable party |
 | **Approval** | Something the buyer must answer (lab dip, sample, trim card), with when it was sent, due and answered. Evidence only; it adds no days. | sign-off |
 | **Cost request** | The text asking the buyer to share an added cost, approved by the manager. | claim, invoice |
+| **Load** | Sewing work booked in a factory against the lines it has, in line-days. 100% is normal hours; 125% is the 10-hour legal day. Estimated. | capacity utilisation, efficiency |
+| **Line-day** | One sewing line working one normal day. | man-day |

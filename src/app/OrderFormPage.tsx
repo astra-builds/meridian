@@ -1,7 +1,7 @@
 /* Enter a new order, or edit one. The checks are the server's own, run here
    first, so a person sees every problem at once. */
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { fmt, useStatusColor } from "../components/panels";
 import { Button, Field, inputClass } from "../ui/controls";
 import { dayName } from "../../server/domain/format.js";
@@ -10,6 +10,7 @@ import { can, may } from "../../server/domain/permissions.js";
 import { stageDays, stageEnd, suggestPlan } from "../../server/domain/plan.js";
 import { OrderForm } from "../../shared/commands.js";
 import { STAGE_KEYS, type StageKey } from "../../shared/enums.js";
+import type { Wanted } from "./OrderCheck";
 import PickOrAdd from "./PickOrAdd";
 import { useWorld, type Item } from "./world";
 
@@ -88,6 +89,8 @@ function Form({ item }: { item?: Item }) {
   const { state, persona, run, busy, today, calendar } = useWorld();
   const { rows } = state;
   const navigate = useNavigate();
+  /* Carried over from "Can we take this order?" */
+  const wanted = useLocation().state as Partial<Wanted> | null;
   const color = useStatusColor();
   /* The form as it was opened: the server refuses the edit if it has moved on. */
   const [was] = useState(() => (item ? orderToForm(rows, item.order) : null));
@@ -95,7 +98,7 @@ function Form({ item }: { item?: Item }) {
     was
       ? toDraft(was)
       : {
-          poNumber: "", buyerId: "", merchandiserId: persona.role === "merchandiser" ? persona.id : "", factoryId: rows.factories.length === 1 ? rows.factories[0].id : "", style: "", qty: "", exFactoryDate: "",
+          poNumber: "", buyerId: "", merchandiserId: persona.role === "merchandiser" ? persona.id : "", factoryId: wanted?.factoryId ?? (rows.factories.length === 1 ? rows.factories[0].id : ""), style: "", qty: wanted?.qty ?? "", exFactoryDate: wanted?.exFactoryDate ?? "",
           colours: [{ colour: "", qty: "", perPiece: "" }], fabric: { item: "", unit: "m", supplierId: "", chosenBy: "factory", needBy: "", promised: "" }, extras: [], stages: null,
           route: "", vessel: "To be named", cutoff: "", etd: "", nextVessel: "", nextCutoff: "", nextEtd: "",
         },

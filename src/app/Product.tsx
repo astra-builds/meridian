@@ -14,6 +14,7 @@ import Account from "./Account";
 import { call, sendCommand, useSnapshot, type ApiError, type Session, type Snapshot } from "./api";
 import Floor from "./Floor";
 import Materials from "./Materials";
+import OrderCheck from "./OrderCheck";
 import OrderFormPage from "./OrderFormPage";
 import OrderPage from "./OrderPage";
 import Setup from "./Setup";
@@ -160,7 +161,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
 
   const cfg = ROLES[role];
   const views = cfg.views.map((id) => NAV.find((n) => n.id === id)!);
-  const shown: ViewId = pathname.startsWith("/app/order") || pathname === "/app/new" ? "orders" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : pathname.startsWith("/app/setup") ? "setup" : pathname.startsWith("/app/account") ? "account" : "today";
+  const shown: ViewId = pathname.startsWith("/app/order") || pathname === "/app/new" || pathname === "/app/check" ? "orders" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : pathname.startsWith("/app/setup") ? "setup" : pathname.startsWith("/app/account") ? "account" : "today";
   const inRole = (r: RoleId) => people.find((p) => p.id === ROLES[r].first && p.role === r) ?? people.find((p) => p.role === r);
   const switchTo = (next: RoleId, id = inRole(next)?.id) => {
     if (!id) return;
@@ -326,6 +327,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
                       <Route path="/app/order" element={<OrderPage />} />
                       <Route path="/app/order/:po" element={<OrderPage />} />
                       <Route path="/app/order/:po/edit" element={<OrderFormPage />} />
+                      <Route path="/app/check" element={<OrderCheck />} />
                       <Route path="/app/new" element={<OrderFormPage />} />
                       <Route path="/app/account" element={<Account username={session.username} name={session.persona.name} />} />
                       <Route path="/app/setup" element={<Setup replaceData={replaceData} restored={async () => {
