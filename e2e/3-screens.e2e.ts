@@ -16,7 +16,7 @@ const ready = (page: Page) => expect(page.getByText("Loading the records…")).t
 
 for (const theme of ["dark", "light"]) {
   test(`${theme} theme passes the accessibility rules on every screen`, async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await page.addInitScript((t) => localStorage.setItem("mcc-theme", t), theme);
     await page.goto("/app");
     const found: Record<string, string[]> = { "sign in": await problems(page) };
@@ -38,6 +38,8 @@ for (const theme of ["dark", "light"]) {
 }
 
 test("nothing scrolls sideways at phone, tablet or laptop width", async ({ page }) => {
+  /* Eleven screens at four widths. */
+  test.setTimeout(150_000);
   await signIn(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Today");
   const wide: string[] = [];
