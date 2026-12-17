@@ -10,7 +10,7 @@ Meridian is an **order-risk and decision desk**: which orders are at risk, why, 
 ## The product
 `record → order health → at risk and why → compare options → a person decides → approved buyer email`
 
-- **Screens:** Today, Order, Materials, Floor entry.
+- **Screens:** Today, Orders (with "Can we take it?"), Materials, Floor entry, Analytics, Setup.
 - **Personas:** Manager, Merchandiser, Operator. No buyer login.
 - **Input:** forms. A supplier's note may be pasted into the promise form. No messages, inbox, email intake or WhatsApp.
 - **Materials:** cross-order view of required, promised, received, outstanding and risk. Promises and arrivals are separate append-only events. No rolls, lots, warehouse or allocation.
@@ -87,6 +87,7 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 | Record the buyer's answer on the cost | view | **own orders** | no |
 | Record what has shipped | view | **own orders** | view |
 | Check whether a factory can take an order (totals over everyone's orders) | **yes** | **yes** | no |
+| Analytics | all factories | any factory's load and lines, **own orders'** suppliers and costs | own factory, no money |
 | Create and edit orders | **all** | **own orders** | no |
 | Buyers and suppliers | **yes** | **yes** | no |
 | Factories, lines, people and holidays | **yes** | no | no |
@@ -134,9 +135,9 @@ Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec
 
 **2. Can we take this order?** Weekly sewing load in line-days against the lines a factory has, with and without a new order. Up to 100% is normal hours, to 125% is overtime, above that passes the 10-hour legal day. It gives the earliest date that fits. *Estimated*; nothing is saved.
 
-**3. Sample history.** About 24 finished orders over six months, labelled illustrative. The 20 current orders do not change.
+**3. Sample history.** 59 finished orders over six months (`server/db/past.ts`), labelled illustrative. The 20 current orders do not change. The orders are invented; the daily swing of output against plan follows 691 real sewing-team days from a Bangladeshi factory (UCI "Productivity Prediction of Garment Employees", CC BY 4.0).
 
-**4. Analytics.** Load past and ahead; lines (output, swings, downtime, never ranked); suppliers (promises kept); what late orders cost by side, also in monthly minimum wages. No price seasons, demand prediction, worker scores or loans: there are no records for them.
+**4. Analytics.** Load past and ahead; lines (output, swings, downtime, never ranked); suppliers (promises kept); what late orders cost by side, also in monthly minimum wages. An operator who reports downtime can say why, from a fixed list. No price seasons, demand prediction, worker scores or loans: there are no records for them.
 
 **5. Waiting on others.** Washing hand-over (pieces sent, returned, rewashed) after talking to a washing head. Reading a delivery slip: the operator photographs the challan, AI fills quantity and number, code converts Bangla digits, refuses another unit and warns above the outstanding quantity, and the operator checks beside the photo. Photos are not stored. It is cut if any real slip gives a confidently wrong quantity, or fewer than 4 of 5 are right.
 
@@ -266,3 +267,5 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **Cost request** | The text asking the buyer to share an added cost, approved by the manager. | claim, invoice |
 | **Load** | Sewing work booked in a factory against the lines it has, in line-days. 100% is normal hours; 125% is the 10-hour legal day. Estimated. | capacity utilisation, efficiency |
 | **Line-day** | One sewing line working one normal day. | man-day |
+| **Of plan** | A line's good pieces against its share of that order's daily plan. Lets different styles be compared. Never a ranking. | efficiency, performance score |
+| **Kept promise** | Everything arrived by the first date the supplier gave. | on-time rate |

@@ -50,7 +50,7 @@ To use your own records instead of the sample, switch to Manager, open **Setup**
 
 ## What is simulated
 
-- All orders and figures are invented: the scenario is in `server/db/scenario.ts`. Freight rates, weights and prices are illustrative. Daily overtime is capped at 10 hours/day under the Bangladesh Labour Act 2006 (§§ 100 & 108; weekly 60 h and yearly-average 56 h caps are not modelled).
+- All orders and figures are invented: the scenario is in `server/db/scenario.ts`, and six months of finished orders are in `server/db/past.ts`. How far a line's daily output swings around its plan follows real records (see Data credit). Freight rates, weights and prices are illustrative. Daily overtime is capped at 10 hours/day under the Bangladesh Labour Act 2006 (§§ 100 & 108; weekly 60 h and yearly-average 56 h caps are not modelled).
 - Without a model configured, the trade-off text and the email opening are templates, and are labelled as such.
 - Meridian sends nothing. An approved email is copied into the merchandiser's own mail client.
 
@@ -62,12 +62,16 @@ We list every AI tool used for this submission, as rule 7.2 asks.
 - **Code and copy:** Claude Code (Anthropic) helps write the product's code, tests and documents. It helped edit this mockup and its interface text. It also wrote the pitch deck, the video script, and the code that renders the video and its soundtrack.
 - **Pitch video voiceover:** generated with Kokoro-82M, an open-weight text-to-speech model (Apache 2.0), run locally through kokoro-js.
 - **Subtitle timing:** Whisper base.en, an open-weight speech recognition model (MIT), run locally through Transformers.js. It found when each word is spoken, so the subtitles and animations follow the voice.
-- **Images and video:** we used no AI image or video generators. The photographs are real photos from Wikimedia Commons (see Photo credits), the product shots are captures of this mockup, and the motion graphics are rendered from code.
+- **Images and video:** the website, pitch video and pitch deck use no AI image or video generators. The photographs are real photos from Wikimedia Commons (see Photo credits), the product shots are captures of this mockup, and the motion graphics are rendered from code. The exception is a later product walkthrough video: its two sample photos of delivery slips were made with Magnific and are labelled on screen as AI-generated, and its voice is Kokoro-82M.
 - **Music and sound effects:** synthesised in code with NumPy and SciPy. No AI music model and no recorded samples were used.
 
 ## Open-source tools
 
 React, React Router, TanStack Query, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, Playwright, axe-core, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
+
+## Data credit
+
+"Productivity Prediction of Garment Employees" (2020), UCI Machine Learning Repository, https://doi.org/10.24432/C51S6D, licensed CC BY 4.0. We used the spread of actual against targeted productivity on its 691 sewing-team days, and the effect of a style change, to shape the sample's past orders. No row of the dataset is in this repository.
 
 ## Photo credits
 

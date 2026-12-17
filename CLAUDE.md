@@ -106,7 +106,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 
 ## Data strategy
 
-- One scenario, seeded deterministically in `server/db/seed.ts`. Generated orders use a seeded RNG, and every date derives from the demo clock.
+- One scenario, seeded deterministically in `server/db/seed.ts`. Generated orders use a seeded RNG, and every date derives from the demo clock. The finished orders behind Analytics come from `server/db/past.ts`, added after the story so its figures never move.
 - Reset (`POST /api/demo/reset`, manager only) restores the seed and the clock and keeps the AI cache.
 - Every write goes through one function per record type (report, promise, arrival, rate, condition), so a later import or integration can call the same ones.
 - Secrets live in `.env.local` (gitignored). `.env.example` lists every key.
@@ -117,7 +117,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - Use the state words *Planned · Reported · Confirmed · Estimated · Proposed · Stale*.
 - Every red item shows a reason, an owner and the next permissible action.
 - AI output is marked as such and shows its sources. Tables, filters and forms reach the same data without AI.
-- Four screens. Persona landings:
+- Six screens: Today, Orders, Materials, Floor entry, Analytics, Setup. Analytics counts records; it predicts nothing and ranks no line. Persona landings:
   - Manager → Today
   - Merchandiser → Today
   - Operator → Floor entry
