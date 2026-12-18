@@ -28,14 +28,20 @@ export function Button({ look = "primary", className = "", children, ...rest }: 
   );
 }
 
-export function Field({ label, children, hint }: { label: string; children: (id: string) => ReactNode; hint?: string }) {
+export function Field({ label, children, hint, error }: { label: string; children: (id: string) => ReactNode; hint?: string; error?: string | null }) {
   const id = useId();
+  const color = useStatusColor();
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mono mb-1.5 block !text-[11px] text-ivory/60">
         {label}
       </label>
       {children(id)}
+      {error && (
+        <p role="alert" className="mt-1 text-[12px]" style={{ color: color("risk") }}>
+          {error}
+        </p>
+      )}
       {hint && <p className="mt-1 text-[12px] text-ivory/55">{hint}</p>}
     </div>
   );
