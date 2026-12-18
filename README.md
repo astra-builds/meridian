@@ -29,7 +29,7 @@ npm install
 npm run dev
 ```
 
-This starts the site on http://localhost:5173 and the API on port 8787, creating `data/meridian.db` on first run. `npm run check` runs the typecheck, the tests and the production build; `npm run e2e` runs the browser tests, including accessibility rules on every screen. `npm run demo` serves the built site and the API from one process, with no network needed.
+This starts the site on http://localhost:5173 and the API on port 8787, creating `data/meridian.db` on first run. `npm run check` runs the typecheck, the tests and the production build; `npm run e2e` runs the browser tests, including accessibility rules on every screen. `npm run demo` serves the built site and the API from one process, with no network needed. To also enable the local-only voice drawer, run `npm run voice` (requires Python 3.12 + `uv`, `uv sync --project voice --python 3.12`, and `GEMINI_API_KEY` or `LLM_*` in `.env.local`).
 
 The demo's steps have saved model answers, so they work with no key and no network (`npm run ai:warm` renews them). To use a model live for the four AI tasks, copy `.env.example` to `.env.local` and fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible endpoint). Without them the app uses templates. Reading a photo of a delivery slip also needs `LLM_VISION_MODEL`, a model that accepts images.
 
@@ -58,7 +58,7 @@ To use your own records instead of the sample, switch to Manager, open **Setup**
 
 We list every AI tool used for this submission, as rule 7.2 asks.
 
-- **In the product:** Google Gemini 3.5 Flash-Lite (free tier, Google AI Studio API) words the option trade-offs and the opening of the buyer email, points at the quantity and date in a pasted supplier note, which code then checks, and reads a photo of a delivery slip; code turns what it copied into a figure, and a person compares it with the photo. The demo's saved answers came from NVIDIA Nemotron 3.5 Super VL (free tier, OpenRouter).
+- **In the product:** Google Gemini 3.5 Flash-Lite (free tier, Google AI Studio API) words the option trade-offs and the opening of the buyer email, points at the quantity and date in a pasted supplier note, which code then checks, and reads a photo of a delivery slip; code turns what it copied into a figure, and a person compares it with the photo. The demo's saved answers came from NVIDIA Nemotron 3.5 Super VL (free tier, OpenRouter). Locally, an optional Pipecat voice drawer (`voice/`) uses Gemini Live native audio (or `faster-whisper` / Gemini STT + Silero VAD + OpenAI-compatible LLM + Gemini / Edge / Piper TTS fallback) to read money-stripped summaries and stage dry-run commands for click-only confirmation.
 - **Code and copy:** Claude Code (Anthropic) helps write the product's code, tests and documents. It helped edit this mockup and its interface text. It also wrote the pitch deck, the video script, and the code that renders the video and its soundtrack.
 - **Pitch video voiceover:** generated with Kokoro-82M, an open-weight text-to-speech model (Apache 2.0), run locally through kokoro-js.
 - **Subtitle timing:** Whisper base.en, an open-weight speech recognition model (MIT), run locally through Transformers.js. It found when each word is spoken, so the subtitles and animations follow the voice.
@@ -67,7 +67,7 @@ We list every AI tool used for this submission, as rule 7.2 asks.
 
 ## Open-source tools
 
-React, React Router, TanStack Query, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, Playwright, axe-core, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
+React, React Router, TanStack Query, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, Playwright, axe-core, tsx and concurrently for development. The optional local voice sidecar uses Pipecat (`pipecat-ai`, `@pipecat-ai/client-js`, `@pipecat-ai/websocket-transport`), `faster-whisper`, Silero VAD, `google-genai`, `edge-tts`, Piper TTS, FastAPI, Uvicorn and httpx. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
 
 ## Data credit
 
