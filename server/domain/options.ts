@@ -105,10 +105,18 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
   const kg = figure("kg_per_piece")?.value;
   const air = figure("air_rate_per_kg")?.value;
   const sea = figure("sea_rate_per_kg")?.value;
-  const freight = kg !== undefined && air !== undefined && sea !== undefined;
+  const missingFreight = [
+    ...(kg === undefined ? ["chargeable kg per piece"] : []),
+    ...(air === undefined ? ["air freight rate"] : []),
+    ...(sea === undefined ? ["sea freight rate"] : []),
+  ];
+  const freight = missingFreight.length === 0;
   const airCost = (pieces: number) => (freight ? pieces * kg! * (air! - sea!) : null);
-  const airFormula = (pieces: number) => (freight ? `${num(pieces)} pieces × ${kg} kg × (${usd2(air!)} air − ${usd2(sea!)} sea per kg)` : "Enter the weight and both freight rates.");
-  const noRates = freight ? [] : ["Weight per piece or a freight rate has not been entered."];
+  const airFormula = (pieces: number) =>
+    freight
+      ? `${num(pieces)} pieces × ${kg} kg × (${usd2(air!)} air − ${usd2(sea!)} sea per kg)`
+      : `Missing: ${missingFreight.join(", ")}.`;
+  const noRates = freight ? [] : [`Missing freight inputs: ${missingFreight.join(", ")}.`];
 
   const overtime = (): Option => {
     const regular = figure("regular_hours")?.value;

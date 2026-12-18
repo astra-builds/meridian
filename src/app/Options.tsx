@@ -21,7 +21,16 @@ const STATE: Record<OptionStatus, { label: string; tone: Status }> = {
   not_possible: { label: "Not possible", tone: "risk" },
 };
 
-type NumericLever = "airRatePerKg" | "fobPerPiece" | "splitReadyQty" | "sewingDailyPace" | "packingDailyPace";
+type NumericLever =
+  | "airRatePerKg"
+  | "seaRatePerKg"
+  | "kgPerPiece"
+  | "fobPerPiece"
+  | "splitReadyQty"
+  | "cuttingDailyPace"
+  | "sewingDailyPace"
+  | "finishingDailyPace"
+  | "packingDailyPace";
 
 const formatAddedCost = (amount: number) => (amount === 0 ? "No added freight" : amount > 0 ? `+${usd(amount)}` : `-${usd(Math.abs(amount))}`);
 
@@ -98,7 +107,11 @@ export default function Options({ item }: { item: Item }) {
   };
 
   const formatBound = (key: NumericLever, val: number) =>
-    key === "airRatePerKg" || key === "fobPerPiece" ? `$${val.toFixed(2)}` : num(val);
+    key === "airRatePerKg" || key === "seaRatePerKg" || key === "fobPerPiece"
+      ? `$${val.toFixed(2)}`
+      : key === "kgPerPiece"
+        ? `${val.toFixed(2)} kg`
+        : num(val);
 
   const validateNumberLever = (key: NumericLever, raw: string, integer: boolean): { valid: true; value: number } | { valid: false; error: string } => {
     const { min, max } = bounds[key];
@@ -108,9 +121,14 @@ export default function Options({ item }: { item: Item }) {
     if (parsed <= 0) {
       return { valid: false, error: `Must be greater than 0 (${formatBound(key, min)}–${formatBound(key, max)}).` };
     }
+    const effectiveSea = activeBaseline.seaRatePerKg ?? recordedBaseline.seaRatePerKg;
+    const effectiveAir = activeBaseline.airRatePerKg ?? recordedBaseline.airRatePerKg;
     if (parsed < min) {
-      const suffix = key === "airRatePerKg" && recordedBaseline.seaRatePerKg !== null ? " (sea rate)" : "";
+      const suffix = key === "airRatePerKg" && effectiveSea !== null ? " (sea rate)" : "";
       return { valid: false, error: `Must be at least ${formatBound(key, min)}${suffix}.` };
+    }
+    if (key === "seaRatePerKg" && effectiveAir !== null && parsed > effectiveAir) {
+      return { valid: false, error: `Must be at most ${formatBound("airRatePerKg", effectiveAir)} (air rate).` };
     }
     if (parsed > max) {
       const suffix = key === "splitReadyQty" ? " (current cap)" : "";
@@ -131,10 +149,20 @@ export default function Options({ item }: { item: Item }) {
       setErrors((e) => ({ ...e, [key]: check.error }));
       return;
     }
-    setErrors((e) => ({ ...e, [key]: undefined }));
     const value = check.value;
+    setErrors((e) => ({
+      ...e,
+      [key]: undefined,
+      ...(key === "seaRatePerKg" && (drafts.airRatePerKg === undefined || Number(drafts.airRatePerKg) >= value) ? { airRatePerKg: undefined } : {}),
+      ...(key === "airRatePerKg" && (drafts.seaRatePerKg === undefined || Number(drafts.seaRatePerKg) <= value) ? { seaRatePerKg: undefined } : {}),
+    }));
     const matchesRecorded = recordedValue !== null && (integer ? value === Math.round(recordedValue) : Math.abs(value - recordedValue) < 1e-9);
-    setOverrides((o) => ({ ...o, [key]: matchesRecorded ? undefined : value }));
+    if (matchesRecorded) {
+      setOverrides((o) => ({ ...o, [key]: undefined }));
+      setDrafts((d) => ({ ...d, [key]: undefined }));
+    } else {
+      setOverrides((o) => ({ ...o, [key]: value }));
+    }
   };
 
   const blurNumberLever = (key: NumericLever, integer = false) => {
@@ -275,7 +303,7 @@ export default function Options({ item }: { item: Item }) {
               </Source>
             )}
           </div>
-          <Button look="outline" onClick={resetWhatIf}>
+          <Button look="outline" onMouseDown={(e) => e.preventDefault()} onClick={resetWhatIf}>
             Reset to recorded
           </Button>
         </div>
@@ -292,6 +320,7 @@ export default function Options({ item }: { item: Item }) {
           dateInputKey={dateInputKey}
           errors={errors}
           simulated={simulated}
+          paceBottleneck={sim?.paceBottleneck ?? null}
           today={today}
           maxSimDate={maxSimDate}
           onNumberChange={setNumberLever}
@@ -344,6 +373,7 @@ type WhatIfPanelProps = {
   dateInputKey: number;
   errors: Partial<Record<NumericLever | "materialEta", string>>;
   simulated: boolean;
+  paceBottleneck: string | null;
   today: string;
   maxSimDate: string;
   onNumberChange: (key: NumericLever, raw: string, recordedValue: number | null, integer?: boolean) => void;
@@ -364,6 +394,7 @@ function WhatIfPanel({
   dateInputKey,
   errors,
   simulated,
+  paceBottleneck,
   today,
   maxSimDate,
   onNumberChange,
@@ -375,116 +406,174 @@ function WhatIfPanel({
 }: WhatIfPanelProps) {
   const color = useStatusColor();
   const errStyle = (key: NumericLever | "materialEta") => (errors[key] ? { borderColor: color("risk") } : undefined);
+  const clamp = (val: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, val));
+  const hasDraftOrError = simulated || Object.values(errors).some(Boolean) || Object.values(drafts).some((v) => v !== undefined) || dateDraft !== null;
 
   const airValue = drafts.airRatePerKg ?? (recorded.airRatePerKg !== null ? String(recorded.airRatePerKg) : "");
-  const airSlider = overrides.airRatePerKg ?? recorded.airRatePerKg ?? bounds.airRatePerKg.min;
-  const missingFreightBase = recorded.seaRatePerKg === null || recorded.kgPerPiece === null;
-  const airHint = missingFreightBase
-    ? `${recorded.airRatePerKg !== null ? `Recorded: $${recorded.airRatePerKg.toFixed(2)}/kg · ` : ""}Enter chargeable kg and sea rate below to compute freight.`
-    : recorded.airRatePerKg !== null
-      ? `Recorded: $${recorded.airRatePerKg.toFixed(2)}/kg`
-      : "Not entered yet";
-
+  const airSlider = clamp(overrides.airRatePerKg ?? recorded.airRatePerKg ?? bounds.airRatePerKg.min, bounds.airRatePerKg);
+  const seaValue = drafts.seaRatePerKg ?? (recorded.seaRatePerKg !== null ? String(recorded.seaRatePerKg) : "");
+  const seaSlider = clamp(overrides.seaRatePerKg ?? recorded.seaRatePerKg ?? bounds.seaRatePerKg.min, bounds.seaRatePerKg);
+  const kgValue = drafts.kgPerPiece ?? (recorded.kgPerPiece !== null ? String(recorded.kgPerPiece) : "");
+  const kgSlider = clamp(overrides.kgPerPiece ?? recorded.kgPerPiece ?? bounds.kgPerPiece.min, bounds.kgPerPiece);
   const fobValue = drafts.fobPerPiece ?? (recorded.fobPerPiece !== null ? String(recorded.fobPerPiece) : "");
-  const fobSlider = overrides.fobPerPiece ?? recorded.fobPerPiece ?? bounds.fobPerPiece.min;
+  const fobSlider = clamp(overrides.fobPerPiece ?? recorded.fobPerPiece ?? bounds.fobPerPiece.min, bounds.fobPerPiece);
 
   const splitCap = active.splitCap;
   const splitDefault = recorded.confirmedSplitQty ?? recorded.splitCap;
   const splitValue = drafts.splitReadyQty ?? (recorded.canSplit ? String(splitDefault) : "");
-  const splitSlider = Math.min(bounds.splitReadyQty.max, Math.max(bounds.splitReadyQty.min, overrides.splitReadyQty ?? splitDefault));
+  const splitSlider = clamp(overrides.splitReadyQty ?? splitDefault, bounds.splitReadyQty);
 
   const etaValue = dateDraft ?? overrides.materialEta ?? recorded.materialEta ?? "";
   const effectiveEta = overrides.materialEta ?? recorded.materialEta ?? today;
   const canStepEarlier = effectiveEta > today;
   const canStepLater = effectiveEta < maxSimDate;
 
-  const sewRec = Math.max(1, Math.round(recorded.sewingDailyPace));
-  const sewValue = drafts.sewingDailyPace ?? String(sewRec);
-  const sewSlider = Math.min(bounds.sewingDailyPace.max, Math.max(bounds.sewingDailyPace.min, overrides.sewingDailyPace ?? sewRec));
+  const decimalLevers: {
+    key: "airRatePerKg" | "seaRatePerKg" | "kgPerPiece" | "fobPerPiece";
+    label: string;
+    sliderLabel: string;
+    value: string;
+    slider: number;
+    recordedValue: number | null;
+    hint: string;
+    placeholder: string;
+  }[] = [
+    {
+      key: "airRatePerKg",
+      label: "Air freight per kg ($)",
+      sliderLabel: "Air freight per kg slider",
+      value: airValue,
+      slider: airSlider,
+      recordedValue: recorded.airRatePerKg,
+      hint: recorded.airRatePerKg !== null ? `Recorded: $${recorded.airRatePerKg.toFixed(2)}/kg` : "Not entered yet",
+      placeholder: "e.g. 4.50",
+    },
+    {
+      key: "seaRatePerKg",
+      label: "Sea freight per kg ($)",
+      sliderLabel: "Sea freight per kg slider",
+      value: seaValue,
+      slider: seaSlider,
+      recordedValue: recorded.seaRatePerKg,
+      hint: recorded.seaRatePerKg !== null ? `Recorded: $${recorded.seaRatePerKg.toFixed(2)}/kg` : "Not entered yet",
+      placeholder: "e.g. 0.50",
+    },
+    {
+      key: "kgPerPiece",
+      label: "Chargeable kg per piece",
+      sliderLabel: "Chargeable kg per piece slider",
+      value: kgValue,
+      slider: kgSlider,
+      recordedValue: recorded.kgPerPiece,
+      hint: recorded.kgPerPiece !== null ? `Recorded: ${recorded.kgPerPiece.toFixed(2)} kg/pc` : "Not entered yet",
+      placeholder: "e.g. 0.80",
+    },
+    {
+      key: "fobPerPiece",
+      label: "FOB price per piece ($)",
+      sliderLabel: "FOB price per piece slider",
+      value: fobValue,
+      slider: fobSlider,
+      recordedValue: recorded.fobPerPiece,
+      hint: recorded.fobPerPiece !== null ? `Recorded: $${recorded.fobPerPiece.toFixed(2)}/pc` : "Not entered yet",
+      placeholder: "e.g. 12.00",
+    },
+  ];
 
-  const packRec = Math.max(1, Math.round(recorded.packingDailyPace));
-  const packValue = drafts.packingDailyPace ?? String(packRec);
-  const packSlider = Math.min(bounds.packingDailyPace.max, Math.max(bounds.packingDailyPace.min, overrides.packingDailyPace ?? packRec));
+  const paceLevers: {
+    key: "cuttingDailyPace" | "sewingDailyPace" | "finishingDailyPace" | "packingDailyPace";
+    label: string;
+    sliderLabel: string;
+    done: boolean;
+    recordedPace: number;
+    hint: string;
+  }[] = [
+    {
+      key: "cuttingDailyPace",
+      label: "Daily cutting pace (pcs/day)",
+      sliderLabel: "Daily cutting pace slider",
+      done: recorded.cuttingDone,
+      recordedPace: Math.max(1, Math.round(recorded.cuttingDailyPace)),
+      hint: recorded.cuttingDone ? "Cutting is already complete." : `Recorded plan: ${num(Math.max(1, Math.round(recorded.cuttingDailyPace)))} pcs/working day`,
+    },
+    {
+      key: "sewingDailyPace",
+      label: "Daily sewing pace (pcs/day)",
+      sliderLabel: "Daily sewing pace slider",
+      done: recorded.sewingDone,
+      recordedPace: Math.max(1, Math.round(recorded.sewingDailyPace)),
+      hint: recorded.sewingDone ? "Sewing is already complete." : `Recorded pace: ${num(Math.max(1, Math.round(recorded.sewingDailyPace)))} pcs/working day`,
+    },
+    {
+      key: "finishingDailyPace",
+      label: "Daily finishing pace (pcs/day)",
+      sliderLabel: "Daily finishing pace slider",
+      done: recorded.finishingDone,
+      recordedPace: Math.max(1, Math.round(recorded.finishingDailyPace)),
+      hint: recorded.finishingDone ? "Finishing is already complete." : `Recorded plan: ${num(Math.max(1, Math.round(recorded.finishingDailyPace)))} pcs/working day`,
+    },
+    {
+      key: "packingDailyPace",
+      label: "Daily packing pace (pcs/day)",
+      sliderLabel: "Daily packing pace slider",
+      done: recorded.packingDone,
+      recordedPace: Math.max(1, Math.round(recorded.packingDailyPace)),
+      hint: recorded.packingDone ? "Packing is already complete." : `Recorded plan: ${num(Math.max(1, Math.round(recorded.packingDailyPace)))} pcs/working day`,
+    },
+  ];
 
   return (
     <div className="border-b hair-dark bg-coal p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-[13px] text-ivory/75">
-          Illustrative data: adjust rates, split quantity, material arrival or daily pace in memory. Nothing is saved to the records.
+          Illustrative data: adjust rates, weight, split quantity, material arrival or stage pace in memory. Nothing is saved to the records.
         </p>
-        {simulated && (
-          <button type="button" onClick={onReset} className="mono !text-[10.5px] text-amber underline-offset-4 hover:underline">
+        {hasDraftOrError && (
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onReset} className="mono !text-[10.5px] text-amber underline-offset-4 hover:underline">
             Reset to recorded
           </button>
         )}
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <Field label="Air freight per kg ($)" hint={airHint} error={errors.airRatePerKg}>
-          {(id) => (
-            <div className="space-y-1.5">
-              <input
-                id={id}
-                type="number"
-                step="any"
-                min={bounds.airRatePerKg.min}
-                max={bounds.airRatePerKg.max}
-                aria-invalid={!!errors.airRatePerKg}
-                style={errStyle("airRatePerKg")}
-                className={inputClass}
-                value={airValue}
-                placeholder="e.g. 4.50"
-                onChange={(e) => onNumberChange("airRatePerKg", e.target.value, recorded.airRatePerKg, false)}
-                onBlur={() => onNumberBlur("airRatePerKg", false)}
-              />
-              <input
-                type="range"
-                aria-label="Air freight per kg slider"
-                min={bounds.airRatePerKg.min}
-                max={bounds.airRatePerKg.max}
-                step="0.01"
-                value={Math.min(bounds.airRatePerKg.max, Math.max(bounds.airRatePerKg.min, airSlider))}
-                onChange={(e) => onNumberChange("airRatePerKg", e.target.value, recorded.airRatePerKg, false)}
-                className="w-full accent-amber"
-              />
-            </div>
-          )}
-        </Field>
+      {active.missingFreightInputs.length > 0 && (
+        <p className="mt-3 border-l-2 pl-3 text-[12.5px] text-ivory/80" style={{ borderColor: color("warn") }}>
+          Missing for air/split freight cost: {active.missingFreightInputs.join(", ")}.
+        </p>
+      )}
 
-        <Field
-          label="FOB price per piece ($)"
-          hint={recorded.fobPerPiece !== null ? `Recorded: $${recorded.fobPerPiece.toFixed(2)}/pc` : "Not entered yet"}
-          error={errors.fobPerPiece}
-        >
-          {(id) => (
-            <div className="space-y-1.5">
-              <input
-                id={id}
-                type="number"
-                step="any"
-                min={bounds.fobPerPiece.min}
-                max={bounds.fobPerPiece.max}
-                aria-invalid={!!errors.fobPerPiece}
-                style={errStyle("fobPerPiece")}
-                className={inputClass}
-                value={fobValue}
-                placeholder="e.g. 12.00"
-                onChange={(e) => onNumberChange("fobPerPiece", e.target.value, recorded.fobPerPiece, false)}
-                onBlur={() => onNumberBlur("fobPerPiece", false)}
-              />
-              <input
-                type="range"
-                aria-label="FOB price per piece slider"
-                min={bounds.fobPerPiece.min}
-                max={bounds.fobPerPiece.max}
-                step="0.01"
-                value={Math.min(bounds.fobPerPiece.max, Math.max(bounds.fobPerPiece.min, fobSlider))}
-                onChange={(e) => onNumberChange("fobPerPiece", e.target.value, recorded.fobPerPiece, false)}
-                className="w-full accent-amber"
-              />
-            </div>
-          )}
-        </Field>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {decimalLevers.map((lever) => (
+          <Field key={lever.key} label={lever.label} hint={lever.hint} error={errors[lever.key]}>
+            {(id) => (
+              <div className="space-y-1.5">
+                <input
+                  id={id}
+                  type="number"
+                  step="any"
+                  min={bounds[lever.key].min}
+                  max={bounds[lever.key].max}
+                  aria-invalid={!!errors[lever.key]}
+                  style={errStyle(lever.key)}
+                  className={inputClass}
+                  value={lever.value}
+                  placeholder={lever.placeholder}
+                  onChange={(e) => onNumberChange(lever.key, e.target.value, lever.recordedValue, false)}
+                  onBlur={() => onNumberBlur(lever.key, false)}
+                />
+                <input
+                  type="range"
+                  aria-label={lever.sliderLabel}
+                  min={bounds[lever.key].min}
+                  max={bounds[lever.key].max}
+                  step="0.01"
+                  value={lever.slider}
+                  onChange={(e) => onNumberChange(lever.key, e.target.value, lever.recordedValue, false)}
+                  className="w-full accent-amber"
+                />
+              </div>
+            )}
+          </Field>
+        ))}
 
         <Field
           label="Split ready pieces"
@@ -577,78 +666,53 @@ function WhatIfPanel({
             </div>
           )}
         </Field>
+      </div>
 
-        <Field
-          label="Daily sewing pace (pcs/day)"
-          hint={recorded.sewingDone ? "Sewing is already complete." : `Recorded pace: ${num(sewRec)} pcs/working day`}
-          error={errors.sewingDailyPace}
-        >
-          {(id) => (
-            <div className="space-y-1.5">
-              <input
-                id={id}
-                type="number"
-                step="1"
-                min={bounds.sewingDailyPace.min}
-                max={bounds.sewingDailyPace.max}
-                disabled={recorded.sewingDone}
-                aria-invalid={!!errors.sewingDailyPace}
-                style={errStyle("sewingDailyPace")}
-                className={inputClass}
-                value={sewValue}
-                onChange={(e) => onNumberChange("sewingDailyPace", e.target.value, sewRec, true)}
-                onBlur={() => onNumberBlur("sewingDailyPace", true)}
-              />
-              <input
-                type="range"
-                aria-label="Daily sewing pace slider"
-                min={bounds.sewingDailyPace.min}
-                max={bounds.sewingDailyPace.max}
-                step="1"
-                disabled={recorded.sewingDone}
-                value={sewSlider}
-                onChange={(e) => onNumberChange("sewingDailyPace", e.target.value, sewRec, true)}
-                className="w-full accent-amber disabled:opacity-40"
-              />
-            </div>
-          )}
-        </Field>
-
-        <Field
-          label="Daily packing pace (pcs/day)"
-          hint={recorded.packingDone ? "Packing is already complete." : `Recorded plan: ${num(packRec)} pcs/working day`}
-          error={errors.packingDailyPace}
-        >
-          {(id) => (
-            <div className="space-y-1.5">
-              <input
-                id={id}
-                type="number"
-                step="1"
-                min={bounds.packingDailyPace.min}
-                max={bounds.packingDailyPace.max}
-                disabled={recorded.packingDone}
-                aria-invalid={!!errors.packingDailyPace}
-                style={errStyle("packingDailyPace")}
-                className={inputClass}
-                value={packValue}
-                onChange={(e) => onNumberChange("packingDailyPace", e.target.value, packRec, true)}
-                onBlur={() => onNumberBlur("packingDailyPace", true)}
-              />
-              <input
-                type="range"
-                aria-label="Daily packing pace slider"
-                min={bounds.packingDailyPace.min}
-                max={bounds.packingDailyPace.max}
-                step="1"
-                disabled={recorded.packingDone}
-                value={packSlider}
-                onChange={(e) => onNumberChange("packingDailyPace", e.target.value, packRec, true)}
-                className="w-full accent-amber disabled:opacity-40"
-              />
-            </div>
-          )}
-        </Field>
+      <div className="mt-4 border-t hair-dark pt-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {paceLevers.map((lever) => {
+            const val = drafts[lever.key] ?? String(lever.recordedPace);
+            const sliderVal = clamp(overrides[lever.key] ?? lever.recordedPace, bounds[lever.key]);
+            return (
+              <Field key={lever.key} label={lever.label} hint={lever.hint} error={errors[lever.key]}>
+                {(id) => (
+                  <div className="space-y-1.5">
+                    <input
+                      id={id}
+                      type="number"
+                      step="1"
+                      min={bounds[lever.key].min}
+                      max={bounds[lever.key].max}
+                      disabled={lever.done}
+                      aria-invalid={!!errors[lever.key]}
+                      style={errStyle(lever.key)}
+                      className={inputClass}
+                      value={val}
+                      onChange={(e) => onNumberChange(lever.key, e.target.value, lever.recordedPace, true)}
+                      onBlur={() => onNumberBlur(lever.key, true)}
+                    />
+                    <input
+                      type="range"
+                      aria-label={lever.sliderLabel}
+                      min={bounds[lever.key].min}
+                      max={bounds[lever.key].max}
+                      step="1"
+                      disabled={lever.done}
+                      value={sliderVal}
+                      onChange={(e) => onNumberChange(lever.key, e.target.value, lever.recordedPace, true)}
+                      className="w-full accent-amber disabled:opacity-40"
+                    />
+                  </div>
+                )}
+              </Field>
+            );
+          })}
+        </div>
+        {paceBottleneck && (
+          <p role="note" className="mt-3 border-l-2 pl-3 text-[12.5px] text-ivory/85" style={{ borderColor: color("warn") }}>
+            {paceBottleneck}
+          </p>
+        )}
       </div>
     </div>
   );

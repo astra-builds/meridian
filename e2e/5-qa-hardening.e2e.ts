@@ -178,6 +178,10 @@ test("What-If simulator previews levers in memory, blocks approvals, survives re
   }
   await page.setViewportSize({ width: 1280, height: 800 });
 
+  /* Check PO-2048 sewing slider matches recorded 2640 number input exactly. */
+  await expect(options.getByLabel("Daily sewing pace (pcs/day)", { exact: true })).toHaveValue("2640");
+  await expect(options.getByLabel("Daily sewing pace slider")).toHaveValue("2640");
+
   /* Test Split ready pieces slider & −1 working day stepper button, then recover (!needed) via arrival date. */
   await options.getByLabel("Split ready pieces slider").fill("10000");
   await expect(options.getByLabel("Split ready pieces", { exact: true })).toHaveValue("10000");
@@ -195,13 +199,64 @@ test("What-If simulator previews levers in memory, blocks approvals, survives re
   await expect(split).toContainText("+$8,000");
   await expect(split.getByRole("button", { name: "Approve: propose to buyer" })).toBeEnabled();
 
-  /* Merchandiser sees "Reset to recorded to suggest" (disabled) when simulating. */
+  /* Merchandiser sees "Reset to recorded to suggest" (disabled) when simulating, and "Suggest to the manager" enabled after reset. */
   await lookAs(page, "Merchandiser");
   await page.goto("/app/order/PO-2048");
+  const air = options.getByRole("article").filter({ has: page.getByRole("heading", { name: "Air everything" }) });
+  await expect(air.getByRole("button", { name: "Suggest to the manager" })).toBeEnabled();
+  await expect(split.getByRole("button", { name: "Suggest to the manager" })).toBeEnabled();
   await options.getByRole("button", { name: "Try what-if" }).click();
   await options.getByLabel("FOB price per piece ($)", { exact: true }).fill("24");
+  await expect(air.getByRole("button", { name: "Reset to recorded to suggest" })).toBeDisabled();
   await expect(split.getByRole("button", { name: "Reset to recorded to suggest" })).toBeDisabled();
   await options.getByRole("status").getByRole("button", { name: "Reset to recorded" }).click();
+  await expect(air.getByRole("button", { name: "Suggest to the manager" })).toBeEnabled();
+  await expect(split.getByRole("button", { name: "Suggest to the manager" })).toBeEnabled();
+
+  /* Newly created zero-figure order (PO-2055 shape): sewing+packing 300 shows bottleneck; raising cutting+finishing moves finish; air+kg+sea computes +$3,840. */
+  expect(
+    (
+      await cmd("nadia", {
+        type: "order_create",
+        order: {
+          poNumber: "PO-2055",
+          buyerId: "northgate",
+          merchandiserId: "nadia",
+          factoryId: "ctg2",
+          style: "t-notch",
+          qty: 1200,
+          exFactoryDate: "2026-12-26",
+          colours: [],
+          materials: [],
+          stages: [
+            { stage: "cutting", start: "2026-12-09", daily: 150 },
+            { stage: "sewing", start: "2026-12-13", daily: 150 },
+            { stage: "finishing", start: "2026-12-15", daily: 150 },
+            { stage: "packing", start: "2026-12-17", daily: 150 },
+          ],
+          shipment: { route: "CGP → HAM", vessel: "To be named", cutoff: "2026-12-28", etd: "2026-12-31", mode: "sea", rest: null, next: null },
+        },
+      })
+    ).status(),
+  ).toBe(200);
+  await page.goto("/app/order/PO-2055");
+  const opts2055 = page.getByRole("region", { name: "Options" });
+  await opts2055.getByRole("button", { name: "Try what-if" }).click();
+  await expect(opts2055).toContainText("Missing for air/split freight cost: chargeable kg per piece, air freight rate, sea freight rate.");
+  await opts2055.getByLabel("Daily sewing pace (pcs/day)", { exact: true }).fill("300");
+  await opts2055.getByLabel("Daily packing pace (pcs/day)", { exact: true }).fill("300");
+  await expect(opts2055).toContainText("Cutting (150/day) and finishing (150/day) are the bottleneck");
+  await expect(opts2055.getByRole("status")).toContainText("Sat 2 Jan");
+  await opts2055.getByLabel("Air freight per kg ($)", { exact: true }).fill("4.50");
+  await expect(opts2055).toContainText("Missing for air/split freight cost: chargeable kg per piece, sea freight rate.");
+  await opts2055.getByLabel("Chargeable kg per piece", { exact: true }).fill("0.8");
+  await opts2055.getByLabel("Sea freight per kg ($)", { exact: true }).fill("0.50");
+  const air2055 = opts2055.getByRole("article").filter({ has: page.getByRole("heading", { name: "Air everything" }) });
+  await expect(air2055).toContainText("+$3,840");
+  await opts2055.getByLabel("Daily cutting pace (pcs/day)", { exact: true }).fill("300");
+  await opts2055.getByLabel("Daily finishing pace (pcs/day)", { exact: true }).fill("300");
+  await expect(opts2055.getByRole("status")).toContainText("Mon 28 Dec");
+  await expect(opts2055).toContainText("No decision would be needed");
 
   /* On an order without colours (PO-2051), Split & material arrival are disabled and slowing pace opens simulated options. */
   await page.goto("/app/order/PO-2051");
