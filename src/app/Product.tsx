@@ -20,11 +20,18 @@ import OrderFormPage from "./OrderFormPage";
 import OrderPage from "./OrderPage";
 import Setup from "./Setup";
 import Today from "./Today";
+import VoiceDrawer from "./VoiceDrawer";
 import { calendarOf } from "../../server/domain/calendar.js";
 import { dhakaNow } from "../../server/domain/clock.js";
 import { WorldContext, assessAll, type World } from "./world";
 
 type ViewId = "today" | "orders" | "materials" | "floor" | "analytics" | "setup" | "account";
+const MIC_ICON = (
+  <>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
+  </>
+);
 const NAV: { id: ViewId; label: string; path: string; icon: ReactNode }[] = [
   { id: "today", label: "Today", path: "/app", icon: <path d="M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z" /> },
   { id: "orders", label: "Orders", path: "/app/order", icon: <path d="M4 5h16M4 10h16M4 15h10M4 20h6" /> },
@@ -58,6 +65,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
   const [role, setRole] = useState<RoleId>(session.persona.role);
   const [theme, setTheme] = useState<CCMode>(() => (read("mcc-theme", "dark") === "light" ? "light" : "dark"));
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const timer = useRef(0);
   /* Each screen opens at its top. */
   const main = useRef<HTMLElement>(null);
@@ -226,6 +234,18 @@ export default function Product({ session, changed, onExit }: { session: Extract
                 </button>
               ))}
             </nav>
+            <div className="mt-3 border-t hair-dark pt-3">
+              <button
+                type="button"
+                onClick={() => setVoiceOpen((v) => !v)}
+                aria-expanded={voiceOpen}
+                className={`relative flex w-full items-center gap-3 px-5 py-3 text-left text-[14px] transition-colors ${voiceOpen ? "bg-amber/15 text-amber" : "text-ivory/80 hover:bg-ivory/[0.06] hover:text-ivory"}`}
+              >
+                <Icon>{MIC_ICON}</Icon>
+                <span>Voice</span>
+                <span aria-hidden className={`ml-auto h-1.5 w-1.5 rounded-full ${data?.ai.mode === "off" ? "bg-ivory/25" : "bg-amber"}`} />
+              </button>
+            </div>
             <div className="mono mt-auto border-t hair-dark p-5 !text-[11px] leading-relaxed text-ivory/55">
               {data?.own ? (
                 <p className="text-ivory/70">Your own data</p>
@@ -278,6 +298,15 @@ export default function Product({ session, changed, onExit }: { session: Extract
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setVoiceOpen((v) => !v)}
+                  aria-expanded={voiceOpen}
+                  className={`mono inline-flex items-center gap-2 border px-3 py-2.5 !text-[11px] transition-colors ${voiceOpen ? "border-amber bg-amber/15 text-amber" : "hair-dark text-ivory/80 hover:border-amber hover:text-amber"}`}
+                >
+                  <Icon size={14}>{MIC_ICON}</Icon>
+                  <span>Voice</span>
+                </button>
                 {session.viewAs && <div className="mono flex border hair-dark" role="group" aria-label="View as">
                   {(Object.keys(ROLES) as RoleId[]).map((id) => (
                     <button key={id} type="button" disabled={people.length > 0 && !inRole(id)} title={people.length > 0 && !inRole(id) ? "Nobody has this role yet" : undefined} onClick={() => switchTo(id)} aria-pressed={role === id} className={`px-3 py-2.5 !text-[11px] transition-colors disabled:opacity-35 ${role === id ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
@@ -343,6 +372,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
                     </Routes>
                     </ErrorBoundary>
                   </motion.div>
+                  <VoiceDrawer key={`${session.persona.id}:${who}`} open={voiceOpen} aiMode={data!.ai.mode} onEnableAi={manager ? () => setAiMode("live") : undefined} onClose={() => setVoiceOpen(false)} />
                 </WorldContext.Provider>
               ) : (
                 <div role="status" className="border hair-dark bg-coal p-6 text-[14px] text-ivory/70">
