@@ -135,6 +135,23 @@ export const OPTIONS: Option[] = [
   { id: "overtime", t: "Recover with overtime", cost: "Not possible", effect: `The missing fabric arrives too late for the ${PO.cutoff} cut-off.`, possible: false },
 ];
 
+/* Whose days the six are, worked out by running the projection without each
+   delay. data.test.ts checks these and the figures below against the product. */
+export const WHOSE = { buyer: 5, floor: 0, other: 1, without: day(27) } as const;
+
+/* Can we take it? 60,000 pieces at Dhaka · Unit 3, one line sewing 1,000 a day
+   from 2 January: sewing load by week, as a percentage of normal hours. */
+export type Check = { date: string; verdict: string; status: Status; note: string; weeks: { start: string; before: number; after: number }[] };
+export const CHECK_QTY = 60000;
+export const CHECKS: Check[] = [
+  { date: day(11, 1, 2027), verdict: "Not within legal hours", status: "risk", note: "Even a 10-hour day, the legal limit, does not fit it.", weeks: [{ start: "2 Jan", before: 27, after: 152 }] },
+  { date: day(13, 1, 2027), verdict: "Only with overtime", status: "warn", note: "It fits, with legal overtime in the first week.", weeks: [{ start: "2 Jan", before: 27, after: 118 }, { start: "9 Jan", before: 17, after: 50 }] },
+  { date: day(20, 1, 2027), verdict: "Yes, in normal hours", status: "ok", note: "The same order, a week later, with no overtime.", weeks: [{ start: "2 Jan", before: 27, after: 76 }, { start: "9 Jan", before: 17, after: 73 }, { start: "16 Jan", before: 7, after: 26 }] },
+];
+
+/* What late orders cost: six months of the sample's shipped orders, in dollars. */
+export const LATE = { shipped: 59, rescued: 10, total: 153440, factory: 66960, agreed: 38420, refused: 24300, neverRaised: 23760, wages: 1128 } as const;
+
 /* ---------------------------- Floor and supply ---------------------------- */
 /* Dhaka · Unit 3, the factory in the story: output against plan as the floor reports it. */
 export const LINES = [

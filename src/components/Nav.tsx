@@ -5,11 +5,12 @@ export const CHAPTERS = [
   { id: "fragmentation", n: "01", label: "Fragmentation" },
   { id: "connection", n: "02", label: "Connection" },
   { id: "picture", n: "03", label: "Operational picture" },
-  { id: "risk", n: "04", label: "Risk" },
-  { id: "language", n: "05", label: "Communication" },
+  { id: "risk", n: "04", label: "Whose delay" },
+  { id: "language", n: "05", label: "Records" },
   { id: "intelligence", n: "06", label: "Intelligence" },
   { id: "people", n: "07", label: "People" },
   { id: "loop", n: "08", label: "Action" },
+  { id: "ledger", n: "09", label: "The next order" },
 ];
 
 export function Mark({ className = "", size = 22 }: { className?: string; size?: number }) {
@@ -76,6 +77,8 @@ export default function Nav({ onEnter }: { onEnter: (x: number, y: number) => vo
 
   return (
     <>
+      {/* softens what scrolls under the header, whatever its colour */}
+      <div aria-hidden className={`pointer-events-none fixed inset-x-0 top-0 z-[75] h-20 backdrop-blur-[14px] transition-opacity duration-500 [mask-image:linear-gradient(black_55%,transparent)] ${shown ? "opacity-100" : "opacity-0"}`} />
       <header className={`fixed inset-x-0 top-0 z-[80] flex items-center justify-between px-5 py-4 transition-colors duration-500 md:px-8 ${fg}`}>
         <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="flex items-center gap-2.5" aria-label="Meridian, back to top">
           <Mark />
@@ -95,7 +98,7 @@ export default function Nav({ onEnter }: { onEnter: (x: number, y: number) => vo
           }`}
         >
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber pulse-dot" />
-          Enter Command Center
+          Open Meridian
         </motion.button>
       </header>
 

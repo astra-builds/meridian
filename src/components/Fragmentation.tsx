@@ -36,10 +36,10 @@ const FRAGS: Frag[] = [
     body: (
       <Rows
         rows={[
-          ["PO-2048", "50,000"],
+          ["PO-2048", "18,000"],
           ["PO-2051", "32,400"],
           ["PO-2057", "18,000"],
-          ["PO-2060", "64,800"],
+          ["PO-2060", "36,000"],
         ]}
       />
     ),
@@ -71,8 +71,8 @@ const FRAGS: Frag[] = [
     rot: 1,
     body: (
       <div className="space-y-1.5 text-[11px] leading-snug text-ink/80">
-        <div className="w-fit max-w-[90%] bg-ink/[0.07] px-2 py-1">Sir remaining fabric Thursday</div>
-        <div className="ml-auto w-fit max-w-[90%] bg-amber/25 px-2 py-1">Which Thursday?</div>
+        <div className="w-fit max-w-[90%] bg-ink/[0.07] px-2 py-1">Sir remaining fabric Monday</div>
+        <div className="ml-auto w-fit max-w-[90%] bg-amber/25 px-2 py-1">Which Monday?</div>
       </div>
     ),
   },
@@ -147,9 +147,9 @@ const FRAGS: Frag[] = [
     body: (
       <Rows
         rows={[
-          ["ETD", "24 DEC"],
+          ["ETD", "31 DEC"],
           ["Vessel", "TBC", "text-amber"],
-          ["Cargo cut-off", "22 DEC"],
+          ["Cargo cut-off", "29 DEC"],
         ]}
       />
     ),
@@ -284,9 +284,9 @@ export default function Fragmentation() {
             </AnimatePresence>
           </div>
           <motion.div style={{ opacity: counterOpacity }} className="mono absolute -top-6 right-0 text-right text-ink/60 md:top-auto md:bottom-1">
-            “Will PO-2048 ship on time?”
+            “Will PO-2048 ship on time? Whose delay is it?”
             <br />
-            <span className="text-ink">8 places · 4 people · 3 hours</span>
+            <span className="text-ink">{FRAGS.length} places to look</span>
           </motion.div>
         </div>
       </div>
