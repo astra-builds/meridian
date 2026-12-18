@@ -141,6 +141,11 @@ Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec
 
 **5. Waiting on others.** Washing hand-over (pieces sent, returned, rewashed) after talking to a washing head. Reading a delivery slip: the operator photographs the challan, AI fills quantity and number, code converts Bangla digits, refuses another unit and warns above the outstanding quantity, and the operator checks beside the photo. Photos are not stored. Since 17 Dec the model is `gemini-3.5-flash-lite` (free tier): it had the figure right on three made-up printed slips, two in Bangla digits, where the free Nemotron read ১,২৫০ as 5,200. Handwriting and real slips are untested. It is cut if any real slip gives a confidently wrong quantity, or fewer than 4 of 5 are right.
 
+**6. Interactive What-If Simulator on Options (17 Dec).** Manual, zero-AI, zero-write sensitivity preview on the Order screen's Options panel (`src/app/Options.tsx`, hidden from Operator via `see_money`).
+- Pure in-memory simulation (`server/domain/whatif.ts`) overrides `rows` for the selected order and recomputes `assess()` and `buildOptions()` without touching the database across five levers: air freight rate (`$/kg`), FOB price (`$/piece`), split ready pieces (bounded by fabric-in-hand and packing capacity), missing material arrival date, and daily sewing/packing pace.
+- Mounted above the "no decision needed" branch so simulating recovery (or simulating a delay on an on-track order) keeps the controls and **Reset to recorded** visible.
+- Guardrails: prominent **Simulated · Illustrative what-if — nothing saved** banner (Invariant 10), Approve/Suggest and AI trade-off explanations disabled while any override is active (Invariant 15), and one-click reset to recorded records.
+
 **Cut in this order:** slip reader, washing, the lines and suppliers cards, order check. Never step 1 or the existing demo. If factories turn out never to challenge a buyer, keep the causes as a better "why" and drop the cost request.
 
 **SDG.** Target 9.4, resource-use efficiency in industry. The measure is kg of goods not flown, against flying everything. Not indicator 9.4.1, which counts fuel burnt by manufacturing.
@@ -213,7 +218,7 @@ Each task has zod-checked input and output, a cache key, a timeout (15 s, 40 s f
 
 Ideas go here instead of into the code.
 
-- A what-if in plain words that only fills the options calculator's inputs.
+- A what-if in plain words (natural-language input) that fills the manual What-If Simulator's levers.
 
 ## Glossary
 
