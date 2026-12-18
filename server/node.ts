@@ -12,7 +12,7 @@ import { createApp } from "./index.js";
    file also holds the remote database, which local runs must not touch. */
 if (existsSync(".env.local")) {
   for (const [key, value] of Object.entries(parseEnv(readFileSync(".env.local", "utf8")))) {
-    if (/^(LLM_|AI_MODE$|AI_DAILY_LIMIT$)/.test(key) && value) process.env[key] ??= value;
+    if (/^(LLM_|AI_MODE$|AI_DAILY_LIMIT$|VOICE_|WHISPER_|TTS_|PIPER_|GEMINI_|GOOGLE_API_KEY$|MERIDIAN_API_URL$)/.test(key) && value) process.env[key] ??= value;
   }
 }
 
@@ -22,6 +22,28 @@ root.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   c.header("X-Frame-Options", "DENY");
   c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+});
+const voiceOrigin = `http://127.0.0.1:${process.env.VOICE_PORT ?? 7860}`;
+root.get("/voice/health", async (c) => {
+  try {
+    const res = await fetch(`${voiceOrigin}/voice/health`, { signal: AbortSignal.timeout(2000) });
+    return new Response(res.body, { status: res.status, headers: { "Content-Type": res.headers.get("content-type") ?? "application/json" } });
+  } catch {
+    return c.json({ ok: false, error: "Voice service is not running." }, 503);
+  }
+});
+root.post("/voice/connect", async (c) => {
+  try {
+    const res = await fetch(`${voiceOrigin}/voice/connect`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: await c.req.arrayBuffer(),
+      signal: AbortSignal.timeout(5000),
+    });
+    return new Response(res.body, { status: res.status, headers: { "Content-Type": res.headers.get("content-type") ?? "application/json" } });
+  } catch {
+    return c.json({ error: "Voice service is not running." }, 503);
+  }
 });
 root.route("/", createApp(await setupDb(), { openSetup: isLocal() }));
 if (process.env.NODE_ENV === "production") {

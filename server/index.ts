@@ -21,6 +21,7 @@ import { listOrders, orderDetail } from "./modules/orders.js";
 import { restoreBackup, takeBackup } from "./modules/backup.js";
 import { loadRows, readSettings as read, saveChange, type Reach } from "./modules/repo.js";
 import { scopeRows } from "./modules/scope.js";
+import { previewVoiceCommand, voiceSummary } from "./modules/voice.js";
 
 /** The least a command has to read to be judged. */
 function reachOf(command: Command): Reach {
@@ -53,8 +54,13 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
   addAuth(app, db, { now, openSetup, identify });
 
   /* Replacing records, backups and the AI switch belong to the manager who is
-     signed in, whoever they are looking through. */
-  for (const path of ["/demo/*", "/backup", "/restore"]) app.use(path, async (c, next) => (c.var.account.role === "manager" ? next() : c.json({ error: "Only the manager can do this." }, 403)));
+     signed in, whoever they are looking through. Voice sessions stay read-only. */
+  for (const path of ["/demo/*", "/backup", "/restore"]) {
+    app.use(path, async (c, next) => {
+      if (c.var.voice) return c.json({ error: "Voice sessions are read-only for administration." }, 403);
+      return c.var.account.role === "manager" ? next() : c.json({ error: "Only the manager can do this." }, 403);
+    });
+  }
   app.post("/demo/reset", async (c) => {
     if ((await readSettings()).own && !(await body(c.req.raw, ConfirmBody)).success) return c.json({ error: "This would delete your own records. Confirm it in Setup." }, 409);
     await seedDb(db, c.var.account.id);
@@ -94,6 +100,7 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
   });
 
   app.post("/commands", async (c) => {
+    if (c.var.voice) return c.json({ error: "Save this change by clicking Confirm on screen." }, 403);
     const parsed = await body(c.req.raw, Command);
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "That request is not valid." }, 400);
     /* The clock is read first: if anyone saves while we check, our save is refused. */
@@ -189,6 +196,25 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
     const { title } = (decision.effect as DecisionEffect).inputs;
     const buyer = rows.buyers.find((b) => b.id === order.buyerId)!.name;
     return c.json(await draftOpening(ai, { buyer, style: order.style, kind: decision.body === "to_propose" ? "request" : "notice", plan: title }));
+  });
+
+  app.get("/voice/summary", async (c) => {
+    const settings = await readSettings();
+    const rows = await loadRows(db, { today: settings.today });
+    return c.json(voiceSummary(rows, c.var.persona, settings.today, settings.own, settings.aiMode));
+  });
+
+  app.post("/voice/preview", async (c) => {
+    const parsed = await body(c.req.raw, Command);
+    if (!parsed.success) return c.json({ ok: false, status: 400, error: parsed.error.issues[0]?.message ?? "That request is not valid." }, 400);
+    const settings = await readSettings();
+    const preview = previewVoiceCommand(await loadRows(db, reachOf(parsed.data)), c.var.persona, parsed.data, {
+      today: settings.today,
+      at: settings.at,
+      newId: () => "preview",
+      accountId: c.var.account.id,
+    });
+    return preview.ok ? c.json(preview) : c.json(preview, preview.status as 400 | 403 | 404 | 409);
   });
 
   return app;

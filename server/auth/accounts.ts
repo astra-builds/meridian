@@ -50,6 +50,7 @@ export const temporaryPassword = () => Array.from({ length: 3 }, () => Array.fro
 
 /* ---------- sessions ---------- */
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
+export const sessionDigest = digest;
 
 export async function startSession(db: Db, personaId: string, now: number) {
   const token = randomBytes(32).toString("base64url");
@@ -59,16 +60,16 @@ export async function startSession(db: Db, personaId: string, now: number) {
 export const endSession = (db: Db, token: string) => db.delete(sessions).where(eq(sessions.tokenHash, digest(token)));
 
 export type SignedIn = { persona: Persona; username: string; mustChange: boolean };
-export async function sessionOf(db: Db, token: string | undefined, now: number): Promise<SignedIn | null> {
-  if (!token) return null;
+export async function sessionByHash(db: Db, tokenHash: string, now: number): Promise<SignedIn | null> {
   const [row] = await db
     .select({ persona: personas, username: accounts.username, mustChange: accounts.mustChange })
     .from(sessions)
     .innerJoin(accounts, eq(accounts.personaId, sessions.personaId))
     .innerJoin(personas, eq(personas.id, sessions.personaId))
-    .where(and(eq(sessions.tokenHash, digest(token)), gt(sessions.expiresAt, now), eq(accounts.disabled, false)));
+    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now), eq(accounts.disabled, false)));
   return row ?? null;
 }
+export const sessionOf = (db: Db, token: string | undefined, now: number) => (token ? sessionByHash(db, digest(token), now) : Promise.resolve(null));
 
 /* ---------- signing in ---------- */
 export type SignIn = { ok: true; token: string } | { ok: false; status: 401 | 429; error: string };
