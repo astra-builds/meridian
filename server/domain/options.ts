@@ -63,8 +63,8 @@ export function inputsOf(rows: Rows, order: Order) {
 
 /** The most that can leave on the booked vessel: packed so far plus what packing can add. */
 export function packableByCutoff(rows: Rows, order: Order, health: Health, today: string) {
-  const packed = health.stages.find((x) => x.stage === "packing")!.good;
-  const daily = rows.orderStages.find((x) => x.orderId === order.id && x.stage === "packing")!.dailyPlan;
+  const packed = health.stages.find((x) => x.stage === "packing")?.good ?? 0;
+  const daily = health.input.rates.packing || (rows.orderStages.find((x) => x.orderId === order.id && x.stage === "packing")?.dailyPlan ?? 0);
   const cutoff = rows.shipments.find((x) => x.orderId === order.id)?.bookingCutoff ?? order.shipCutoff;
   return Math.min(order.qty, packed + (today > cutoff ? 0 : calendarOf(rows).workingDaysThrough(today, cutoff) * daily));
 }
