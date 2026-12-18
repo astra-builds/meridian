@@ -248,10 +248,10 @@ export default function Product({ session, changed, onExit }: { session: Extract
               {data && manager && <AiToggle ai={data.ai} onChange={setAiMode} />}
               <p className="mt-3 truncate text-ivory/70">{session.persona.name}</p>
               <div className="flex gap-3">
-                <button type="button" onClick={() => navigate("/app/account")} className="text-ivory/60 underline-offset-4 hover:text-ivory hover:underline">
+                <button type="button" onClick={() => navigate("/app/account")} className="whitespace-nowrap text-ivory/60 underline-offset-4 hover:text-ivory hover:underline">
                   Password
                 </button>
-                <button type="button" onClick={signOut} className="text-ivory/60 underline-offset-4 hover:text-ivory hover:underline">
+                <button type="button" onClick={signOut} className="whitespace-nowrap text-ivory/60 underline-offset-4 hover:text-ivory hover:underline">
                   Sign out
                 </button>
               </div>
@@ -264,7 +264,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
           <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
             <header className="flex flex-wrap items-center justify-between gap-3 border-b hair-dark px-4 py-3 md:px-6">
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2 lg:hidden">
+                <div className="flex flex-wrap items-center gap-2 lg:hidden">
                   <Mark size={18} />
                 </div>
                 <div>
@@ -295,7 +295,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
                     ))}
                   </select>
                 )}
-                <div className="flex items-center gap-2 lg:hidden">
+                <div className="flex flex-wrap items-center gap-2 lg:hidden">
                   <ThemeToggle theme={theme} onChange={setTheme} />
                   {data && !data.own && manager && (
                     <button type="button" onClick={restart} className="mono border hair-dark px-3 py-2.5 !text-[11px] text-ivory/70 hover:bg-ivory hover:text-ink">
