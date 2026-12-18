@@ -181,15 +181,21 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
   }
 
   const severity: Severity = closed ? "on_track" : missesVessel ? "at_risk" : risks.length ? "watch" : "on_track";
+  const others = STAGE_KEYS.filter((k) => k !== "sewing");
+  const simulated = others.filter((k) => rateOverrides?.[k] !== undefined);
+  const planned = others.filter((k) => rateOverrides?.[k] === undefined);
+  const sentence = (stages: StageKey[]) => {
+    const list = stages.length > 1 ? `${stages.slice(0, -1).join(", ")} and ${stages.at(-1)}` : stages[0];
+    return `${list[0].toUpperCase()}${list.slice(1)} ${stages.length === 1 ? "runs" : "run"}`;
+  };
   const assumptions = [
     rateOverrides?.sewing !== undefined
       ? `Sewing runs at simulated ${num(Math.round(rates.sewing))} a day.`
       : recent("sewing").length
         ? `Sewing keeps its last three days' average, ${num(Math.round(rates.sewing))} a day.`
         : `Sewing runs at its planned ${num(rates.sewing)} a day.`,
-    rateOverrides?.packing !== undefined
-      ? `Packing runs at simulated ${num(Math.round(rates.packing))} a day; cutting and finishing run at their planned daily rates.`
-      : "Cutting, finishing and packing run at their planned daily rates.",
+    ...(simulated.length ? [`Simulated pace: ${simulated.map((k) => `${k} ${num(Math.round(rates[k]))}`).join(", ")} a day.`] : []),
+    ...(planned.length ? [`${sentence(planned)} at ${planned.length === 1 ? "its planned daily rate" : "their planned daily rates"}.`] : []),
     ...(STAGE_KEYS.some((k) => starts[k] > today) ? ["A stage that has not begun starts on its planned date."] : []),
     ...(waiting.length && waiting.every((m) => m.coveredBy) ? [`Missing material arrives ${dayName(waiting.map((m) => m.coveredBy!).sort().at(-1)!)} and passes inspection the next working day.`] : []),
     daysOff(rows, today, likely ?? order.shipCutoff),
