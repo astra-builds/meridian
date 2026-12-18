@@ -11,6 +11,7 @@ import Communication from "./components/Communication";
 import Intelligence from "./components/Intelligence";
 import Roles from "./components/Roles";
 import Loop from "./components/Loop";
+import Ledger from "./components/Ledger";
 import Finale from "./components/Finale";
 
 type Enter = (x: number, y: number) => void;
@@ -41,6 +42,7 @@ export default function Story({ entering, origin, onEnter }: { entering: boolean
         <Intelligence />
         <Roles />
         <Loop />
+        <Ledger />
         <Finale onEnter={onEnter} />
       </motion.main>
     </>

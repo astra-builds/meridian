@@ -146,7 +146,7 @@ What is being built now is under "To Demo Day" in `docs/PLAN.md`.
 
 - Work on the current phase's list. Finish its Done line before taking items from the next phase.
 - After any change that touches a demo beat, run the demo script in `docs/PLAN.md` from a reset.
-- The story page (`src/components/*`) gets copy, date and routing changes only.
+- The story page (`src/components/*`) keeps its design and animations. Its words follow the product's ("Can we take it?", "Whose delay", "Who pays"), and `src/data.test.ts` holds its figures to what the product works out.
 - Reach for the existing primitives (panels, `Chip`, `useStatusColor`, theme tokens) before writing new ones. Add a dependency only with a one-line reason in the commit message.
 - Before calling work done, run `npm run check`. After a change to a screen or the API, also run `npm run e2e` (browser tests against the production build, with accessibility rules on every screen). GitHub runs both on every push.
 - Two deployed databases: `meridian-live` (production, `.env.live`) and `meridian-db` (previews, `.env.turso`). Before merging a new migration to `main`, run `npm run db:migrate:live`; for previews, `db:migrate:remote`. `db:remote` reloads the preview sample and refuses on a company's own records. No command reloads the live one.

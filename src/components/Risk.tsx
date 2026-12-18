@@ -1,15 +1,16 @@
 import { useRef, useState } from "react";
 import { AnimatePresence, motion, MotionValue, useMotionValueEvent, useScroll, useTransform } from "framer-motion";
-import { PO } from "../data";
+import { useMedia } from "../lib";
+import { PO, WHOSE } from "../data";
 
-type Sig = { id: string; tag: string; title: string; detail: string; src: string; at: number; ox: number; rot: number; role: string };
+type Sig = { id: string; tag: string; title: string; detail: string; src: string; at: number; ox: number; rot: number; role: string; days: string };
 
 // listed in the order a person would *notice* them
 const SIGNALS: Sig[] = [
-  { id: "prod", tag: "Production", title: "Production behind pace", detail: "Line 7 · 74% of plan, third day running", src: "Line report", at: 0.1, ox: 70, rot: -1.8, role: "Consequence" },
-  { id: "fabric", tag: "Material", title: "Fabric short for cutting", detail: `${PO.fabricShort} still to arrive · cutting stops ${PO.cuttingStops}`, src: "Store report", at: 0.28, ox: -90, rot: 1.4, role: "Consequence" },
-  { id: "eta", tag: "Supplier", title: "Supplier promise moved", detail: `${PO.etaWas} → ${PO.etaNow} · ${PO.supplier}`, src: "Phone · recorded by Nadia", at: 0.44, ox: 110, rot: -1.1, role: "Root cause" },
-  { id: "ship", tag: "Shipment", title: "Ex-factory projected late", detail: `${PO.exf} → ${PO.exfProj} · +${PO.slip} days · Estimated`, src: "Computed from the three above", at: 0.6, ox: -60, rot: 1.9, role: "Impact" },
+  { id: "prod", tag: "Production", title: "Production behind pace", detail: "Line 7 · 74% of plan, third day running", src: "Line report", at: 0.1, ox: 30, rot: -1.8, role: "Our side", days: `${WHOSE.floor} days` },
+  { id: "fabric", tag: "Material", title: "Fabric short for cutting", detail: `${PO.fabricShort} still to arrive · cutting stops ${PO.cuttingStops}`, src: "Store report", at: 0.28, ox: -90, rot: 1.4, role: "The same delay", days: "Counted above" },
+  { id: "eta", tag: "Supplier", title: "Supplier promise moved", detail: `${PO.etaWas} → ${PO.etaNow} · ${PO.supplier}, chosen by the buyer`, src: "Message · recorded by Nadia", at: 0.44, ox: 40, rot: -1.1, role: "Buyer’s side", days: `${WHOSE.buyer} days` },
+  { id: "ship", tag: "Shipment", title: "Ex-factory projected late", detail: `${PO.exf} → ${PO.exfProj} · +${PO.slip} days · Estimated`, src: "Computed from the records", at: 0.6, ox: -60, rot: 1.9, role: "Result", days: `${PO.slip} days late` },
 ];
 const CAUSAL = ["eta", "fabric", "prod", "ship"];
 
@@ -46,9 +47,16 @@ function SignalCard({ s, p, causal, rank, compact }: { s: Sig; p: MotionValue<nu
             </AnimatePresence>
           </p>
           <p className="mt-1 text-[1.02rem] font-medium leading-tight tracking-tight md:text-[1.15rem]">{s.title}</p>
-          <p className="mt-1 text-[0.85rem] opacity-60">{s.detail}</p>
+          {/* a phone has no room for the details and the days together */}
+          <p className={`mt-1 text-[0.85rem] opacity-60 ${causal ? "max-lg:hidden" : ""}`}>{s.detail}</p>
         </div>
-        <p className="mono hidden shrink-0 pt-0.5 text-right opacity-40 sm:block">{s.src}</p>
+        {causal ? (
+          <motion.p initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6, delay: 0.2 + rank * 0.15 }} className={`shrink-0 text-right ${s.id === "fabric" ? "mono pt-1 opacity-60" : "display text-[1.5rem] leading-none md:text-[2rem]"}`} style={{ color: s.id === "eta" ? "#f09a4d" : s.id === "ship" ? "#ef5a43" : undefined }}>
+            {s.days}
+          </motion.p>
+        ) : (
+          <p className="mono hidden shrink-0 pt-0.5 text-right opacity-60 sm:block">{s.src}</p>
+        )}
       </div>
     </motion.div>
   );
@@ -56,6 +64,7 @@ function SignalCard({ s, p, causal, rank, compact }: { s: Sig; p: MotionValue<nu
 
 export default function Risk() {
   const ref = useRef<HTMLDivElement>(null);
+  const compact = useMedia("(max-width: 1023px)");
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const [status, setStatus] = useState(0);
   const [shown, setShown] = useState(0);
@@ -91,7 +100,7 @@ export default function Risk() {
           <div className="relative flex flex-col lg:justify-between lg:py-6">
             <div>
               <p className="mono opacity-75">
-                <span className="text-amber">04</span> · See what’s at risk
+                <span className="text-amber">04</span> · Whose delay is it?
               </p>
               <div className="mt-4 flex items-end gap-5 md:mt-8">
                 <div>
@@ -144,11 +153,11 @@ export default function Risk() {
               <AnimatePresence mode="wait">
                 {end ? (
                   <motion.p key="end" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.7 }} className="display max-w-[24ch] text-[clamp(1.5rem,2.8vw,2.5rem)] leading-[1.1]">
-                    Each risk lists its reasons, <em className="text-amber">and each reason links to its evidence.</em>
+                    Without the buyer’s supplier delay: {WHOSE.without}, <em className="text-amber">and on the vessel.</em>
                   </motion.p>
                 ) : (
                   <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mono max-w-xs opacity-55">
-                    {shown === 0 ? "Everything looks fine." : shown < 4 ? "Signals arrive one at a time. Each looks like its own problem." : "Four systems report four problems. All four trace back to one supplier promise."}
+                    {shown === 0 ? "Everything looks fine." : shown < 4 ? "Signals arrive one at a time. Each looks like its own problem." : "Four signals, one late order. Code runs the projection again without each delay, to see whose days they are."}
                   </motion.p>
                 )}
               </AnimatePresence>
@@ -164,7 +173,7 @@ export default function Risk() {
               )}
               <AnimatePresence initial={false}>
                 {visible.map((s) => (
-                  <SignalCard key={s.id} s={s} p={p} causal={causal} rank={CAUSAL.indexOf(s.id)} compact={false} />
+                  <SignalCard key={s.id} s={s} p={p} causal={causal} rank={CAUSAL.indexOf(s.id)} compact={compact} />
                 ))}
               </AnimatePresence>
               {shown === 0 && (
@@ -174,7 +183,7 @@ export default function Risk() {
             <AnimatePresence>
               {causal && (
                 <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: 0.5 }} className="mono mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 opacity-70">
-                  <span>Supplier ETA</span>→<span>Fabric</span>→<span>Cutting</span>→<span>Output</span>→<span className="text-[#e5452c]">Ship date</span>
+                  <span className="text-[#f09a4d]">{WHOSE.buyer} buyer’s side</span>+<span>{WHOSE.floor} our floor</span>+<span>{WHOSE.other} left over</span>=<span className="text-[#ef5a43]">{PO.slip} days late · Estimated</span>
                 </motion.div>
               )}
             </AnimatePresence>
