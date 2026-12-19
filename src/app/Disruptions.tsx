@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { fmt, useStatusColor } from "../components/panels";
 import { Field, Kpi, Source, inputClass } from "../ui/controls";
-import { MOST_BUFFER, MOST_DAYS, bufferOf, tryDisruption, type Disruption, type Loss, type Tried, type Trial } from "../../server/domain/disruption.js";
+import { MOST_BUFFER, MOST_DAYS, bufferOf, protectFirst, tryDisruption, type Disruption, type Loss, type Protection, type Tried, type Trial } from "../../server/domain/disruption.js";
 import { dayName, usd } from "../../server/domain/format.js";
 import { useWorld } from "./world";
 
@@ -40,6 +40,10 @@ export default function Disruptions() {
   const open = useMemo(() => items.map((i) => i.order), [items]);
   const buffers = useMemo(() => new Map(items.map((i) => [i.order.id, bufferOf(i.health, i.order, today)])), [items, today]);
   const trial = useMemo(() => tryDisruption(rows, open, today, event), [rows, open, today, event]);
+
+  /* A merchandiser sees only their own orders, so cannot share out a whole factory. */
+  const sharesOut = persona.role === "manager";
+  const protection = useMemo(() => (sharesOut ? protectFirst(rows, open, today, event) : null), [sharesOut, rows, open, today, event]);
 
   if (!items.length) return <p className="border hair-dark bg-coal p-6 text-[14px] text-ivory/70">There are no open orders to try this on.</p>;
   return (
@@ -115,7 +119,12 @@ export default function Disruptions() {
         )}
       </section>
 
-      {!asked ? <Buffers buffers={buffers} /> : wrong ? null : <Result trial={trial} buffers={buffers} />}
+      {!asked ? <Buffers buffers={buffers} /> : wrong ? null : (
+        <>
+          <Result trial={trial} buffers={buffers} />
+          {protection ? <Protect found={protection} /> : persona.role === "manager" && !event.factoryId && (event.loss?.kind === "percent" || event.loss?.kind === "lines") && <p className="text-[13px] text-ivory/70">Choose one factory to see what to protect first.</p>}
+        </>
+      )}
 
       <Source label="What this does not know">
         Cutting, sewing, finishing and packing run in a fixed order. Washing, printing and embroidery are not modelled. Each order is tried by itself, so orders competing for the same lines are not. Costs are added freight or overtime only.
@@ -240,3 +249,74 @@ function Row({ t, buffer }: { t: Tried; buffer: number | null | undefined }) {
     </li>
   );
 }
+
+/* A rule to think with. It advises; it moves nothing. */
+function Protect({ found }: { found: Protection }) {
+  const color = useStatusColor();
+  const { equal, first, sequence } = found;
+  const of = (t: Trial, id: string) => t.tried.find((x) => x.order.id === id);
+  const lost = (t: Trial) => t.tried.filter((x) => x.outcome === "lost").map((x) => x.order.poNumber);
+  const [was, now] = [lost(equal), lost(first)];
+  const names = (list: string[]) => list.join(", ");
+  const moved = now.filter((po) => !was.includes(po));
+  const lead =
+    now.length < was.length ? (
+      <>
+        Protected in this order, <em className="text-amber">{now.length ? `${orders(now.length)} would miss instead of ${was.length}` : `no order would miss its vessel, instead of ${was.length}`}</em>
+      </>
+    ) : !was.length && !now.length ? (
+      "No order would miss its vessel either way"
+    ) : (
+      <>
+        No fewer orders missed{moved.length > 0 && <em className="text-amber">: the miss moves to {names(moved)}</em>}
+      </>
+    );
+  return (
+    <section aria-label="What to protect first" className="border hair-dark bg-coal p-5">
+      <p className="mono text-amber">What to protect first · a simple rule</p>
+      <p className="display mt-2 text-[1.5rem] leading-tight">{lead}</p>
+      <p className="mt-2 text-[13px] text-ivory/70">What output is left goes to the order with the smallest buffer, then the next. Every other order waits longer for it. This advises; it moves nothing.</p>
+      <div className="thin-scroll mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Cut equally or protected">
+        <table className="w-full min-w-[560px] text-left text-[13px]">
+          <thead className="mono !text-[10px] text-ivory/60">
+            <tr>{["First to last", "Buffer today", "Output it keeps", "Finish if cut equally", "Finish if protected"].map((h) => <th key={h} scope="col" className="pb-2 pr-4 font-normal">{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {sequence.map(({ order, buffer, part }, i) => (
+              <tr key={order.id} className="border-t hair-dark align-top">
+                <th scope="row" className="py-2 pr-4 font-mono font-normal text-amber">{i + 1}. {order.poNumber}</th>
+                <td className="py-2 pr-4">{bufferText(buffer)}</td>
+                <td className="py-2 pr-4">{Math.round(part * 100)}%</td>
+                {[equal, first].map((t, k) => {
+                  const x = of(t, order.id);
+                  const finish = x?.after.projected.likely;
+                  return (
+                    <td key={k} className="py-2 pr-4">
+                      {finish ? dayName(finish) : "No date"}
+                      <span className="block text-[12px]" style={{ color: color(x?.outcome === "kept" ? "ok" : "risk") }}>
+                        {x?.outcome === "kept" ? (x.later ? `${days(x.later)} later, in time` : "As now") : x?.outcome === "already" ? "Misses either way" : "Misses the vessel"}
+                      </span>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {(equal.priced > 0 || first.priced > 0 || equal.unpriced > 0 || first.unpriced > 0) && (
+        <p className="mt-3 text-[13px] text-ivory/75">
+          Sum of separate estimates: {sumText(equal)} if cut equally, {sumText(first)} if protected.
+        </p>
+      )}
+      <Source label="How far can this be trusted?">
+        It was checked on 32 made-up output cuts of Meridian's sample data, against every possible order of priority. It missed no more orders than the best of them. In 17 of the 32 no order was missed either way, so those show little. It does not look for the lowest cost, try mixed splits, or know which customer matters most. It assumes output can move between orders with no changeover loss and that any line can sew any style.
+      </Source>
+    </section>
+  );
+}
+const sumText = (t: Trial) => {
+  const gaps = t.unpriced + t.waiting;
+  if (!t.priced && !gaps) return "none needed";
+  return `${t.priced ? usd(t.total) : "not known"}${gaps ? ` with ${orders(gaps)} not priced` : ""}`;
+};

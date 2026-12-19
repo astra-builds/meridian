@@ -2,9 +2,10 @@ import { describe, expect, test } from "vitest";
 import { withPast } from "../db/past.js";
 import { buildSeed } from "../db/scenario.js";
 import { DEMO_TODAY } from "./clock.js";
-import { MOST_BUFFER, bufferOf, tryDisruption, type Disruption, type Loss } from "./disruption.js";
+import { MOST_BUFFER, bufferOf, kept, protectFirst, shareDown, smallestBufferFirst, tryDisruption, type Disruption, type Loss } from "./disruption.js";
 import { assess } from "./health.js";
 import { buildOptions } from "./options.js";
+import { projectFinish } from "./projection.js";
 import type { Rows } from "./rows.js";
 
 const rows = withPast(buildSeed());
@@ -131,4 +132,79 @@ test("nothing it is given is changed", () => {
   const before = JSON.stringify(rows);
   run({ loss: loss("percent", 50, 10), supplier: { id: "alba", days: 4 } });
   expect(JSON.stringify(rows)).toBe(before);
+});
+
+describe("what to protect first", () => {
+  const CUTS = [[60, 6], [60, 10], [50, 6], [50, 10], [50, 12], [40, 10], [50, 15], [30, 10]] as const;
+  const open = (factoryId: string) => rows.orders.filter((o) => o.factoryId === factoryId).map((order) => ({ order, health: assess(rows, order, DEMO_TODAY) })).filter((x) => !x.health.closed);
+  const protect = (factoryId: string, percent: number, n: number) => protectFirst(rows, rows.orders, DEMO_TODAY, { factoryId, loss: loss("percent", percent, n), supplier: null })!;
+  const every = <T,>(list: T[]): T[][] => (list.length < 2 ? [list] : list.flatMap((x, i) => every([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [x, ...rest])));
+
+  /* Every priority list there is: 720, 120, 120 and 24 of them, under eight cuts each.
+     It shows the rule misses as few orders as the best of those lists on this sample.
+     It says nothing of cost, of mixed splits, or of any other factory. */
+  test("misses no more orders than the best priority list in 32 sample scenarios", () => {
+    let runs = 0;
+    const scenarios: { equal: number; rule: number; best: number }[] = [];
+    for (const factoryId of ["dhk3", "gzp1", "ctg2", "nar4"]) {
+      const list = open(factoryId);
+      const lists = every(list);
+      for (const [percent, n] of CUTS) {
+        const cut = loss("percent", percent, n);
+        const dates: string[] = [];
+        for (let day = list[0].health.input.calendar.nextWorkingDay(DEMO_TODAY); dates.length < n; day = list[0].health.input.calendar.addWorkingDays(day, 1)) dates.push(day);
+        const index = new Map(dates.map((d, i) => [d, i]));
+        const missed = (parts: ReturnType<typeof shareDown> | null) =>
+          list.filter(({ order, health }) => {
+            const own = parts?.get(order.id);
+            const finish = projectFinish({ ...health.input, output: (date) => (index.has(date) ? (own?.[index.get(date)!] ?? percent / 100) : 1) });
+            return !finish || finish > order.shipCutoff;
+          }).length;
+        const best = Math.min(...lists.map((sequence) => (runs++, missed(shareDown(rows, sequence, DEMO_TODAY, factoryId, cut)))));
+        scenarios.push({ equal: missed(null), rule: missed(shareDown(rows, smallestBufferFirst(list, DEMO_TODAY), DEMO_TODAY, factoryId, cut)), best });
+      }
+    }
+    expect([scenarios.length, runs]).toEqual([32, 7872]);
+    expect(scenarios.every((s) => s.rule === s.best)).toBe(true);
+    /* Most of them prove little: no order is missed either way. */
+    expect([scenarios.filter((s) => !s.equal).length, scenarios.filter((s) => s.rule < s.equal).length, scenarios.filter((s) => s.equal && s.rule === s.equal).length]).toEqual([17, 13, 2]);
+  }, 60_000);
+
+  test("Dhaka at half output: no order is missed, and others wait for it", () => {
+    const { equal, first, sequence } = protect("dhk3", 50, 10);
+    expect([lost(equal), lost(first)]).toEqual([["PO-2048"], []]);
+    expect(sequence[0]).toMatchObject({ order: { poNumber: "PO-2048" }, buffer: 3, part: 1 });
+    const later = (po: string) => one(first, po).later;
+    expect([later("PO-2048"), later("PO-2070"), later("PO-2085")]).toEqual([0, 6, 9]);
+  });
+
+  test("Gazipur at half output for longer: the miss moves to another order, and that is shown", () => {
+    const { equal, first } = protect("gzp1", 50, 12);
+    expect([lost(equal), lost(first)]).toEqual([["PO-2051"], ["PO-2063"]]);
+  });
+
+  test("no more output is shared out than there is", () => {
+    for (const [percent, n] of CUTS) {
+      const list = smallestBufferFirst(open("dhk3"), DEMO_TODAY);
+      const parts = shareDown(rows, list, DEMO_TODAY, "dhk3", loss("percent", percent, n));
+      const normal = list.reduce((sum, x) => sum + x.health.input.rates.sewing, 0);
+      /* On the first day every one of them is at work. */
+      const used = list.reduce((sum, x) => sum + parts.get(x.order.id)![0]! * x.health.input.rates.sewing, 0);
+      expect(used).toBeCloseTo((normal * percent) / 100);
+      for (const own of parts.values()) expect(own.every((p) => p === null || (p >= 0 && p <= 1))).toBe(true);
+    }
+  });
+
+  test("there is nothing to share out with every factory, a closed one, or normal output", () => {
+    const none = (factoryId: string | null, l: Loss | null) => protectFirst(rows, rows.orders, DEMO_TODAY, { factoryId, loss: l, supplier: null });
+    expect([none(null, loss("percent", 50, 5)), none("dhk3", loss("closed", 0, 5)), none("dhk3", loss("percent", 100, 5)), none("dhk3", null)]).toEqual([null, null, null, null]);
+    expect(kept(rows, "dhk3", loss("lines", 2, 5))).toEqual({ share: 0.75, stages: ["sewing"] });
+    expect(none("dhk3", loss("lines", 4, 10))).not.toBeNull();
+  });
+
+  test("an order that misses already goes last, not first", () => {
+    const slipped: Rows = { ...rows, materialEvents: rows.materialEvents.map((e) => (e.id === "mat-po-2048-olive-eta" ? { ...e, date: "2026-12-28" } : e)) };
+    const p = protectFirst(slipped, slipped.orders, DEMO_TODAY, { factoryId: "dhk3", loss: loss("percent", 50, 5), supplier: null })!;
+    expect(p.sequence.at(-1)).toMatchObject({ order: { poNumber: "PO-2048" }, buffer: null });
+  });
 });

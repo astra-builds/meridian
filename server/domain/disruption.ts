@@ -81,9 +81,16 @@ export function bufferOf(health: Health, order: Order, today: string): number | 
   return MOST_BUFFER;
 }
 
+/** An order's part of each lost day's output. Null on a day it has no work. */
+export type Parts = (number | null)[];
+const averageOf = (parts: Parts) => {
+  const worked = parts.filter((p): p is number => p !== null);
+  return worked.length ? worked.reduce((a, b) => a + b, 0) / worked.length : 0;
+};
+
 /** Tries an event on these orders. `share` gives an order its own part of what is
     left on each day of the loss; without it every order keeps the same part. */
-export function tryDisruption(rows: Rows, orders: Order[], today: string, event: Disruption, share?: Map<string, number[]>): Trial {
+export function tryDisruption(rows: Rows, orders: Order[], today: string, event: Disruption, share?: Map<string, Parts>): Trial {
   const { addWorkingDays, workingDaysThrough } = calendarOf(rows);
   const between = (from: string, to: string) => (to >= from ? workingDaysThrough(from, to) - 1 : 1 - workingDaysThrough(to, from));
   const dates = event.loss ? datesOf(rows, today, event.loss.days) : [];
@@ -142,7 +149,7 @@ function costOf(options: Option[], missing: string[]): Cost {
 
 /** Where the result comes from, taken from the same run and never worked out again. */
 function workingOf(rows: Rows, order: Order, today: string, { event, hit, own, moves, before, after, cost, options }: {
-  event: Disruption; hit: ReturnType<typeof kept> | null; own?: number[]; moves: Map<string, { from: string; to: string }>; before: Health; after: Health; cost: Cost; options: Option[];
+  event: Disruption; hit: ReturnType<typeof kept> | null; own?: Parts; moves: Map<string, { from: string; to: string }>; before: Health; after: Health; cost: Cost; options: Option[];
 }): Line[] {
   const { loss, supplier } = event;
   const date = (d: string | null) => (d ? dayName(d) : "cannot be estimated");
@@ -159,8 +166,8 @@ function workingOf(rows: Rows, order: Order, today: string, { event, hit, own, m
   if (hit) {
     const { rates, remaining } = before.input;
     const busy = hit.stages.filter((k) => remaining[k] > 0);
-    const average = own?.length ? own.reduce((a, b) => a + b, 0) / own.length : hit.share;
-    if (busy.length) changed.push(`${busy.map((k) => `${k} ${num(Math.round(rates[k]))} → ${num(Math.round(rates[k] * average))}`).join(", ")} pieces a day${own ? " on average" : ""}, for ${days(loss!.days)}`);
+    const average = own ? averageOf(own) : hit.share;
+    if (busy.length) changed.push(`${busy.map((k) => `${k} ${num(Math.round(rates[k]))} → ${num(Math.round(rates[k] * average))}`).join(", ")} pieces a day${own ? " on average while it is worked on" : ""}, for ${days(loss!.days)}`);
   }
   const mine = new Set(rows.materialRequirements.filter((m) => m.orderId === order.id).map((m) => m.id));
   for (const e of rows.materialEvents) {
@@ -188,4 +195,68 @@ function workingOf(rows: Rows, order: Order, today: string, { event, hit, own, m
   if (options.some((o) => o.id === "next_vessel" && o.status !== "not_possible") && cost.kind !== "wait") lines.push({ label: "Or wait", text: "The next vessel adds no freight, but the discount the buyer would ask is unknown." });
   lines.push({ label: "Left out", text: "Storage, handling, bank charges and any discount." });
   return lines;
+}
+
+/* What to protect first. A simple rule, not an optimiser: whatever output is
+   left goes to the order with the smallest buffer, then the next, each up to
+   its normal day. It is checked on sample scenarios by the number of orders
+   missed; it does not look for the lowest cost or the best schedule. */
+
+/** Each order's part of the output left, day by day, when it goes down a list. */
+export function shareDown(rows: Rows, list: { order: Order; health: Health }[], today: string, factoryId: string, loss: Loss): Map<string, Parts> {
+  const { share } = kept(rows, factoryId, loss);
+  const dates = datesOf(rows, today, loss.days);
+  const { workingDaysThrough } = calendarOf(rows);
+  /* An order's usual day is its sewing pace, and it needs as many days as it is projected to take. */
+  const work = list.map(({ order, health }) => {
+    const { remaining, rates, starts } = health.input;
+    const busy = STAGE_KEYS.filter((k) => remaining[k] > 0);
+    const finish = health.projected.likely;
+    return { id: order.id, day: rates.sewing, from: busy.map((k) => starts[k]).sort()[0] ?? null, left: busy.length && finish ? Math.max(1, workingDaysThrough(today, finish)) : 0 };
+  });
+  const out = new Map(work.map((w) => [w.id, [] as Parts]));
+  for (const date of dates) {
+    const active = new Set(work.filter((w) => w.left > 1e-6 && w.from !== null && w.from <= date));
+    let free = share * [...active].reduce((sum, w) => sum + w.day, 0);
+    for (const w of work) {
+      if (!active.has(w) || w.day <= 0) {
+        out.get(w.id)!.push(null);
+        continue;
+      }
+      const given = Math.min(w.day, free);
+      free -= given;
+      out.get(w.id)!.push(given / w.day);
+      w.left -= given / w.day;
+    }
+  }
+  return out;
+}
+
+/** Smallest buffer first. An order that misses already cannot be saved this way, so it waits. */
+export function smallestBufferFirst(list: { order: Order; health: Health }[], today: string) {
+  return list
+    .map((x) => ({ ...x, buffer: bufferOf(x.health, x.order, today) }))
+    .sort((a, b) => (a.buffer ?? Infinity) - (b.buffer ?? Infinity) || a.order.shipCutoff.localeCompare(b.order.shipCutoff) || a.order.poNumber.localeCompare(b.order.poNumber));
+}
+
+export type Protection = { equal: Trial; first: Trial; sequence: { order: Order; buffer: number | null; /** Average part of a normal day it keeps while it is worked on. */ part: number }[] };
+
+/** Cutting every order alike against protecting the smallest buffer. Null when
+    there is nothing to share out: no one factory, or all or none of its output left. */
+export function protectFirst(rows: Rows, orders: Order[], today: string, event: Disruption): Protection | null {
+  const { factoryId, loss } = event;
+  if (!factoryId || !loss) return null;
+  const { share } = kept(rows, factoryId, loss);
+  if (share <= 0 || share >= 1) return null;
+  const list = smallestBufferFirst(orders.filter((o) => o.factoryId === factoryId).map((order) => ({ order, health: assess(rows, order, today) })).filter(({ health }) => !health.closed && !health.problem), today);
+  if (list.length < 2) return null;
+  const mine = list.map((x) => x.order);
+  /* A late supplier makes an order need the factory for longer, so its days are counted with that. */
+  const late = event.supplier && new Map(tryDisruption(rows, mine, today, { ...event, loss: null }).tried.map((t) => [t.order.id, t.after]));
+  const parts = shareDown(rows, list.map((x) => ({ ...x, health: late?.get(x.order.id) ?? x.health })), today, factoryId, loss);
+  return {
+    equal: tryDisruption(rows, mine, today, event),
+    first: tryDisruption(rows, mine, today, event, parts),
+    sequence: list.map(({ order, buffer }) => ({ order, buffer, part: averageOf(parts.get(order.id)!) })),
+  };
 }
