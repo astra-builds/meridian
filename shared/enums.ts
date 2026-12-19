@@ -4,7 +4,7 @@ export const STAGE_KEYS = ["cutting", "sewing", "finishing", "packing"] as const
 export const SEVERITIES = ["at_risk", "watch", "on_track"] as const;
 export const RISK_RULES = ["MATERIAL_SHORTFALL", "BEHIND_PLAN", "DELIVERY_SLIP", "STALE_REPORT"] as const;
 export const SUPPLIER_KINDS = ["fabric", "trims", "wash"] as const;
-/* Who picked the supplier. One the buyer named counts on the buyer's side. */
+/* Who picked the supplier. It says who chose, not who answers for a delay. */
 export const CHOOSERS = ["factory", "buyer"] as const;
 export const MATERIAL_EVENT_KINDS = ["receipt", "commitment"] as const;
 export const MATERIAL_EVENT_STATES = ["reported", "confirmed", "superseded"] as const;

@@ -66,8 +66,8 @@ export const ReportDraft = z.strictObject({ stage: z.enum(STAGE_KEYS), lineId: i
 
 export const Command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("report"), po, draft: ReportDraft, stopped: z.enum(DOWNTIME_REASONS).optional(), unusual: text.optional(), correction: text.optional() }),
-  z.strictObject({ type: z.literal("promise"), requirementId: id, qty: count.min(1), date, via: z.enum(["phone", "email", "in_person"]), note: z.string().max(500), replaces: id.nullable() }),
-  z.strictObject({ type: z.literal("arrival"), requirementId: id, qty: count.min(1), note: text }),
+  z.strictObject({ type: z.literal("promise"), requirementId: id, qty: count.min(1), date, via: z.enum(["phone", "message", "email", "in_person"]), note: z.string().max(500), replaces: id.nullable() }),
+  z.strictObject({ type: z.literal("arrival"), requirementId: id, qty: count.min(1), note: z.string().max(500) }),
   /* A wrong arrival is replaced by a new record; zero means it never arrived. */
   z.strictObject({ type: z.literal("correct_arrival"), requirementId: id, eventId: id, qty: count, reason: text }),
   z.strictObject({ type: z.literal("reject"), po, reason: text }),

@@ -9,7 +9,7 @@ import type { Rows } from "./rows.js";
 import { shippingOf } from "./shipping.js";
 
 export const REGULAR_HOURS = 8;
-/** The most a line can do in a legal day, against a normal one. */
+/** The most a line can do in a day at the set limit, against a normal one. The limit is an assumption to confirm, not legal advice. */
 export const LEGAL_LOAD = LEGAL_MAX_HOURS / REGULAR_HOURS;
 /** Working days between the last sewing day and leaving the factory, as in a suggested plan. */
 export const AFTER_SEWING = 3;
@@ -72,13 +72,13 @@ export type Answer = {
   verdict: "normal" | "overtime" | "over_limit";
   needs: number;
   weeks: Week[];
-  /** The earliest date the goods could leave, in normal hours and with legal overtime. */
+  /** The earliest date the goods could leave, in normal hours and with overtime to the limit. */
   earliest: { normal: string | null; overtime: string | null };
 };
 
 const TINY = 1e-6;
 
-/** Fits the new order into what is free: normal hours first, then legal overtime. What is left over does not fit. */
+/** Fits the new order into what is free: normal hours first, then overtime to the limit. What is left over does not fit. */
 export function checkOrder(load: Load, calendar: Calendar, ask: Ask): Answer | null {
   if (!load.lines || !(ask.qty > 0) || !(ask.perLine > 0)) return null;
   const needs = ask.qty / ask.perLine;

@@ -43,7 +43,7 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
   }[command.type] as Permission;
   if (!can(persona, permission, order)) return fail("Your role cannot do this on this order.", 403);
 
-  /* Who pays is often settled after the goods have left. */
+  /* The cost is often discussed after the goods have left. */
   const afterwards = ["undo_ship", "cost_request", "cost_reply"].includes(command.type);
   if (!afterwards && shippingOf(rows, order).closed) return fail("This order has shipped and is closed.", 409);
 

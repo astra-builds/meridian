@@ -50,7 +50,7 @@ export default function OrderFormPage() {
   return <Form key={po ?? "new"} item={item} />;
 }
 
-/* A delay from a supplier the buyer named counts on the buyer's side. */
+/* Who chose a supplier is kept, so a delay can be raised with the buyer. */
 function ChosenBy({ value, onChange }: { value: Chooser; onChange: (v: Chooser) => void }) {
   return (
     <Field label="Supplier chosen by">
