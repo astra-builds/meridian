@@ -11,6 +11,8 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   timeout: 60_000,
+  /* A busy laptop can take more than the usual five seconds to sign someone in. */
+  expect: { timeout: 10_000 },
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 1440, height: 900 }, trace: "retain-on-failure", timezoneId: "Asia/Dhaka" },
   webServer: {

@@ -81,6 +81,7 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 | Shipment conditions | view | **own orders** | no |
 | Choose and approve the option | **yes** | suggests | no |
 | Approve the buyer email | view | **own orders** | no |
+| Approve an early notice to the buyer | view | **own orders** | no |
 | Record the buyer's reply and rebook | view | **own orders** | no |
 | Record what the buyer must approve, and when they answered | view | **own orders** | view |
 | Ask the buyer to share a cost | **approves** | prepares, **own orders** | no |
@@ -145,6 +146,8 @@ Agreed 19 Dec, after a washing head described Efficient ERP and we read FastReac
 **3. What to protect first.** One factory with part of its output left, managers only. The output goes down a list, smallest buffer first, each order up to its normal day, and is compared with cutting every order alike by the same projection.
 - It is a heuristic. A test tries every priority list on the sample: 4 factories (720, 120, 120 and 24 lists) under 8 cuts, 7,872 runs. The rule misses as few orders as the best list in all 32. In 17 no order is missed either way; of the other 15 it beats an equal cut in 13 and ties in 2.
 - It counts orders missed. It does not look for the lowest cost, and mixed splits are not tried. At Gazipur, 50% for 12 days, it moves the miss to another order and costs more, and the screen says so. Never say *optimal*.
+
+**4. Evidence check and early notice** (`server/domain/evidence.ts`). Beside each contributing delay: what is on record, what is missing and what only a person can look up, such as the order terms. Our own floor is held to the same standard. The merchandiser can approve an early notice to the buyer, written by code: dates, our own delay, the estimated effect, no cost and no request. Kept as an action of kind `notice`. It judges no one and does not say the evidence is enough.
 
 ## To Demo Day (16–20 Dec)
 Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec" rule. Build window closes Sun 20 Dec 23:59; Mon 21 Dec is setup and polish, code freeze 14:00.
