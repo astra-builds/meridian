@@ -96,6 +96,10 @@ def _has_devanagari(text: str) -> bool:
     return bool(re.search(r"[\u0900-\u097f]", text))
 
 
+def _needs_whisper_fallback(text: str, lang: str) -> bool:
+    return not text or (lang != "en" and _has_devanagari(text) and not _has_bangla(text))
+
+
 def _clean_tts_text(text: str) -> str:
     no_tags = re.sub(r"<[^>]+>", " ", text or "")
     no_md = re.sub(r"[*_`]+", "", no_tags)
@@ -402,7 +406,7 @@ def build_stt(cfg: VoiceConfig, language: str | None = None):
                         finally:
                             await self.stop_processing_metrics()
                         text = _clean_stt_text(raw_text)
-                        if text:
+                        if text and not _needs_whisper_fallback(text, self._lang_mode):
                             detected = Language.BN_BD if (self._lang_mode == "bn" or _has_bangla(text)) else Language.EN
                             yield TranscriptionFrame(
                                 text,
@@ -410,7 +414,7 @@ def build_stt(cfg: VoiceConfig, language: str | None = None):
                                 datetime.now(timezone.utc).isoformat(),
                                 detected,
                             )
-                        return
+                            return
                     except Exception as exc:
                         err = str(exc)
                         if "_transcribe_gemini" not in self.__dict__:
@@ -418,7 +422,7 @@ def build_stt(cfg: VoiceConfig, language: str | None = None):
                             try:
                                 raw_text = await self._transcribe_with_model(wav_bytes, alt_model)
                                 text = _clean_stt_text(raw_text)
-                                if text:
+                                if text and not _needs_whisper_fallback(text, self._lang_mode):
                                     detected = Language.BN_BD if (self._lang_mode == "bn" or _has_bangla(text)) else Language.EN
                                     yield TranscriptionFrame(
                                         text,
@@ -426,7 +430,7 @@ def build_stt(cfg: VoiceConfig, language: str | None = None):
                                         datetime.now(timezone.utc).isoformat(),
                                         detected,
                                     )
-                                return
+                                    return
                             except Exception as alt_exc:
                                 err = str(alt_exc)
                         if "GenerateRequestsPerDay" in err:
@@ -480,18 +484,84 @@ def build_stt(cfg: VoiceConfig, language: str | None = None):
     return _build_local_whisper(cfg, lang)
 
 
-def build_live_llm(cfg: VoiceConfig, system_instruction: str, tools: Any = None):
-    from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService
+_LIVE_BASE_VOCAB = [
+    "Meridian", "PO-2048", "cutting", "sewing", "finishing", "packing", "rework", "reject",
+    "downtime", "split shipment", "overtime", "next vessel", "air freight", "supplier promise",
+    "receipt", "ex-factory", "Confirm",
+]
+
+
+def build_live_vocab(summary: dict | None) -> list[str]:
+    """Domain words that bias speech recognition: PO numbers, buyers, suppliers, people."""
+    words = list(_LIVE_BASE_VOCAB)
+    s = summary or {}
+    for o in s.get("orders", []) or []:
+        for key in ("poNumber", "style", "buyer"):
+            if o.get(key):
+                words.append(str(o[key]))
+    for key in ("buyers", "suppliers", "factories", "lines", "merchandisers"):
+        for item in s.get(key, []) or []:
+            if isinstance(item, dict) and item.get("name"):
+                words.append(str(item["name"]))
+    persona = (s.get("persona") or {}).get("name")
+    if persona:
+        words.append(str(persona))
+    seen: set[str] = set()
+    out: list[str] = []
+    for w in words:
+        w = w.strip()
+        if w and w.lower() not in seen:
+            seen.add(w.lower())
+            out.append(w)
+    return out[:80]
+
+
+def build_live_llm(cfg: VoiceConfig, system_instruction: str, tools: Any = None, language: str = "auto", vocab: list[str] | None = None):
+    from google.genai import types
+    from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService, GeminiVADParams
 
     model = cfg.gemini_live_model
     if not model.startswith("models/"):
         model = f"models/{model}"
-    return GeminiLiveLLMService(
+
+    lang = _normalize_language(language)
+    # Without language hints Gemini auto-detects and mishears Bangla as Spanish/Portuguese.
+    tx_codes = ["en-US", "bn-BD"] if lang == "en" else ["bn-BD", "en-US"]
+    tx_vocab = list(vocab or _LIVE_BASE_VOCAB)
+    speech_lang = "en-US" if lang == "en" else "bn-BD"
+
+    class TunedGeminiLive(GeminiLiveLLMService):
+        """Gemini Live with Bangla/English-only transcription and domain vocabulary."""
+
+        def create_client(self):
+            super().create_client()
+            live = self._client.aio.live
+            original = live.connect
+
+            def connect(*args, **kwargs):
+                conf = kwargs.get("config")
+                if conf is not None:
+                    conf.input_audio_transcription = types.AudioTranscriptionConfig(
+                        language_codes=tx_codes,
+                        custom_vocabulary=tx_vocab,
+                    )
+                return original(*args, **kwargs)
+
+            live.connect = connect  # type: ignore[method-assign]
+
+    return TunedGeminiLive(
         api_key=cfg.effective_gemini_key,
-        settings=GeminiLiveLLMService.Settings(
+        settings=TunedGeminiLive.Settings(
             model=model,
             system_instruction=system_instruction,
             voice=cfg.gemini_live_voice,
+            language=speech_lang,
+            vad=GeminiVADParams(
+                start_sensitivity=types.StartSensitivity.START_SENSITIVITY_HIGH,
+                end_sensitivity=types.EndSensitivity.END_SENSITIVITY_LOW,
+                prefix_padding_ms=300,
+                silence_duration_ms=800,
+            ),
         ),
         tools=tools,
     )

@@ -36,7 +36,7 @@ from pipecat.transports.websocket.fastapi import (
 )
 from pydantic import BaseModel
 
-from config import VoiceConfig, _normalize_language, build_live_llm, build_llm, build_stt, build_tts, get_config
+from config import VoiceConfig, _normalize_language, build_live_llm, build_live_vocab, build_llm, build_stt, build_tts, get_config
 from meridian_client import MeridianApiError, MeridianClient
 from tools import MeridianTools, build_system_prompt
 
@@ -166,7 +166,7 @@ def create_voice_app(cfg: VoiceConfig | None = None) -> FastAPI:
             use_live = config.use_gemini_live
 
             if use_live:
-                llm = build_live_llm(config, system_prompt, tools.schemas())
+                llm = build_live_llm(config, system_prompt, tools.schemas(), ticket.language, build_live_vocab(ticket.summary))
                 tools.register(llm)
                 context = LLMContext()
                 user_aggregator, assistant_aggregator = LLMContextAggregatorPair(context)
