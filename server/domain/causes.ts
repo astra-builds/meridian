@@ -1,8 +1,9 @@
-/* Whose delay is it? The projection is run again with one delay taken away at a
-   time; the days it wins back are that delay's. Code only, always Estimated.
-   Only delays that still hold the order back are counted, and a promise whose
-   first date has already passed is taken as arriving today, so a supplier's
-   share is never overstated. */
+/* Which recorded delays contributed, and by how much? The projection is run
+   again without each delay, and without every combination of them. The days an
+   order would finish earlier are the estimate. They are signed and never cut off
+   at zero, so an odd result shows. Always Estimated: it establishes neither a
+   cause nor a liability. A promise whose first date has already passed is taken
+   as arriving today, so a supplier's part is never overstated. */
 import { STAGE_KEYS } from "../../shared/enums.js";
 import { calendarOf } from "./calendar.js";
 import { dayName, num } from "./format.js";
@@ -18,8 +19,12 @@ export type Cause = {
   side: Side;
   title: string;
   facts: Fact[];
-  /** Working days won back if only this had not happened. */
-  days: number;
+  /** Working days earlier the order would finish if only this had not happened.
+      Negative if it would finish later; null if that run gives no date. */
+  days: number | null;
+  /** The least and most it adds over every combination of the other delays.
+      Null with too many delays to try them all, or when a run gives no date. */
+  range?: { low: number; high: number } | null;
 };
 export type Without = { likely: string; days: number; makesVessel: boolean };
 export type Causes = {
@@ -29,11 +34,46 @@ export type Causes = {
   cutoff: string;
   missesVessel: boolean;
   causes: Cause[];
-  /** Days that no single cause explains: several at once, or the plan itself. */
-  other: number;
-  /** The order as it would stand without any delay on the buyer's side. */
+  /** The order's lateness less what all the delays add together. Below zero, the
+      plan had room that the delays used up. Null when that cannot be estimated. */
+  other: number | null;
+  /** What the delays add together beyond the sum of each alone. Absent from
+      decisions kept before this was worked out. */
+  shared?: number | null;
+  /** The order without any delay from a supplier the buyer chose. `days` is below zero when early. */
   withoutBuyer: Without | null;
+  /** The vessel would also have been made without only the factory's own delays. */
+  oursAlone?: boolean;
 };
+
+/** More delays than this and the combinations are not all tried. */
+export const MOST_DELAYS = 5;
+
+/** `gain` gives the working days won back without a set of delays, as a bit mask.
+    Shared days are never divided: who bears them is for people to agree. */
+export function contributions(total: number, count: number, gain: (without: number) => number | null) {
+  const known = new Map<number, number | null>([[0, 0]]);
+  const of = (set: number) => {
+    if (!known.has(set)) known.set(set, gain(set));
+    return known.get(set)!;
+  };
+  const every = (1 << count) - 1;
+  const alone = Array.from({ length: count }, (_, i) => of(1 << i));
+  const together = of(every);
+  const ranges = alone.map((_, i) => {
+    if (count > MOST_DELAYS) return null;
+    const added: number[] = [];
+    for (let set = 0; set <= every; set++) {
+      if (set & (1 << i)) continue;
+      const [before, after] = [of(set), of(set | (1 << i))];
+      if (before === null || after === null) return null;
+      added.push(after - before);
+    }
+    return { low: Math.min(...added), high: Math.max(...added) };
+  });
+  const sum = alone.reduce<number | null>((n, x) => (n === null || x === null ? null : n + x), 0);
+  return { alone, ranges, shared: together === null || sum === null ? null : together - sum, other: together === null ? null : total - together };
+}
 
 type Promised = Rows["materialEvents"][number];
 
@@ -48,7 +88,8 @@ export function causesOf(rows: Rows, order: Order, today: string, health: Health
   const { likely } = health.projected;
   if (!likely || health.problem || health.closed || health.slipDays <= 0) return null;
   const { workingDaysThrough, addWorkingDays } = calendarOf(rows);
-  const slipOf = (date: string) => (date > order.exFactoryDate ? workingDaysThrough(order.exFactoryDate, date) - 1 : 0);
+  /** Working days from one date to another, below zero when it is earlier. */
+  const between = (from: string, to: string) => (to >= from ? workingDaysThrough(from, to) - 1 : 1 - workingDaysThrough(to, from));
 
   /* Promises that moved later, one cause per supplier and side: three colours
      from one mill are one delay, and none of them alone would win a day back. */
@@ -79,8 +120,8 @@ export function causesOf(rows: Rows, order: Order, today: string, health: Health
     return planned && st.good < planned * (1 - BEHIND_LIMIT) && st.good < plan.targetQty ? [{ stage: st.stage, good: st.good, planned, daily: plan.dailyPlan }] : [];
   });
 
-  /** The order with these promises kept and, if asked, the floor on its plan. */
-  const without = (groups: Moved[], floor: boolean): Without | null => {
+  /** When it would finish with these promises kept and, if asked, the floor on its plan. */
+  const finishWithout = (groups: Moved[], floor: boolean): string | null => {
     const dates = new Map(groups.flatMap((g) => [...g.dates]));
     const again = dates.size ? assess({ ...rows, materialEvents: rows.materialEvents.map((e) => (dates.has(e.id) ? { ...e, date: dates.get(e.id)! } : e)) }, order, today) : health;
     let finish = again.projected.likely;
@@ -95,17 +136,23 @@ export function causesOf(rows: Rows, order: Order, today: string, health: Health
         holds: each((k) => ({ ...input.holds[k], now: Math.max(0, input.holds[k].now - (of(k) ? of(k)!.planned - of(k)!.good : 0)) })),
       });
     }
-    return finish ? { likely: finish, days: slipOf(finish), makesVessel: finish <= order.shipCutoff } : null;
+    return finish;
   };
 
   const total = health.slipDays;
-  const won = (w: Without | null) => Math.max(0, total - (w?.days ?? total));
-  const causes: Cause[] = [...moved].map(([key, group]) => ({
+  const groups = [...moved.entries()];
+  const floorBit = behind.length ? 1 << groups.length : 0;
+  const found = contributions(total, groups.length + (behind.length ? 1 : 0), (set) => {
+    const finish = finishWithout(groups.filter((_, i) => set & (1 << i)).map(([, g]) => g), !!(set & floorBit));
+    return finish === null ? null : between(finish, likely);
+  });
+  const causes: Cause[] = groups.map(([key, group], i) => ({
     key,
     side: group.side,
     title: `${rows.suppliers.find((s) => s.id === group.supplierId)?.name ?? "The supplier"} changed its date`,
     facts: group.facts,
-    days: won(without([group], false)),
+    days: found.alone[i],
+    range: found.ranges[i],
   }));
   if (behind.length) {
     causes.push({
@@ -120,20 +167,27 @@ export function causesOf(rows: Rows, order: Order, today: string, health: Health
           evidence: { type: "production_report", id: last?.id ?? "" },
         };
       }),
-      days: won(without([], true)),
+      days: found.alone[groups.length],
+      range: found.ranges[groups.length],
     });
   }
-  const buyers = [...moved.values()].filter((g) => g.side === "buyer");
+  const buyers = groups.map(([, g]) => g).filter((g) => g.side === "buyer");
+  const ours = groups.map(([, g]) => g).filter((g) => g.side === "factory");
+  const kept = buyers.length ? finishWithout(buyers, false) : null;
+  const own = ours.length || behind.length ? finishWithout(ours, true) : null;
   return {
     days: total, likely, agreed: order.exFactoryDate, cutoff: order.shipCutoff, missesVessel: health.missesVessel,
-    causes: causes.sort((a, b) => b.days - a.days),
-    other: Math.max(0, total - causes.reduce((sum, c) => sum + c.days, 0)),
-    withoutBuyer: buyers.length ? without(buyers, false) : null,
+    causes: causes.sort((a, b) => (b.days ?? -Infinity) - (a.days ?? -Infinity)),
+    other: found.other,
+    shared: found.shared,
+    withoutBuyer: kept ? { likely: kept, days: between(order.exFactoryDate, kept), makesVessel: kept <= order.shipCutoff } : null,
+    oursAlone: !!own && own <= order.shipCutoff,
   };
 }
 
-/** Asking the buyer to share is fair only if the vessel was lost on their side. */
-export const buyerLostVessel = (c: Causes | null | undefined) => !!c && c.missesVessel && !!c.withoutBuyer?.makesVessel;
+/** There is a cost to discuss only if the vessel would have been made without the
+    delay of a supplier the buyer chose, and taking it away does help. */
+export const buyerLostVessel = (c: Causes | null | undefined) => !!c && c.missesVessel && !!c.withoutBuyer?.makesVessel && c.withoutBuyer.days < c.days;
 
 export type Approval = Rows["approvals"][number] & { lateDays: number };
 /** What the buyer was asked to approve, and how many working days late they were. */

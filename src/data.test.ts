@@ -25,7 +25,7 @@ test("the orders are the sample's", () => {
 test("whose delay, once the supplier's date moves", () => {
   const moved = { ...rows, materialEvents: [...rows.materialEvents, { id: "p1", requirementId: "mat-po-2048-olive", kind: "commitment" as const, qty: 4000, date: "2026-12-28", state: "confirmed" as const, sourceType: "phone", actorId: "nadia", recordedAt: "2026-12-21T09:45:00+06:00", supersedesId: "mat-po-2048-olive-eta" }] };
   const c = causesOf(moved, moved.orders.find((o) => o.poNumber === PO.id)!, DEMO_TODAY)!;
-  const days = (side: string) => c.causes.filter((x) => x.side === side).reduce((sum, x) => sum + x.days, 0);
+  const days = (side: string) => c.causes.filter((x) => x.side === side).reduce((sum, x) => sum + x.days!, 0);
   expect([c.days, dayName(c.likely), days("buyer"), days("factory"), c.other]).toEqual([PO.slip, PO.exfProj, WHOSE.buyer, WHOSE.floor, WHOSE.other]);
   expect([dayName(c.withoutBuyer!.likely), c.withoutBuyer!.makesVessel]).toEqual([WHOSE.without, true]);
 });

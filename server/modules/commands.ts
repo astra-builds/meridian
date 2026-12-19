@@ -197,7 +197,7 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
     case "cost_request": {
       const decision = costBasis(rows, order.id);
       const most = mostToAsk(decision);
-      if (!decision || most === null) return fail("There is no added cost here that a delay on the buyer's side explains.");
+      if (!decision || most === null) return fail("There is no added cost here to raise with the buyer.");
       if (decision.status === "approved" && inputsChanged(rows, order, decision, today)) return fail("The inputs changed since approval. Review the decision first.", 409);
       if (command.amount > most) return fail(`The added cost is $${num(most)}, so ask for no more than that.`);
       const { request } = costRequestOf(rows, decision.id!);

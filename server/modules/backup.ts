@@ -40,11 +40,12 @@ const OptionActionEffect = z.object({
     conditions: z.array(z.string()),
     confirmations: z.array(z.string()),
   }),
-  /* Absent in backups made before causes were kept. */
+  /* Absent in backups made before causes were kept. Days may be below zero; see causes.ts. */
   causes: z.object({
-    days: z.number().int().min(0), likely: IsoDate, agreed: IsoDate, cutoff: IsoDate, missesVessel: z.boolean(), other: z.number().int().min(0),
-    causes: z.array(z.object({ key: z.string(), side: z.enum(["buyer", "factory"]), title: z.string(), days: z.number().int().min(0), facts: z.array(z.object({ text: z.string(), source: z.string(), evidence: z.object({ type: z.string(), id: z.string() }) })) })),
-    withoutBuyer: z.object({ likely: IsoDate, days: z.number().int().min(0), makesVessel: z.boolean() }).nullable(),
+    days: z.number().int().min(0), likely: IsoDate, agreed: IsoDate, cutoff: IsoDate, missesVessel: z.boolean(), other: z.number().int().nullable(),
+    shared: z.number().int().nullish(), oursAlone: z.boolean().optional(),
+    causes: z.array(z.object({ key: z.string(), side: z.enum(["buyer", "factory"]), title: z.string(), days: z.number().int().nullable(), range: z.object({ low: z.number().int(), high: z.number().int() }).nullish(), facts: z.array(z.object({ text: z.string(), source: z.string(), evidence: z.object({ type: z.string(), id: z.string() }) })) })),
+    withoutBuyer: z.object({ likely: IsoDate, days: z.number().int(), makesVessel: z.boolean() }).nullable(),
   }).nullish(),
 });
 const CostEffect = { cost_request: z.object({ decisionId: z.string().min(1), amount: z.number().int().min(1) }), cost_reply: z.object({ requestId: z.string().min(1), amount: z.number().int().min(0) }) };
