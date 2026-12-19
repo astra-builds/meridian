@@ -1,10 +1,26 @@
 # Meridian
 
-Meridian is an order-risk and decision desk for garment manufacturing. From floor reports, supplier promises and fabric arrivals it shows which orders are at risk and why, compares what each way out costs, and leaves the decision to a person.
+**Disruption decision support for garment factories.** When something disrupts an order, Meridian estimates the impact, shows which recorded delays contributed, compares the ways out, and keeps the evidence behind the decision. A person makes the decision.
+
+It works beside an ERP and replaces none of it. No ERP connection is built: today records are typed in, pasted from a message or read from a photo.
 
 This repository holds two things: a scrolling story that follows one order (PO-2048), and the product at `/app`, built during the window that opened on 11 December 2026 at 12:00. The product runs on an API and a database (SQLite locally, Turso when deployed).
 
 Live: https://meridian-bay-seven.vercel.app. The story is open to everyone; the product at `/app` needs an account.
+
+## Who it is for, and why
+
+- **Users.** The merchandiser works in it daily, the manager decides, the floor operator reports.
+- **Problem.** When a supplier slips or a factory loses output, someone has to work out quickly which orders would miss their vessel, what each way out would cost, and what can be shown to the buyer.
+- **Other tools.** Garment ERPs and planning tools already plan and run factories, and some advertise what-if planning ([FastReactPlan](https://www.coatsdigital.com/en/manufacturer/fastreactplan/)) or air-shipment risk scores ([Efficient ERP](https://efficienterp.com/)). Meridian does not compete on planning. It links one event to its estimated effect, the recorded delays that contributed, the cost of each way out and an approved action. We have not used those products, so we make no claim about what they lack.
+
+### What is not proven yet
+
+- No factory has run its own orders in Meridian.
+- The projection has not been compared with how real orders turned out.
+- Whether buyers accept a request to share freight is unknown.
+- The delivery-slip reader has been tried on three made-up printed slips only.
+- Every order, rate and six-month history figure in the sample is illustrative. It is not real factory performance.
 
 ## Try the demo
 
@@ -15,12 +31,14 @@ Open `/app` and create the first account (it is the manager). On the sample data
 3. Open PO-2048: the reasons, then four options against the booked vessel. Confirm the two packing and letter-of-credit conditions.
 4. As **Operator**, on the same order, confirm the quantity ready by the cut-off (6250, 5750, 3500).
 5. As **Manager**, approve the split shipment as a proposal to the buyer.
-6. As **Merchandiser**, approve the buyer email and copy it.
+6. As **Merchandiser**, approve the buyer email and copy it. Before that, **Contributing delays** on the same page shows what the supplier and the floor each added, what evidence is missing, and an early notice for the buyer.
 7. Record the buyer's reply. If they agreed, the order is rebooked to the new date and the risk clears.
 
 If the 4,000 m of fabric arrives before that, record it as **Operator** and the decision is marked as no longer needed.
 
 **Reset to 09:41** in the sidebar starts again.
+
+Then something that has not happened: open **What if** as Manager, choose *Dhaka · Unit 3*, cut its output to 50% for 10 working days, and see which orders would miss their vessel and what to protect first. Nothing is saved.
 
 ## Run it locally
 
@@ -43,14 +61,46 @@ To use your own records instead of the sample, switch to Manager, open **Setup**
 
 ## How it works
 
+```mermaid
+flowchart LR
+  M["Supplier's message"] --> A["AI points at the words"]
+  F["Photo of a delivery slip"] --> A
+  A --> C["Code checks them<br/>and works out the date"]
+  C --> P{"A person checks<br/>and saves"}
+  T["Typed on a form"] --> P
+  P --> R[("Records<br/>added, never overwritten")]
+  R --> D["Fixed code: projection, contributing<br/>delays, options, costs"]
+  H["Hypothetical event"] -.-> D
+  D --> S["Estimates, each with its working"]
+  S --> Q{"A person decides"}
+  Q --> R
+  Q --> E["Text to copy and send"]
+```
+
+AI extracts and words. A person approves. Fixed code calculates. The dashed line is **What if**: it is never saved.
+
+
 - Every write is one checked command (`shared/commands.ts`): validated, permitted and applied in one transaction. Records are added, not overwritten.
 - Projection, risks, options and costs are computed from those records on every read (`server/domain/`). Nothing derived is stored, so it cannot go stale.
 - Each persona receives only its own orders. The floor operator receives no money, decisions or emails.
-- A model words the trade-offs and the email opening; for those it is sent no figures and its text is rejected if it contains any. It also reads a pasted supplier note: amounts of money are removed first, code checks what it read against the note's words, and a person saves it. It changes no record.
+- A model words the trade-offs and the email opening; for those it is sent no figures and its text is rejected if it contains any. It also reads a pasted supplier note: amounts of money are removed first, code checks that the words are in the note and works out the date and quantity they name, and a person saves it. The message is saved as it came. For a photo of a slip, code can check only the format, so the person compares it with the photo. A model changes no record and makes no calculation.
+
+### Assumptions and limits
+
+| Area | What it does and does not do |
+|---|---|
+| Projection | Cutting, sewing, finishing and packing, in that order. Washing, printing and embroidery are not modelled. Each order is projected by itself |
+| Contributing delays | The working days an order would finish earlier without each recorded delay, and without every combination of them. A range shows where delays overlap. An estimate from recorded dates, not a ruling on cause or contract |
+| What if | An output cut slows all four stages alike. Stopped lines slow sewing only |
+| Buffer | Working days a whole order could stop, starting today, and still be projected to make its booked cut-off |
+| Costs | Added freight or overtime only. Storage, bank charges and discounts are not counted. A total is a sum of separate estimates, not the best plan for a factory. A missing rate is shown as missing, never as zero |
+| What to protect first | A simple rule: smallest buffer first. In 32 sample scenarios it missed as few orders as the best of every possible priority list; in 17 of them no order was missed either way. It does not look for the lowest cost, and it assumes output moves between orders without changeover loss |
+| Can we take it? | Sewing capacity only |
+| Working hours | 10 hours a day is a set limit, to be confirmed with the factory's compliance team. Weekly and yearly limits are not tracked |
 
 ## What is simulated
 
-- All orders and figures are invented: the scenario is in `server/db/scenario.ts`, and six months of finished orders are in `server/db/past.ts`. How far a line's daily output swings around its plan follows real records (see Data credit). Freight rates, weights and prices are illustrative. Daily overtime is capped at 10 hours/day under the Bangladesh Labour Act 2006 (§§ 100 & 108; weekly 60 h and yearly-average 56 h caps are not modelled).
+- All orders and figures are invented: the scenario is in `server/db/scenario.ts`, and six months of finished orders are in `server/db/past.ts`. How far a line's daily output swings around its plan follows real records (see Data credit). Freight rates, weights and prices are illustrative. PO-2066 has no rates on purpose, so a missing cost can be seen.
 - Without a model configured, the trade-off text and the email opening are templates, and are labelled as such.
 - Meridian sends nothing. An approved email is copied into the merchandiser's own mail client.
 

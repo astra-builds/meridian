@@ -149,6 +149,8 @@ Agreed 19 Dec, after a washing head described Efficient ERP and we read FastReac
 
 **4. Evidence check and early notice** (`server/domain/evidence.ts`). Beside each contributing delay: what is on record, what is missing and what only a person can look up, such as the order terms. Our own floor is held to the same standard. The merchandiser can approve an early notice to the buyer, written by code: dates, our own delay, the estimated effect, no cost and no request. Kept as an action of kind `notice`. It judges no one and does not say the evidence is enough.
 
+**5. The story page** opens on *What does it hit? What contributed? What can we do?* and gains a What if chapter. A sewing report of 0 pieces slows an estimate and no longer wipes it out.
+
 ## To Demo Day (16–20 Dec)
 Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec" rule. Build window closes Sun 20 Dec 23:59; Mon 21 Dec is setup and polish, code freeze 14:00.
 
@@ -182,10 +184,14 @@ Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec
 **Outside the code:** a garments professional checks split shipments, who pays for delays, the cost method and Friday working. The Labour Act sections quoted are checked against the text. Redo the pitch deck. Free port 8787 on the demo laptop.
 
 ## Demo (8 min)
-Can we take this order (1:15) · Today, and the 18,500 typo refused (1:00) · supplier's note pasted, the order turns late (1:00) · whose delay (1:15) · four options, conditions, approval (1:45) · cost request (0:45) · what lateness cost (0:45) · AI off (0:15). Steps not built yet are skipped.
+**Recorded, one order from start to finish.** PO-2048: 18,000 jackets, agreed 26 Dec, cut-off 29 Dec (0:30) · the supplier's message is pasted, AI points at the words, code works out the date, Nadia saves it (1:00) · 6 working days late and the vessel missed (0:45) · what contributed: 5, 0 and 1 not explained, and which evidence is missing (1:15) · four ways out with their formulas (1:00) · the manager approves, the early notice or request is ready (1:00).
+
+**Hypothetical.** Say "none of this has happened". Reset, then What if: Dhaka · Unit 3 at 50% for 10 working days (1:15) · what to protect first, and who waits (0:45). The cost cliff is *Factory closed*: 3 days add nothing, the 4th $8,000.
+
+**Close.** AI off, the same answers (0:30). The order check and Analytics are for the business part and Q&A.
 
 ## Say openly to judges
-Production is not tracked per colour. Shared line capacity is not modelled. Supplier dates and ready quantities are people's statements. AI explains, drafts and reads a note; it calculates nothing, and a person saves what it read. A buyer must agree to any late departure.
+Meridian works beside an ERP; no ERP connection is built. No factory has used it on its own orders, and the projection has not been compared with real outcomes. Every sample figure is illustrative. Production is not tracked per colour. Orders are projected one by one. The limits are in one table in `README.md`. Supplier dates and ready quantities are people's statements. AI explains, drafts and reads a note; it calculates nothing, and a person saves what it read. A buyer must agree to any late departure.
 
 ## Industry check (pitch member, by 18 Dec)
 1. When one colour's fabric is short, do you ship in parts? Who has to agree?
