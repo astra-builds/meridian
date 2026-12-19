@@ -7,9 +7,9 @@ type Sig = { id: string; tag: string; title: string; detail: string; src: string
 
 // listed in the order a person would *notice* them
 const SIGNALS: Sig[] = [
-  { id: "prod", tag: "Production", title: "Production behind pace", detail: "Line 7 · 74% of plan, third day running", src: "Line report", at: 0.1, ox: 30, rot: -1.8, role: "Our side", days: `${WHOSE.floor} days` },
+  { id: "prod", tag: "Production", title: "Production behind pace", detail: "Line 7 · 74% of plan, third day running", src: "Line report", at: 0.1, ox: 30, rot: -1.8, role: "Our own floor", days: `${WHOSE.floor} days` },
   { id: "fabric", tag: "Material", title: "Fabric short for cutting", detail: `${PO.fabricShort} still to arrive · cutting stops ${PO.cuttingStops}`, src: "Store report", at: 0.28, ox: -90, rot: 1.4, role: "The same delay", days: "Counted above" },
-  { id: "eta", tag: "Supplier", title: "Supplier promise moved", detail: `${PO.etaWas} → ${PO.etaNow} · ${PO.supplier}, chosen by the buyer`, src: "Message · recorded by Nadia", at: 0.44, ox: 40, rot: -1.1, role: "Buyer’s side", days: `${WHOSE.buyer} days` },
+  { id: "eta", tag: "Supplier", title: "Supplier promise moved", detail: `${PO.etaWas} → ${PO.etaNow} · ${PO.supplier}, chosen by the buyer`, src: "Message · recorded by Nadia", at: 0.44, ox: 40, rot: -1.1, role: "Supplier’s new date", days: `${WHOSE.buyer} days` },
   { id: "ship", tag: "Shipment", title: "Ex-factory projected late", detail: `${PO.exf} → ${PO.exfProj} · +${PO.slip} days · Estimated`, src: "Computed from the records", at: 0.6, ox: -60, rot: 1.9, role: "Result", days: `${PO.slip} days late` },
 ];
 const CAUSAL = ["eta", "fabric", "prod", "ship"];
@@ -100,7 +100,7 @@ export default function Risk() {
           <div className="relative flex flex-col lg:justify-between lg:py-6">
             <div>
               <p className="mono opacity-75">
-                <span className="text-amber">04</span> · Whose delay is it?
+                <span className="text-amber">04</span> · What contributed?
               </p>
               <div className="mt-4 flex items-end gap-5 md:mt-8">
                 <div>
@@ -153,11 +153,11 @@ export default function Risk() {
               <AnimatePresence mode="wait">
                 {end ? (
                   <motion.p key="end" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.7 }} className="display max-w-[24ch] text-[clamp(1.5rem,2.8vw,2.5rem)] leading-[1.1]">
-                    Without the buyer’s supplier delay: {WHOSE.without}, <em className="text-amber">and on the vessel.</em>
+                    Without the supplier’s delay: {WHOSE.without}, <em className="text-amber">and on the vessel.</em>
                   </motion.p>
                 ) : (
                   <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mono max-w-xs opacity-55">
-                    {shown === 0 ? "Everything looks fine." : shown < 4 ? "Signals arrive one at a time. Each looks like its own problem." : "Four signals, one late order. Code runs the projection again without each delay, to see whose days they are."}
+                    {shown === 0 ? "Everything looks fine." : shown < 4 ? "Signals arrive one at a time. Each looks like its own problem." : "Four signals, one late order. Code runs the projection again without each delay, to estimate what it adds."}
                   </motion.p>
                 )}
               </AnimatePresence>
@@ -183,7 +183,7 @@ export default function Risk() {
             <AnimatePresence>
               {causal && (
                 <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: 0.5 }} className="mono mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 opacity-70">
-                  <span className="text-[#f09a4d]">{WHOSE.buyer} buyer’s side</span>+<span>{WHOSE.floor} our floor</span>+<span>{WHOSE.other} left over</span>=<span className="text-[#ef5a43]">{PO.slip} days late · Estimated</span>
+                  <span className="text-[#f09a4d]">{WHOSE.buyer} supplier</span>+<span>{WHOSE.floor} our floor</span>+<span>{WHOSE.other} not explained</span>=<span className="text-[#ef5a43]">{PO.slip} days late · Estimated</span>
                 </motion.div>
               )}
             </AnimatePresence>

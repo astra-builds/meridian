@@ -9,9 +9,10 @@ import { checkOrder, loadOf } from "../server/domain/capacity.js";
 import { causesOf } from "../server/domain/causes.js";
 import { DEMO_TODAY } from "../server/domain/clock.js";
 import { dayName } from "../server/domain/format.js";
+import { protectFirst, tryDisruption } from "../server/domain/disruption.js";
 import { assess } from "../server/domain/health.js";
 import { inWages } from "../server/domain/wages.js";
-import { CHECKS, CHECK_QTY, LATE, ORDERS, PO, WHOSE } from "./data";
+import { CHECKS, CHECK_QTY, CLIFF, LATE, ORDERS, PO, PROTECT, WHOSE } from "./data";
 
 const rows = withPast(buildSeed());
 
@@ -22,7 +23,7 @@ test("the orders are the sample's", () => {
   }
 });
 
-test("whose delay, once the supplier's date moves", () => {
+test("what contributed, once the supplier's date moves", () => {
   const moved = { ...rows, materialEvents: [...rows.materialEvents, { id: "p1", requirementId: "mat-po-2048-olive", kind: "commitment" as const, qty: 4000, date: "2026-12-28", state: "confirmed" as const, sourceType: "phone", actorId: "nadia", recordedAt: "2026-12-21T09:45:00+06:00", supersedesId: "mat-po-2048-olive-eta" }] };
   const c = causesOf(moved, moved.orders.find((o) => o.poNumber === PO.id)!, DEMO_TODAY)!;
   const days = (side: string) => c.causes.filter((x) => x.side === side).reduce((sum, x) => sum + x.days!, 0);
@@ -55,4 +56,16 @@ test("what late orders cost", () => {
     neverRaised: buyer((o) => (o.asked === null ? o.cost : 0)),
     wages: inWages(total),
   });
+});
+
+test("what if: the cost of lost days, and what to protect first", () => {
+  const order = rows.orders.find((o) => o.poNumber === PO.id)!;
+  const closed = (days: number) => tryDisruption(rows, [order], DEMO_TODAY, { factoryId: "dhk3", loss: { kind: "closed", amount: 0, days }, supplier: null });
+  expect(CLIFF.map((_, i) => closed(i + 1).total)).toEqual([...CLIFF]);
+  /* The page says it is a split by then. */
+  expect(CLIFF.every((cost, i) => !cost || (closed(i + 1).tried[0].cost as { option?: { id: string } }).option?.id === "split")).toBe(true);
+  const { equal, first, sequence } = protectFirst(rows, rows.orders, DEMO_TODAY, { factoryId: "dhk3", loss: { kind: "percent", amount: 50, days: 10 }, supplier: null })!;
+  const later = (t: typeof equal, id: string) => t.tried.find((x) => x.order.id === id)!.later;
+  expect(sequence.map(({ order: o, buffer }) => ({ po: o.poNumber, buffer, equal: later(equal, o.id), first: later(first, o.id) }))).toEqual([...PROTECT]);
+  expect([equal, first].map((t) => t.tried.filter((x) => x.outcome === "lost").length)).toEqual([PROTECT.filter((p) => p.equal > p.buffer).length, PROTECT.filter((p) => p.first > p.buffer).length]);
 });

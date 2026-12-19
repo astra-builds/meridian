@@ -3,7 +3,7 @@ import { motion, MotionValue, useScroll, useTransform } from "framer-motion";
 import { Mark } from "./Nav";
 
 const LINE_A = "Your factory already has the records.".split(" ");
-const LINE_B = "Meridian shows whose delay it was.".split(" ");
+const LINE_B = "Meridian shows what to do next.".split(" ");
 
 function Word({ w, i, total, p, accent }: { w: string; i: number; total: number; p: MotionValue<number>; accent?: boolean }) {
   const a = 0.08 + (i / total) * 0.7;
@@ -36,7 +36,7 @@ export default function Finale({ onEnter }: { onEnter: (x: number, y: number) =>
             </span>
             <span className="mt-[0.15em] block">
               {LINE_B.map((w, i) => (
-                <Word key={i} w={w} i={LINE_A.length + i} total={all} p={p} accent={w === "whose" || w === "delay"} />
+                <Word key={i} w={w} i={LINE_A.length + i} total={all} p={p} accent={w === "do" || w === "next."} />
               ))}
             </span>
           </h2>
@@ -62,9 +62,9 @@ export default function Finale({ onEnter }: { onEnter: (x: number, y: number) =>
           </motion.h2>
           <div className="relative mt-8 flex flex-col gap-3">
             {[
-              ["Can we take it?", "01", "l"],
-              ["Whose delay is it?", "02", "r"],
-              ["Who pays?", "03", "l"],
+              ["What does it hit?", "01", "l"],
+              ["What contributed?", "02", "r"],
+              ["What can we do?", "03", "l"],
             ].map(([t, n, side], i) => (
               <motion.div
                 key={n}
@@ -127,7 +127,7 @@ export default function Finale({ onEnter }: { onEnter: (x: number, y: number) =>
 
         <footer className="mono mt-20 flex w-full max-w-[1280px] flex-col items-center justify-between gap-3 border-t hair-dark pt-5 text-ivory/40 md:flex-row">
           <span className="flex items-center gap-2">
-            <Mark size={16} /> Meridian · Order risk and decisions for ready-made garments
+            <Mark size={16} /> Meridian · Disruption decision support for ready-made garments
           </span>
           <span>Sample data · 2026</span>
         </footer>

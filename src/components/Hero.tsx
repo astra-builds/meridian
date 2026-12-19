@@ -34,7 +34,7 @@ const LABELS = [
   "Trims delayed",
   "AQL fail · 2.5",
   "LC amendment",
-  "Whose delay?",
+  "Which vessel?",
   "PO-2051",
   "Wash unit down",
   "Buyer comment",
@@ -471,9 +471,9 @@ export default function Hero() {
             <span className="text-left">{"DIAN".split("").map((c, i) => letter(c, i, 0.3))}</span>
           </h1>
           <div className="mt-[clamp(1.5rem,4vh,3rem)] flex flex-col gap-3">
-            {tag("Can we take it?", "01", "l", 1.0)}
-            {tag("Whose delay is it?", "02", "r", 1.45)}
-            {tag("Who pays?", "03", "l", 1.9)}
+            {tag("What does it hit?", "01", "l", 1.0)}
+            {tag("What contributed?", "02", "r", 1.45)}
+            {tag("What can we do?", "03", "l", 1.9)}
           </div>
         </div>
 
@@ -495,7 +495,7 @@ export default function Hero() {
           animate={ready ? { opacity: 1 } : {}}
           transition={{ delay: 2.2, duration: 1 }}
         >
-          Order risk and decisions
+          Disruption decision support
           <br />
           for garment manufacturing
         </motion.div>

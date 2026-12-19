@@ -5,12 +5,13 @@ export const CHAPTERS = [
   { id: "fragmentation", n: "01", label: "Fragmentation" },
   { id: "connection", n: "02", label: "Connection" },
   { id: "picture", n: "03", label: "Operational picture" },
-  { id: "risk", n: "04", label: "Whose delay" },
+  { id: "risk", n: "04", label: "What contributed" },
   { id: "language", n: "05", label: "Records" },
   { id: "intelligence", n: "06", label: "Intelligence" },
   { id: "people", n: "07", label: "People" },
   { id: "loop", n: "08", label: "Action" },
-  { id: "ledger", n: "09", label: "The next order" },
+  { id: "whatif", n: "09", label: "What if" },
+  { id: "ledger", n: "10", label: "The next order" },
 ];
 
 export function Mark({ className = "", size = 22 }: { className?: string; size?: number }) {
