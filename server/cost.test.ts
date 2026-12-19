@@ -50,7 +50,8 @@ test("the request names the dates, both sides and the added cost, and no rate or
   const text = await textFor(4000);
   for (const part of ["Alba Fabrics changed its date", "Tue 22 Dec to Mon 28 Dec", "Sewing has made 12,960 of 15,000", "does not move the finish date", "2,500 pieces · by air", "$8,000", "cover $4,000", "Lab dip, olive"]) expect(text).toContain(part);
   for (const secret of ["$12", "4.5", "0.5", "$4.00", "0.8", "216,000", "margin"]) expect(text).not.toContain(secret);
-  expect(text.toLowerCase()).not.toMatch(/proof|liable|fault|breach/);
+  expect(text.toLowerCase()).not.toMatch(/proof|liable|fault|breach|caused|your side/);
+  expect(text).toContain("not a statement about the contract");
 });
 
 test("the merchandiser prepares it, the manager approves it, and the answer is recorded once", async () => {
@@ -83,6 +84,15 @@ test("there is nothing to ask when the factory chose the supplier, no cost was a
   const effect = decision.effect as DecisionEffect;
   expect(mostToAsk(decision)).toBe(8000);
   expect(mostToAsk({ ...decision, effect: { ...effect, causes: { ...effect.causes!, withoutBuyer: null } } })).toBeNull();
+  /* A delay whose removal would not bring the finish forward supports nothing, and our own part is said. */
+  const asked = (causes: Partial<NonNullable<DecisionEffect["causes"]>>) => ({ ...decision, effect: { ...effect, causes: { ...effect.causes!, ...causes } } });
+  expect(mostToAsk(asked({ withoutBuyer: { likely: "2027-01-03", days: 7, makesVessel: true } }))).toBeNull();
+  const order = (await rowsOf("manager")).orders.find((o) => o.poNumber === po)!;
+  const text = (causes: Partial<NonNullable<DecisionEffect["causes"]>>) => costRequestText({ order, buyer: "N", sender: "Nadia", inputs: effect.inputs, causes: { ...effect.causes!, ...causes }, approvals: [], amount: 1 });
+  expect(text({ oursAlone: true })).toContain("Without our own delays alone, the cut-off would also have been made.");
+  expect(text({ oursAlone: false })).not.toContain("would also have been made");
+  /* A decision kept with the earlier method still writes its request. */
+  expect(text({ shared: undefined, oursAlone: undefined, causes: effect.causes!.causes.map(({ range: _, ...c }) => c) })).toContain("5 working days");
   /* A decision made before causes were kept. */
   expect(mostToAsk({ ...decision, effect: { inputs: effect.inputs } })).toBeNull();
   await seedDb(db);

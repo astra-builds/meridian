@@ -120,6 +120,21 @@ Agreed 14 Dec, after testing every role in a browser. A, B and C were built on 1
 
 **Docs and demo (18 Dec):** this file, `CLAUDE.md` (deferred list, a third AI task, invariant 6), `README.md`, the story copy, `npm run ai:warm`.
 
+## Disruption decision support (19–20 Dec)
+Agreed 19 Dec, after a washing head described Efficient ERP and we read FastReactPlan's pages. It reverses the headline "Whose delay, who pays" below. Everything built stays.
+
+**Position.** Meridian is disruption decision support for garment factories. When something disrupts an order it estimates the impact, shows which recorded delays contributed, compares the ways out and keeps the evidence behind the decision. It works beside an ERP. No ERP connection is built: records are typed in, pasted from a message or read from a photo.
+
+**Order of work:** 1 the method and its words · 2 a disruption across every order · 3 what to protect first · 4 an evidence check and early notice · 5 the story page and a full regression · 6 the limits in one place · 7 only if all that is merged: describing a disruption in words. Cut from 7, then 4, then 3. No new feature after 15:00 on Sun 20 Dec.
+
+**1. Contributing delays.** `G(S)` is how many working days earlier an order would finish without the set of delays `S`, signed.
+- *Alone* is `G` of one delay. *Shared* is `G(all)` less the sum of those. The *difference* is the lateness less `G(all)`: above zero it is not explained, below zero the plan had room the delays used up.
+- The *range* is the least and most a delay adds over every combination of the others, up to five delays. It shows only when its ends differ. No formula divides shared days, because that is a question of fairness for the two companies.
+- Nothing is cut off at zero. A negative effect is listed as unusual and supports no request. A run without a date is "cannot be estimated", not 0.
+- Who chose a supplier and where a delay began are recorded. Who is liable is not assessed.
+- **Reading a note:** code works out the day from the words ("next Monday" is the first Monday after today) and leaves it blank if the model read another. The pasted message is saved as it came. A slip's words are saved with the arrival and are called *format checked*, never matched to the photo.
+- The 10-hour day is a set limit to confirm, not a ruling on the law. The order check covers sewing only.
+
 ## To Demo Day (16–20 Dec)
 Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec" rule. Build window closes Sun 20 Dec 23:59; Mon 21 Dec is setup and polish, code freeze 14:00.
 
@@ -267,10 +282,11 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **AI mode** | `live` · `cached` · `off`. The demo must work in all three. | — |
 | **Supplier note** | Words a supplier sent, pasted to fill a promise form and kept on the promise. Not a message store. | message, inbox |
 | **Cause** | One delay still holding an order back, with a side and the days won back if it had not happened. Estimated. | blame, fault |
-| **Side** | Whose delay a cause is: the buyer's (their chosen supplier) or the factory's. | liable party |
+| **Contributing delay** | A recorded delay and the working days it is estimated to add. | cause, fault |
+| **Chosen by** | Who picked a supplier, the buyer or the factory. It does not say who answers for a delay. | side, liable party |
 | **Approval** | Something the buyer must answer (lab dip, sample, trim card), with when it was sent, due and answered. Evidence only; it adds no days. | sign-off |
 | **Cost request** | The text asking the buyer to share an added cost, approved by the manager. | claim, invoice |
-| **Load** | Sewing work booked in a factory against the lines it has, in line-days. 100% is normal hours; 125% is the 10-hour legal day. Estimated. | capacity utilisation, efficiency |
+| **Load** | Sewing work booked in a factory against the lines it has, in line-days. 100% is normal hours; 125% is the set limit of 10 hours a day. Estimated. | capacity utilisation, efficiency |
 | **Line-day** | One sewing line working one normal day. | man-day |
 | **Of plan** | A line's good pieces against its share of that order's daily plan. Lets different styles be compared. Never a ranking. | efficiency, performance score |
 | **Kept promise** | Everything arrived by the first date the supplier gave. | on-time rate |

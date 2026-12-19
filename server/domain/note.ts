@@ -1,6 +1,6 @@
-/* Reading a supplier's note into a promise. A model may point at the words and
-   say what they mean; code checks that the words are in the note and that the
-   value agrees with them. Without a model, only plain dates and quantities are
+/* Reading a supplier's note into a promise. A model may point at the words;
+   code checks that they are in the note, works out the date or quantity they
+   name, and leaves the field blank if the model read it differently. Without a model, only plain dates and quantities are
    read. Whatever is unsure is left blank for the person to type. */
 import { addDays } from "./calendar.js";
 import { dayName, num } from "./format.js";
@@ -37,24 +37,33 @@ const amounts = (text: string) => [...flat(text).matchAll(/(\d[\d,]*(?:\.\d+)?)\
 const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 const realDate = (date: string) => /^20\d\d-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date);
 
-/** What is wrong with a date against the words it was read from, or null. */
-function dateProblem(date: string, words: string, today: string): string | null {
-  if (!realDate(date)) return "The date read is not a real date.";
-  if (date < today) return "The date read is in the past.";
-  if (date > addDays(today, 366)) return "The date read is more than a year away.";
+const DAYS = /\b(sun|mon|tue|wed|thu|fri|sat)(?:day|s|sday|rs|rsday|nesday|urday)?\b/g;
+const ORDINAL = /\b(\d{1,2})(?:st|nd|rd|th)\b/g;
+/** The first day from `from` that fits, within a year. */
+const firstDay = (from: string, fits: (date: string) => boolean) => {
+  for (let i = 0; i <= 366; i++) if (fits(addDays(from, i))) return addDays(from, i);
+  return null;
+};
+
+/** The day these words name, worked out here and never by the model. A weekday
+    is the first one after today. Null when they name none, or more than one. */
+export function dayNamed(words: string, today: string): string | null {
   const t = flat(words);
-  const [month, day] = [Number(date.slice(5, 7)), Number(date.slice(8))];
   const written = writtenDates(t);
-  const ordinals = [...t.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)\b/g)].map((m) => Number(m[1]));
-  const weekdays = WEEKDAYS.flatMap((w, i) => (new RegExp(`\\b${w}(?:day|sday|nesday|rsday|urday|s|rs)?\\b`).test(t) ? [i] : []));
+  const ordinals = [...t.matchAll(ORDINAL)].map((m) => Number(m[1]));
+  const weekdays = [...t.matchAll(DAYS)].map((m) => WEEKDAYS.indexOf(m[1]));
   const relative = /day after tomorrow/.test(t) ? 2 : /\btomorrow\b/.test(t) ? 1 : /\btoday\b/.test(t) ? 0 : null;
-  if (!written.length && !ordinals.length && !weekdays.length && relative === null) return `“${words}” does not name a day.`;
-  const agrees =
-    (!written.length || written.some((d) => d.day === day && d.month === month)) &&
-    (written.length > 0 || !ordinals.length || ordinals.includes(day)) &&
-    (!weekdays.length || weekdays.includes(weekdayOf(date))) &&
-    (relative === null || date === addDays(today, relative));
-  return agrees ? null : `${dayName(date)} does not agree with “${words}”.`;
+  const one = (found: (string | null)[]) => (new Set(found).size === 1 ? found[0] : null);
+  const day = (date: string) => Number(date.slice(8));
+  const date = written.length
+    ? one(written.map((d) => firstDay(today, (x) => day(x) === d.day && Number(x.slice(5, 7)) === d.month)))
+    : ordinals.length
+      ? one(ordinals.map((n) => firstDay(today, (x) => day(x) === n)))
+      : relative !== null
+        ? addDays(today, relative)
+        : one(weekdays.map((w) => firstDay(addDays(today, 1), (x) => weekdayOf(x) === w)));
+  /* "Tuesday 28 December" has to be a Tuesday. */
+  return date && weekdays.every((w) => w === weekdayOf(date)) && (relative === null || date === addDays(today, relative)) ? date : null;
 }
 
 /** Keeps only what the note bears out. */
@@ -63,9 +72,10 @@ export function checkRead(claim: NoteClaim, { note, today, outstanding }: NoteFa
   const inNote = (words: string | null): words is string => !!words && flat(note).includes(flat(words));
 
   if (claim.date && inNote(claim.dateWords)) {
-    const problem = dateProblem(claim.date, claim.dateWords, today);
-    if (problem) read.problems.push(problem);
-    else [read.date, read.dateWords] = [claim.date, claim.dateWords];
+    const named = dayNamed(claim.dateWords, today);
+    if (!named) read.problems.push(`“${claim.dateWords}” does not name one day. Type the date.`);
+    else if (named !== claim.date) read.problems.push(`“${claim.dateWords}” comes to ${dayName(named)} here, but the model read ${realDate(claim.date) ? dayName(claim.date) : "something else"}. Type the date.`);
+    else [read.date, read.dateWords] = [named, claim.dateWords];
   } else if (claim.date) read.problems.push("The date could not be found in the note.");
 
   if (inNote(claim.qtyWords)) {

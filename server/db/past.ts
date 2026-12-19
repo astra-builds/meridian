@@ -147,8 +147,8 @@ export function withPast(rows: Rows): Rows {
     const title = bySea ? "Split the shipment" : "Air everything";
     for (const [name, value] of [["kg_per_piece", kg], ["air_rate_per_kg", AIR], ["sea_rate_per_kg", SEA]] as const) out.figures.push({ id: `fig-${id}-${name}`, orderId: id, name, colour: "", value, enteredBy: merchandiserId, enteredAt: at(decidedOn, "10:00") });
     const causes: Causes = {
-      days: lateDays, likely: left, agreed, cutoff, missesVessel: true, other: 0,
-      causes: [{ key: `${side}:${mill}`, side, title: `${supplier} changed its date`, days: lateDays, facts: [{ text: `Main fabric moved from ${dayName(fabric.firstDate)} to ${dayName(fabric.arrived)}.`, source: `Change recorded 11:20 on ${dayName(add(fabric.firstDate, -1))}`, evidence: { type: "material_event", id: fabric.live } }] }],
+      days: lateDays, likely: left, agreed, cutoff, missesVessel: true, other: 0, shared: 0, oursAlone: side === "factory",
+      causes: [{ key: `${side}:${mill}`, side, title: `${supplier} changed its date`, days: lateDays, range: { low: lateDays, high: lateDays }, facts: [{ text: `Main fabric moved from ${dayName(fabric.firstDate)} to ${dayName(fabric.arrived)}.`, source: `Change recorded 11:20 on ${dayName(add(fabric.firstDate, -1))}`, evidence: { type: "material_event", id: fabric.live } }] }],
       withoutBuyer: side === "buyer" ? { likely: agreed, days: 0, makesVessel: true } : null,
     };
     const departures = [...(bySea ? [{ qty: bySea, how: "Sea, booked vessel", date: etd }] : []), { qty: flown, how: "Air, when packed", date: left }];

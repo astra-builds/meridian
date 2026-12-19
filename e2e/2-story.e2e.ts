@@ -36,6 +36,9 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await page.getByLabel(/Paste what they sent/).fill("4,000 m will reach you on 28 Dec");
   await page.getByRole("button", { name: "Read the note" }).click();
   await expect(page.getByLabel("Arrives on")).toHaveValue("2026-12-28");
+  /* What was pasted is kept as it came: there is no box to reword it in. */
+  await expect(page.getByText("Original message, saved as it came")).toBeVisible();
+  await expect(page.getByLabel("Note (optional)")).toHaveCount(0);
   await page.getByRole("button", { name: "Save promise" }).click();
   await said(page, "Supplier promise recorded");
   await expect(boss.getByRole("button", { name: /Choose how to ship this order/ })).toBeVisible({ timeout: 8000 });
@@ -48,10 +51,13 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await page.getByLabel("Packing assortment allows a split").selectOption("confirmed");
   await expect(page.getByText(/Not yet confirmed: packing/)).toHaveCount(0);
 
-  /* Whose delay: the buyer's supplier, and the vessel was lost because of it. */
-  const whose = page.getByRole("region", { name: "Whose delay" });
+  /* What contributed: the buyer's supplier, without which the vessel would have been made. */
+  const whose = page.getByRole("region", { name: "Contributing delays" });
   await expect(whose).toContainText("Sun 27 Dec, 1 working day late and on the vessel");
   await expect(whose).toContainText("Alba Fabrics changed its date");
+  await expect(whose).toContainText("chosen by the buyer");
+  await expect(whose).toContainText("1 working day not explained by any recorded delay");
+  await expect(whose).toContainText("Liability is not assessed here");
 
   await lookAs(page, "Operator");
   await page.goto("/app/order/PO-2048");
@@ -82,8 +88,8 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await expect(page.getByRole("heading", { name: "PO-2048" })).toBeVisible();
   await expect(page.getByText("No rule has fired.", { exact: false })).toBeVisible();
 
-  /* Who pays: the manager approves the request, the merchandiser records the answer. */
-  const pays = (p: typeof page) => p.getByRole("region", { name: "Who pays" });
+  /* The cost to discuss: the manager approves the request, the merchandiser records the answer. */
+  const pays = (p: typeof page) => p.getByRole("region", { name: "Cost to discuss with the buyer" });
   await boss.goto("/app/order/PO-2048");
   await pays(boss).getByLabel("Ask the buyer to pay ($)").fill("9000");
   await expect(pays(boss).getByRole("button", { name: "Approve this request" })).toBeDisabled();
@@ -106,7 +112,7 @@ test("the server going away is said plainly, and the screen recovers", async ({ 
   await expect(page.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
 });
 
-test("an order too big for legal hours is caught before the yes, and a later date fits", async ({ page }) => {
+test("an order too big for the set hours is caught before the yes, and a later date fits", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Today");
   await post(page, "/demo/reset");
@@ -116,7 +122,7 @@ test("an order too big for legal hours is caught before the yes, and a later dat
   await page.getByLabel("Pieces one line sews a day").fill("1000");
   await page.getByLabel("Ex-factory date the buyer wants").fill("2027-01-11");
   const answer = page.getByRole("region", { name: "Answer" });
-  await expect(answer).toContainText("Not within legal hours");
+  await expect(answer).toContainText("Above the set limit");
   await expect(answer).toContainText("Over the limit");
   await page.getByLabel("Ex-factory date the buyer wants").fill("2027-01-20");
   await expect(answer).toContainText("Yes, in normal hours");
@@ -151,5 +157,5 @@ test("analytics: a stop and its reason count at once, and the floor sees no mone
   await lookAs(page, "Manager");
   await menu(page, "Analytics");
   await cost.getByRole("button", { name: "PO-1238" }).click();
-  await expect(page.getByRole("region", { name: "Who pays" })).toContainText("The buyer pays $18,000 of $18,000");
+  await expect(page.getByRole("region", { name: "Cost to discuss with the buyer" })).toContainText("The buyer pays $18,000 of $18,000");
 });

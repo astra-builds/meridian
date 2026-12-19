@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { checkRead, plainRead, withoutMoney, type NoteClaim } from "./note.js";
+import { checkRead, dayNamed, plainRead, withoutMoney, type NoteClaim } from "./note.js";
 
 /* Monday 21 December 2026. */
 const facts = (note: string) => ({ note, today: "2026-12-21", unit: "m", outstanding: 4000 });
@@ -30,4 +30,13 @@ test("without a model, plain dates and quantities are read and nothing is guesse
 
 test("money is taken out before a note leaves the factory", () => {
   expect(withoutMoney("4,000 m at $2.10, total BDT 9,000 or 500 taka, on 28 Dec")).toBe("4,000 m at [amount], total [amount] or [amount], on 28 Dec");
+});
+
+test("the day is worked out from the words, and a model that names another is not believed", () => {
+  const on = (words: string) => dayNamed(words, "2026-12-21");
+  expect(["next Monday", "Tuesday", "on thurs", "tomorrow", "the 28th", "28 Dec", "Monday 28 December", "5/1", "15 Dec"].map(on)).toEqual(["2026-12-28", "2026-12-22", "2026-12-24", "2026-12-22", "2026-12-28", "2026-12-28", "2026-12-28", "2027-01-05", "2027-12-15"]);
+  expect(["soon", "Monday or Tuesday", "Tuesday 28 Dec", "28 Dec or 4 Jan", "31 Feb"].map(on)).toEqual([null, null, null, null, null]);
+  /* A Monday, but not the next one: this used to pass. */
+  const late = checkRead(claim({ date: "2027-01-04", dateWords: "next Monday" }), facts(note));
+  expect([late.date, late.problems]).toEqual([null, ["“next Monday” comes to Mon 28 Dec here, but the model read Mon 4 Jan. Type the date."]]);
 });
