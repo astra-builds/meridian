@@ -5,6 +5,7 @@ import { useState } from "react";
 import { fmt, useStatusColor } from "../components/panels";
 import { Button, Field, Source, inputClass } from "../ui/controls";
 import { MOST_DELAYS, approvalsOf, causesOf, type Approval, type Causes as Found, type Side } from "../../server/domain/causes.js";
+import { evidenceOf, lastTold, noticeText, type Check } from "../../server/domain/evidence.js";
 import { costBasis, costRequestOf, costRequestText, mostToAsk } from "../../server/domain/costRequest.js";
 import type { DecisionEffect } from "../../server/domain/decision.js";
 import { inputsChanged } from "../../server/domain/decision.js";
@@ -33,6 +34,7 @@ export default function Causes({ item }: { item: Item }) {
         {found && <span className="mono !text-[11px] text-ivory/60">{live ? `${days(found.days)} late now` : "As it stood when the plan was decided"}</span>}
       </header>
       {found && <Split found={found} item={item} />}
+      {live && live.causes.length > 0 && can(persona, "see_money", item.order) && <EvidenceCheck found={live} item={item} />}
       <Approvals item={item} list={approvals} records={records} />
     </section>
   );
@@ -102,6 +104,73 @@ function Split({ found, item }: { found: Found; item: Item }) {
         The projection is run again without each delay, then without every combination of them. The figure is how many working days earlier the order would finish. A range is the least and the most a delay adds across those combinations. Shared days are never split between people. These are estimates from recorded dates. They do not establish a cause.
       </Source>
     </div>
+  );
+}
+
+/* What is on record for each delay and what is missing, while it can still be got. */
+const MARK: Record<Check["state"], { sign: string; word: string; tone: "ok" | "warn" | null }> = { kept: { sign: "✓", word: "Kept", tone: "ok" }, missing: { sign: "✗", word: "Missing", tone: "warn" }, check: { sign: "?", word: "To look up", tone: null } };
+function EvidenceCheck({ found, item }: { found: Found; item: Item }) {
+  const { state, persona, today } = useWorld();
+  const color = useStatusColor();
+  const list = evidenceOf(state.rows, item.order, found, today);
+  const missing = list.flatMap((e) => e.checks).filter((c) => c.state === "missing").length;
+  return (
+    <section aria-label="Evidence check" className="border-b hair-dark p-5">
+      <p className="mono !text-[11px] text-ivory/70">Evidence check{missing > 0 && <span style={{ color: color("warn") }}> · {missing} missing</span>}</p>
+      <div className="mt-3 grid gap-4 xl:grid-cols-2">
+        {list.map((e) => (
+          <div key={e.key} className="min-w-0">
+            <p className="text-[13.5px]">{e.title}</p>
+            <ul className="mt-1.5 space-y-1.5">
+              {e.checks.map((c) => (
+                <li key={c.text} className="grid grid-cols-[1rem_minmax(0,1fr)] gap-2 text-[12.5px] leading-snug text-ivory/75">
+                  <span aria-hidden style={{ color: MARK[c.state].tone ? color(MARK[c.state].tone!) : undefined }}>{MARK[c.state].sign}</span>
+                  <span>
+                    <span className="sr-only">{MARK[c.state].word}: </span>
+                    {c.text}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {can(persona, "approve_email", item.order) && <Notice found={found} item={item} />}
+    </section>
+  );
+}
+
+function Notice({ found, item }: { found: Found; item: Item }) {
+  const { state, run, warn, busy } = useWorld();
+  const [copied, setCopied] = useState(false);
+  const body = noticeText({ order: item.order, buyer: item.buyer, sender: nameOf(state.rows, item.order.merchandiserId), causes: found });
+  const last = lastTold(state.rows, item.order.id);
+  const sent = last?.kind === "notice" && last.body === body ? last : null;
+  /* Once the plan itself has gone to the buyer, an early notice is too late to be one. */
+  if (last?.kind === "buyer_email") return null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(body);
+      setCopied(true);
+    } catch {
+      warn("The browser blocked copying. Select the text and copy it.");
+    }
+  };
+  return (
+    <details className="mt-4">
+      <summary className="mono cursor-pointer !text-[11px] text-amber">{sent ? "Early notice approved" : "Tell the buyer early"}</summary>
+      <div className="mt-3 space-y-3">
+        <Letter body={body} note={sent ? `Approved ${stamp(sent.decidedAt!)}` : "Draft, written by code from the records. No cost and no request"} />
+        {sent ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button look="accent" onClick={copy}>{copied ? "Copied" : "Copy notice"}</Button>
+            <p className="text-[12px] text-ivory/55">Meridian sends nothing.</p>
+          </div>
+        ) : (
+          <Button disabled={busy} onClick={() => run({ type: "notice", po: item.po, seen: body }, "Notice approved. Copy it into your mail client.")}>Approve this notice</Button>
+        )}
+      </div>
+    </details>
   );
 }
 

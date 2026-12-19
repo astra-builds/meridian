@@ -59,6 +59,15 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await expect(whose).toContainText("chosen by the buyer");
   await expect(whose).toContainText("1 working day not explained by any recorded delay");
   await expect(whose).toContainText("Liability is not assessed here");
+  /* The supplier's words were kept; the buyer has not been told until a notice is approved. */
+  const evidence = page.getByRole("region", { name: "Evidence check" });
+  await expect(evidence).toContainText("The supplier's own words are saved.");
+  await expect(evidence).toContainText("The buyer has not been told.");
+  await evidence.getByText("Tell the buyer early").click();
+  await expect(evidence).not.toContainText("$");
+  await evidence.getByRole("button", { name: "Approve this notice" }).click();
+  await said(page, /Notice approved/);
+  await expect(evidence).toContainText("Meridian cannot tell that it was sent.");
 
   await lookAs(page, "Operator");
   await page.goto("/app/order/PO-2048");

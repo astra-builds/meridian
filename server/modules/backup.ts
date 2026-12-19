@@ -96,7 +96,7 @@ function wrong(name: Name, rows: Record<string, unknown>[]) {
     }
     if (name === "events" && row.data != null && (typeof row.data !== "object" || Array.isArray(row.data))) return "events has a wrong data";
     if (name === "actions") {
-      if (!["option", "buyer_email", "cost_request", "cost_reply"].includes(row.kind as string)) return "actions has an unknown kind";
+      if (!["option", "buyer_email", "notice", "cost_request", "cost_reply"].includes(row.kind as string)) return "actions has an unknown kind";
       if (row.kind === "option" && !OptionActionEffect.safeParse(row.effect).success) return "actions has a wrong effect";
       if ((row.kind === "cost_request" || row.kind === "cost_reply") && !CostEffect[row.kind].safeParse(row.effect).success) return "actions has a wrong effect";
       if (row.kind === "buyer_email" && !EmailActionEffect.safeParse(row.effect).success) return "actions has a wrong effect";
