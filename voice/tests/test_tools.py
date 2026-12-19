@@ -360,12 +360,33 @@ async def test_resilient_gemini_stt_recognizes_bangla_and_falls_back_on_429(monk
     assert frames[0].text == "PO-2048 এর অবস্থা কী?"
     assert frames[0].language == Language.BN_BD
 
+    empty_fallback_inputs: list[bytes] = []
     for marker in ("[silence]", "(background noise)", ""):
         async def fake_silence(_wav_bytes: bytes, out: str = marker) -> str:
             return out
 
+        async def fake_empty_fallback(raw_pcm: bytes):
+            empty_fallback_inputs.append(raw_pcm)
+            return "", None
+
         monkeypatch.setattr(stt, "_transcribe_gemini", fake_silence)
+        monkeypatch.setattr(stt, "_transcribe_fallback", fake_empty_fallback)
         assert [f async for f in stt.run_stt(pcm)] == []
+    assert empty_fallback_inputs == [pcm] * 3
+
+    async def fake_unusable_gemini(_wav_bytes: bytes) -> str:
+        return "आदेश २०४८ की स्थिति क्या है?"
+
+    async def fake_bangla_fallback(raw_pcm: bytes):
+        assert raw_pcm == pcm
+        return "অর্ডার ২০৪৮ এর অবস্থা কী?", "bn"
+
+    monkeypatch.setattr(stt, "_transcribe_gemini", fake_unusable_gemini)
+    monkeypatch.setattr(stt, "_transcribe_fallback", fake_bangla_fallback)
+    recovered = [f async for f in stt.run_stt(pcm)]
+    assert len(recovered) == 1
+    assert recovered[0].text == "অর্ডার ২০৪৮ এর অবস্থা কী?"
+    assert recovered[0].language == Language.BN_BD
 
     async def fake_429(_wav_bytes: bytes) -> str:
         raise RuntimeError("429 RESOURCE_EXHAUSTED")

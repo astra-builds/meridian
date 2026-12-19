@@ -193,7 +193,7 @@ class VoiceConfig:
     gemini_tts_model: str
     gemini_tts_voice: str
     models_dir: Path
-    gemini_stt_model: str = "gemini-3.1-flash-lite"
+    gemini_stt_model: str = "gemini-3.5-flash-lite"
     edge_bn_voice: str = "bn-BD-PradeepNeural"
     fast_tts: bool = True
     voice_mode: str = "auto"
@@ -239,7 +239,7 @@ def get_config() -> VoiceConfig:
     has_gemini_stt = bool(gemini_api_key or (llm_model.lower().startswith("gemini-") and llm_api_key))
     default_stt = "gemini" if has_gemini_stt else "local"
     default_tts = "gemini" if gemini_api_key else "piper"
-    default_gemini_stt = llm_model if llm_model.lower().startswith("gemini-") else "gemini-3.1-flash-lite"
+    default_gemini_stt = llm_model if llm_model.lower().startswith("gemini-") else "gemini-3.5-flash-lite"
     fast_tts = os.environ.get("VOICE_FAST_TTS", "1").strip().lower() not in ("0", "false", "no", "off")
     voice_mode = os.environ.get("VOICE_MODE", "auto").strip().lower() or "auto"
     raw_live_model = os.environ.get("GEMINI_LIVE_MODEL", "models/gemini-3.8-live").strip() or "models/gemini-3.8-live"
@@ -418,7 +418,7 @@ def build_stt(cfg: VoiceConfig, language: str | None = None):
                     except Exception as exc:
                         err = str(exc)
                         if "_transcribe_gemini" not in self.__dict__:
-                            alt_model = "gemini-3.5-flash-lite" if self._model_name == "gemini-3.1-flash-lite" else "gemini-3.1-flash-lite"
+                            alt_model = "gemini-3.5-flash-lite" if self._model_name == "gemini-3.5-flash-lite" else "gemini-3.1-flash-lite"
                             try:
                                 raw_text = await self._transcribe_with_model(wav_bytes, alt_model)
                                 text = _clean_stt_text(raw_text)
