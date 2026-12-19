@@ -135,6 +135,13 @@ Agreed 19 Dec, after a washing head described Efficient ERP and we read FastReac
 - **Reading a note:** code works out the day from the words ("next Monday" is the first Monday after today) and leaves it blank if the model read another. The pasted message is saved as it came. A slip's words are saved with the arrival and are called *format checked*, never matched to the photo.
 - The 10-hour day is a set limit to confirm, not a ruling on the law. The order check covers sewing only.
 
+**2. A disruption across every order** (`server/domain/disruption.ts`, screen **What if**). One supposed event: a factory closed, its output cut to a percentage, sewing lines stopped, a supplier late, or a loss and a late supplier together. It runs in the browser on the records already loaded, so it has no route and can save nothing. Managers and merchandisers only.
+- Each order is tried by itself with the same `assess` and `buildOptions`. Output is worked through day by day.
+- **Buffer:** working days the whole order could stop, starting today, and still be projected to make its booked cut-off.
+- **Cost** has two levels: an order's cheapest way out that does not wait for a later vessel, and the sum of those. The best joint plan for a factory is not computed and never claimed. An order that would miss anyway is not added.
+- A missing rate is named and counted, never zero. PO-2066 has no rates in the sample so the gap can be seen.
+- "Show the working" comes from the same run as the result.
+
 ## To Demo Day (16–20 Dec)
 Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec" rule. Build window closes Sun 20 Dec 23:59; Mon 21 Dec is setup and polish, code freeze 14:00.
 
@@ -282,6 +289,8 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **AI mode** | `live` · `cached` · `off`. The demo must work in all three. | — |
 | **Supplier note** | Words a supplier sent, pasted to fill a promise form and kept on the promise. Not a message store. | message, inbox |
 | **Cause** | One delay still holding an order back, with a side and the days won back if it had not happened. Estimated. | blame, fault |
+| **Buffer** | Working days a whole order could stop, starting today, and still be projected to make its booked cut-off. | slack, spare days |
+| **Disruption** | A supposed event on the What if screen. It has not happened and is not recorded. | incident, event |
 | **Contributing delay** | A recorded delay and the working days it is estimated to add. | cause, fault |
 | **Chosen by** | Who picked a supplier, the buyer or the factory. It does not say who answers for a delay. | side, liable party |
 | **Approval** | Something the buyer must answer (lab dip, sample, trim card), with when it was sent, due and answered. Evidence only; it adds no days. | sign-off |

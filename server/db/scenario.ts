@@ -62,6 +62,9 @@ const BACKGROUND: [BuyerId, string, number, FactoryId, number, [number, number, 
   ["northgate", "Field jacket", 12000, "dhk3", 37, [0, 0, 0, 0]],
 ];
 
+/** Packed weight of one piece, in kg. Illustrative. */
+const KG: Record<string, number> = { "Rib tee": 0.2, Chino: 0.5, "Fleece zip": 0.6, "Poplin shirt": 0.3, "Cargo trouser": 0.6, "Oxford shirt": 0.3, "Linen shirt": 0.25, "Crew sweatshirt": 0.5, Shorts: 0.35, "Quilted vest": 0.5, Polo: 0.3, Jogger: 0.45, Overshirt: 0.5, "Rain shell": 0.5, Dress: 0.35, Hoodie: 0.6, "Knit tee": 0.2, "Field jacket": 0.8 };
+
 const DAILY_2048: Record<StageKey, number> = { cutting: 3000, sewing: 3000, finishing: 2600, packing: 2400 };
 
 /** Splits a total over the working days before today, newest day first. */
@@ -202,7 +205,17 @@ export function buildSeed(): Rows {
   figure("max_hours", 10);
   figure("overtime_cost_per_line_hour", 25);
 
-  /* What the buyer was asked to approve. Evidence beside the causes. */
+  /* Illustrative weights and rates for the other orders, so a disruption across
+     them can be costed. PO-2066 is left without any on purpose: a gap has to be
+     seen as a gap. */
+  for (const o of specs.filter((x) => x.po !== "PO-2048" && x.po !== "PO-2066")) {
+    const id = o.po.toLowerCase();
+    for (const [name, value] of [["kg_per_piece", KG[o.style] ?? 0.5], ["air_rate_per_kg", 4.5], ["sea_rate_per_kg", 0.5]] as const) {
+      rows.figures.push({ id: `fig-${id}-${name}`, orderId: id, name, colour: "", value, enteredBy: o.merchandiser ?? "nadia", enteredAt: at(-12, "15:00") });
+    }
+  }
+
+  /* What the buyer was asked to approve. Evidence beside the delays. */
   const waited = (key: string, item: string, sent: number, due: number, answered: number) => {
     const row = { orderId: "po-2048", item, sentOn: workDay(sent), answerDue: workDay(due), recordedBy: "nadia" };
     rows.approvals.push({ ...row, id: `apr-2048-${key}`, answeredOn: null, recordedAt: `${workDay(sent)}T15:00:00+06:00`, supersedesId: null }, { ...row, id: `apr-2048-${key}-answer`, answeredOn: workDay(answered), recordedAt: `${workDay(answered)}T11:00:00+06:00`, supersedesId: `apr-2048-${key}` });

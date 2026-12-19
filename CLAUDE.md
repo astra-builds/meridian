@@ -118,7 +118,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - Use the state words *Planned · Reported · Confirmed · Estimated · Proposed · Stale*.
 - Every red item shows a reason, an owner and the next permissible action.
 - AI output is marked as such and shows its sources. Tables, filters and forms reach the same data without AI.
-- Six screens: Today, Orders, Materials, Floor entry, Analytics, Setup. Analytics counts records; it predicts nothing and ranks no line. Persona landings:
+- Seven screens: Today, Orders, What if, Materials, Floor entry, Analytics, Setup. What if is always headed *Hypothetical* and saves nothing. Analytics counts records; it predicts nothing and ranks no line. Persona landings:
   - Manager → Today
   - Merchandiser → Today
   - Operator → Floor entry

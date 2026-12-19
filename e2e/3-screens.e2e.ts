@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { post, signIn } from "./helpers";
 
-const SCREENS = ["/app", "/app/order", "/app/order/PO-2048", "/app/order/PO-2066/edit", "/app/new", "/app/check", "/app/materials", "/app/floor", "/app/analytics", "/app/setup", "/app/account"];
+const SCREENS = ["/app", "/app/order", "/app/order/PO-2048", "/app/order/PO-2066/edit", "/app/new", "/app/check", "/app/what-if", "/app/materials", "/app/floor", "/app/analytics", "/app/setup", "/app/account"];
 const slip = { type: "promise", requirementId: "mat-po-2048-olive", qty: 4000, date: "2026-12-28", via: "phone", note: "", replaces: "mat-po-2048-olive-eta" };
 
 async function problems(page: Page, skip: string[] = []) {
@@ -16,7 +16,7 @@ const ready = (page: Page) => expect(page.getByText("Loading the records…")).t
 
 for (const theme of ["dark", "light"]) {
   test(`${theme} theme passes the accessibility rules on every screen`, async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(210_000);
     await page.addInitScript((t) => localStorage.setItem("mcc-theme", t), theme);
     await page.goto("/app");
     const found: Record<string, string[]> = { "sign in": await problems(page) };
@@ -38,8 +38,8 @@ for (const theme of ["dark", "light"]) {
 }
 
 test("nothing scrolls sideways at phone, tablet or laptop width", async ({ page }) => {
-  /* Eleven screens at four widths. */
-  test.setTimeout(150_000);
+  /* Twelve screens at four widths. */
+  test.setTimeout(180_000);
   await signIn(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Today");
   const wide: string[] = [];
@@ -58,6 +58,15 @@ test("nothing scrolls sideways at phone, tablet or laptop width", async ({ page 
     }
   }
   expect(wide).toEqual([]);
+});
+
+test("a window made larger after entering shows the whole screen", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Today");
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect.poll(() => page.evaluate(() => document.elementFromPoint(innerWidth - 12, innerHeight - 12)?.closest("[data-cc]") !== null)).toBe(true);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector("[data-cc]")!.closest(".fixed.z-\\[100\\]")!.parentElement!).clipPath)).toBe("none");
 });
 
 test("a report can be entered with the keyboard alone", async ({ page }) => {

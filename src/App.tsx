@@ -70,9 +70,10 @@ export default function App() {
         <>
           <motion.div
             className="fixed inset-0 z-[100]"
-            initial={{ clipPath: `circle(0px at ${origin.x}px ${origin.y}px)` }}
-            animate={{ clipPath: `circle(${R}px at ${origin.x}px ${origin.y}px)` }}
-            transition={{ duration: 1.25, delay: 0.2, ease: [0.7, 0, 0.2, 1] }}
+            /* Once inside there is no circle, or a window made larger would show its edge. */
+            initial={phase === "entering" ? { clipPath: `circle(0px at ${origin.x}px ${origin.y}px)` } : false}
+            animate={{ clipPath: phase === "entering" ? `circle(${R}px at ${origin.x}px ${origin.y}px)` : "none" }}
+            transition={phase === "entering" ? { duration: 1.25, delay: 0.2, ease: [0.7, 0, 0.2, 1] } : { duration: 0 }}
           >
             <Suspense fallback={<div className="fixed inset-0 bg-ink" />}>
               <Gate onExit={exit} />
