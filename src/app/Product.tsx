@@ -282,7 +282,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
               <div className="flex flex-wrap items-center gap-3">
                 {session.viewAs && <div className="mono flex border hair-dark" role="group" aria-label="View as">
                   {(Object.keys(ROLES) as RoleId[]).map((id) => (
-                    <button key={id} type="button" disabled={people.length > 0 && !inRole(id)} title={people.length > 0 && !inRole(id) ? "Nobody has this role yet" : undefined} onClick={() => switchTo(id)} aria-pressed={role === id} className={`px-3 py-2.5 !text-[11px] transition-colors disabled:opacity-35 ${role === id ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
+                    <button key={id} type="button" disabled={!inRole(id)} title={people.length > 0 && !inRole(id) ? "Nobody has this role yet" : undefined} onClick={() => switchTo(id)} aria-pressed={role === id} className={`px-3 py-2.5 !text-[11px] transition-colors disabled:opacity-35 ${role === id ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
                       {ROLES[id].label}
                     </button>
                   ))}

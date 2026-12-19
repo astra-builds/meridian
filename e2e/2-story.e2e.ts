@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 /* The demo, as a presenter would click it, with the manager watching in a second window. */
 import { expect, test } from "@playwright/test";
 import { lookAs, menu, post, said, signIn } from "./helpers";
@@ -161,6 +162,7 @@ test("analytics: a stop and its reason count at once, and the floor sees no mone
 });
 
 test("a disruption is tried on every order, shows its working and its gaps, and saves nothing", async ({ page }) => {
+  test.setTimeout(120_000);
   await signIn(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Today");
   await post(page, "/demo/reset");
@@ -191,7 +193,34 @@ test("a disruption is tried on every order, shows its working and its gaps, and 
   await expect(page.getByRole("alert")).toContainText("A whole number from 1 to 60");
   await expect(result).toHaveCount(0);
 
+  /* What to protect first: it helps at Dhaka, and says so when it does not at Gazipur. */
+  const protect = page.getByRole("region", { name: "What to protect first" });
+  await page.getByLabel("Factory", { exact: true }).selectOption({ label: "Dhaka · Unit 3" });
+  await page.getByLabel("Output", { exact: true }).selectOption("percent");
+  await page.getByLabel("For how many working days").fill("10");
+  await expect(protect).toContainText("no order would miss its vessel, instead of 1");
+  await expect(protect.getByRole("row").nth(1)).toContainText("1. PO-2048");
+  await page.getByLabel("Factory", { exact: true }).selectOption({ label: "Gazipur · Unit 1" });
+  await page.getByLabel("For how many working days").fill("12");
+  await expect(protect).toContainText("No fewer orders missed: the miss moves to PO-2063");
+  for (const theme of ["Light theme", "Dark theme"]) {
+    await page.getByRole("button", { name: theme }).click();
+    await page.waitForTimeout(900);
+    expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+  }
+  for (const width of [320, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => document.querySelector("main")!.scrollWidth - document.querySelector("main")!.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   expect(JSON.stringify((await version()).rows)).toBe(before);
+  await lookAs(page, "Merchandiser");
+  await menu(page, "What if");
+  await page.getByLabel("Output", { exact: true }).selectOption("percent");
+  await expect(page.getByText("Only your own orders are tried.", { exact: false })).toHaveCount(1);
+  await expect(protect).toHaveCount(0);
   await lookAs(page, "Operator");
   await expect(page.getByRole("navigation", { name: "Meridian" }).getByRole("button", { name: "What if" })).toHaveCount(0);
   await page.goto("/app/what-if");

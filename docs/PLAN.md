@@ -142,6 +142,10 @@ Agreed 19 Dec, after a washing head described Efficient ERP and we read FastReac
 - A missing rate is named and counted, never zero. PO-2066 has no rates in the sample so the gap can be seen.
 - "Show the working" comes from the same run as the result.
 
+**3. What to protect first.** One factory with part of its output left, managers only. The output goes down a list, smallest buffer first, each order up to its normal day, and is compared with cutting every order alike by the same projection.
+- It is a heuristic. A test tries every priority list on the sample: 4 factories (720, 120, 120 and 24 lists) under 8 cuts, 7,872 runs. The rule misses as few orders as the best list in all 32. In 17 no order is missed either way; of the other 15 it beats an equal cut in 13 and ties in 2.
+- It counts orders missed. It does not look for the lowest cost, and mixed splits are not tried. At Gazipur, 50% for 12 days, it moves the miss to another order and costs more, and the screen says so. Never say *optimal*.
+
 ## To Demo Day (16–20 Dec)
 Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec" rule. Build window closes Sun 20 Dec 23:59; Mon 21 Dec is setup and polish, code freeze 14:00.
 
