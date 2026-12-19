@@ -1,10 +1,11 @@
-/* Whose delay, and who pays. The days are code's, worked out by running the
-   projection again without each delay. The request to the buyer is written by
+/* Which delays contributed, and what there is to discuss with the buyer. The days
+   are code's, worked out by running the projection again without each delay. The request to the buyer is written by
    code too; a manager approves it and a person sends it. */
 import { useState } from "react";
 import { fmt, useStatusColor } from "../components/panels";
 import { Button, Field, Source, inputClass } from "../ui/controls";
-import { approvalsOf, causesOf, type Approval, type Causes as Found, type Side } from "../../server/domain/causes.js";
+import { MOST_DELAYS, approvalsOf, causesOf, type Approval, type Causes as Found, type Side } from "../../server/domain/causes.js";
+import { evidenceOf, lastTold, noticeText, type Check } from "../../server/domain/evidence.js";
 import { costBasis, costRequestOf, costRequestText, mostToAsk } from "../../server/domain/costRequest.js";
 import type { DecisionEffect } from "../../server/domain/decision.js";
 import { inputsChanged } from "../../server/domain/decision.js";
@@ -14,7 +15,8 @@ import Evidence from "./Evidence";
 import { nameOf, stamp, useWorld, type Item } from "./world";
 
 const days = (n: number) => `${n} working ${n === 1 ? "day" : "days"}`;
-const SIDE: Record<Side, string> = { buyer: "Buyer's side", factory: "Our side" };
+/* Who chose a supplier and where a delay began are recorded. Who answers for it under the contract is not, and is never guessed. */
+const ORIGIN = (key: string, side: Side) => (key === "floor" ? "Began on our floor" : `Began at the supplier · chosen by ${side === "buyer" ? "the buyer" : "us"}`);
 
 export default function Causes({ item }: { item: Item }) {
   const { state, persona, today } = useWorld();
@@ -26,12 +28,13 @@ export default function Causes({ item }: { item: Item }) {
   const records = can(persona, "approvals", item.order) && !item.health.closed;
   if (!found && !approvals.length && !records) return null;
   return (
-    <section aria-label="Whose delay" className="border hair-dark bg-coal">
+    <section aria-label="Contributing delays" className="border hair-dark bg-coal">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b hair-dark px-5 py-4">
-        <h3 className="mono text-amber">Whose delay · Estimated</h3>
+        <h3 className="mono text-amber">Contributing delays · Estimated</h3>
         {found && <span className="mono !text-[11px] text-ivory/60">{live ? `${days(found.days)} late now` : "As it stood when the plan was decided"}</span>}
       </header>
       {found && <Split found={found} item={item} />}
+      {live && live.causes.length > 0 && can(persona, "see_money", item.order) && <EvidenceCheck found={live} item={item} />}
       <Approvals item={item} list={approvals} records={records} />
     </section>
   );
@@ -39,56 +42,135 @@ export default function Causes({ item }: { item: Item }) {
 
 function Split({ found, item }: { found: Found; item: Item }) {
   const color = useStatusColor();
-  const { withoutBuyer: without } = found;
+  const { withoutBuyer: without, other, shared } = found;
+  /* A decision kept before shared days were worked out says so and shows what it was made on. */
+  const earlier = shared === undefined;
   return (
     <div className="border-b hair-dark p-5">
       {without && (
         <p className="display text-[1.5rem] leading-tight">
-          With the buyer's supplier on time: {dayName(without.likely)}, {without.days === 0 ? "as agreed" : `${days(without.days)} late`}
+          With the buyer's supplier on time: {dayName(without.likely)}, {without.days === 0 ? "as agreed" : without.days < 0 ? `${days(-without.days)} early` : `${days(without.days)} late`}
           {found.missesVessel && (without.makesVessel ? <em style={{ color: color("ok") }}> and on the vessel</em> : <em style={{ color: color("risk") }}> and still off the vessel</em>)}.
         </p>
       )}
       <ul className={without ? "mt-4 space-y-4" : "space-y-4"}>
-        {found.causes.map((c) => (
-          <li key={c.key} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 text-[14px] leading-snug">
-            <span>
-              <span className="display block text-[2rem] leading-none" style={{ color: c.days ? color(c.side === "buyer" ? "warn" : "risk") : undefined }}>
-                {c.days}
+        {found.causes.map((c) => {
+          const spread = c.range && c.range.low !== c.range.high ? c.range : null;
+          return (
+            <li key={c.key} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 text-[14px] leading-snug">
+              <span>
+                <span className="display block text-[2rem] leading-none" style={{ color: c.days ? color(c.side === "buyer" ? "warn" : "risk") : undefined }}>
+                  {spread ? `${spread.low} to ${spread.high}` : (c.days ?? "—")}
+                </span>
+                <span className="mono !text-[10px] text-ivory/60">{c.days === 1 && !spread ? "day" : "days"}</span>
               </span>
-              <span className="mono !text-[10px] text-ivory/60">{c.days === 1 ? "day" : "days"}</span>
-            </span>
-            <div>
-              <p>
-                <span className="mono mr-2 border hair-dark px-1.5 py-0.5 !text-[10px]">{SIDE[c.side]}</span>
-                {c.title}
-              </p>
-              {c.days === 0 && <p className="mt-1 text-[12.5px] text-ivory/65">On its own this does not move the finish date.</p>}
-              <ul className="mt-1 space-y-1">
-                {c.facts.map((f) => (
-                  <li key={f.text} className="text-[13px] text-ivory/75">
-                    {f.text}
-                    <span className="block text-[12px] text-ivory/55">{f.source}</span>
-                    <Evidence reference={f.evidence} health={item.health} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </li>
-        ))}
-        {found.other > 0 && (
-          <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 text-[14px] leading-snug">
-            <span>
-              <span className="display block text-[2rem] leading-none">{found.other}</span>
-              <span className="mono !text-[10px] text-ivory/60">{found.other === 1 ? "day" : "days"}</span>
-            </span>
-            <p className="self-center text-ivory/75">{found.causes.length ? "Left over: no single delay here explains it." : "No recorded delay explains this. The plan itself runs past the agreed date."}</p>
-          </li>
-        )}
+              <div>
+                <p>{c.title}</p>
+                <p className="mono mt-1 !text-[10px] text-ivory/65">{ORIGIN(c.key, c.side)}</p>
+                {c.days === null && <p className="mt-1 text-[12.5px] text-ivory/65">Cannot be estimated without this delay.</p>}
+                {c.days === 0 && !spread && <p className="mt-1 text-[12.5px] text-ivory/65">On its own this does not move the finish date.</p>}
+                {c.days !== null && c.days < 0 && <p className="mt-1 text-[12.5px]" style={{ color: color("warn") }}>Removing this delay makes the estimate {days(-c.days)} later. That is unusual. Check its records.</p>}
+                {spread && <p className="mt-1 text-[12.5px] text-ivory/65">It overlaps another delay. Alone it accounts for {days(c.days!)}.</p>}
+                <ul className="mt-1 space-y-1">
+                  {c.facts.map((f) => (
+                    <li key={f.text} className="text-[13px] text-ivory/75">
+                      {f.text}
+                      <span className="block text-[12px] text-ivory/55">{f.source}</span>
+                      <Evidence reference={f.evidence} health={item.health} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          );
+        })}
       </ul>
+      <div className={`space-y-1 text-[13px] text-ivory/75 ${found.causes.length ? "mt-4 border-t hair-dark pt-3" : ""}`}>
+        {!!shared && found.causes.length > 1 && <p>{shared < 0 ? "These overlap. Do not add them up." : `${days(shared)} come back only if more than one is put right.`}</p>}
+        {found.causes.length > MOST_DELAYS && <p>There are too many delays to work out how far each overlaps the others.</p>}
+        <p>
+          {other === null
+            ? "How much they add together cannot be estimated."
+            : other > 0
+              ? found.causes.length ? `${days(other)} not explained by any recorded delay.` : "No recorded delay explains this. The plan itself runs past the agreed date."
+              : other < 0
+                ? `Without these delays the order would have finished ${days(-other)} before the agreed date. The plan had room, and the delays used it.`
+                : "The recorded delays account for all the late days."}
+        </p>
+        <p className="text-[12.5px] text-ivory/60">Liability is not assessed here. Check your order terms.</p>
+        {earlier && <p className="text-[12.5px] text-ivory/60">Worked out with the earlier method, when this plan was decided.</p>}
+      </div>
       <Source label="How is this worked out?">
-        The projection is run again with one delay taken away: the supplier's first date kept, or the floor on its plan. The days won back are that delay's. Only delays still holding the order back are counted.
+        The projection is run again without each delay, then without every combination of them. The figure is how many working days earlier the order would finish. A range is the least and the most a delay adds across those combinations. Shared days are never split between people. These are estimates from recorded dates. They do not establish a cause.
       </Source>
     </div>
+  );
+}
+
+/* What is on record for each delay and what is missing, while it can still be got. */
+const MARK: Record<Check["state"], { sign: string; word: string; tone: "ok" | "warn" | null }> = { kept: { sign: "✓", word: "Kept", tone: "ok" }, missing: { sign: "✗", word: "Missing", tone: "warn" }, check: { sign: "?", word: "To look up", tone: null } };
+function EvidenceCheck({ found, item }: { found: Found; item: Item }) {
+  const { state, persona, today } = useWorld();
+  const color = useStatusColor();
+  const list = evidenceOf(state.rows, item.order, found, today);
+  const missing = list.flatMap((e) => e.checks).filter((c) => c.state === "missing").length;
+  return (
+    <section aria-label="Evidence check" className="border-b hair-dark p-5">
+      <p className="mono !text-[11px] text-ivory/70">Evidence check{missing > 0 && <span style={{ color: color("warn") }}> · {missing} missing</span>}</p>
+      <div className="mt-3 grid gap-4 xl:grid-cols-2">
+        {list.map((e) => (
+          <div key={e.key} className="min-w-0">
+            <p className="text-[13.5px]">{e.title}</p>
+            <ul className="mt-1.5 space-y-1.5">
+              {e.checks.map((c) => (
+                <li key={c.text} className="grid grid-cols-[1rem_minmax(0,1fr)] gap-2 text-[12.5px] leading-snug text-ivory/75">
+                  <span aria-hidden style={{ color: MARK[c.state].tone ? color(MARK[c.state].tone!) : undefined }}>{MARK[c.state].sign}</span>
+                  <span>
+                    <span className="sr-only">{MARK[c.state].word}: </span>
+                    {c.text}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {can(persona, "approve_email", item.order) && <Notice found={found} item={item} />}
+    </section>
+  );
+}
+
+function Notice({ found, item }: { found: Found; item: Item }) {
+  const { state, run, warn, busy } = useWorld();
+  const [copied, setCopied] = useState(false);
+  const body = noticeText({ order: item.order, buyer: item.buyer, sender: nameOf(state.rows, item.order.merchandiserId), causes: found });
+  const last = lastTold(state.rows, item.order.id);
+  const sent = last?.kind === "notice" && last.body === body ? last : null;
+  /* Once the plan itself has gone to the buyer, an early notice is too late to be one. */
+  if (last?.kind === "buyer_email") return null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(body);
+      setCopied(true);
+    } catch {
+      warn("The browser blocked copying. Select the text and copy it.");
+    }
+  };
+  return (
+    <details className="mt-4">
+      <summary className="mono cursor-pointer !text-[11px] text-amber">{sent ? "Early notice approved" : "Tell the buyer early"}</summary>
+      <div className="mt-3 space-y-3">
+        <Letter body={body} note={sent ? `Approved ${stamp(sent.decidedAt!)}` : "Draft, written by code from the records. No cost and no request"} />
+        {sent ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button look="accent" onClick={copy}>{copied ? "Copied" : "Copy notice"}</Button>
+            <p className="text-[12px] text-ivory/55">Meridian sends nothing.</p>
+          </div>
+        ) : (
+          <Button disabled={busy} onClick={() => run({ type: "notice", po: item.po, seen: body }, "Notice approved. Copy it into your mail client.")}>Approve this notice</Button>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -157,16 +239,17 @@ export function CostRequest({ item }: { item: Item }) {
   const most = mostToAsk(decision);
   if (!decision || most === null) return null;
   const { request, reply } = costRequestOf(state.rows, decision.id!);
+  const { causes } = decision.effect as DecisionEffect;
   const sent = request?.status === "approved" ? request : null;
   if (!sent && decision.status === "approved" && inputsChanged(state.rows, item.order, decision, today)) return null;
   const asked = (request?.effect as { amount: number } | undefined)?.amount;
   return (
-    <section aria-label="Who pays" className="border hair-dark bg-coal p-5">
-      <h3 className="mono text-amber">Who pays</h3>
+    <section aria-label="Cost to discuss with the buyer" className="border hair-dark bg-coal p-5">
+      <h3 className="mono text-amber">Cost to discuss with the buyer</h3>
       <p className="display mt-2 text-[1.8rem] leading-none">
-        {reply ? `The buyer pays $${fmt((reply.effect as { amount: number }).amount)} of $${fmt(most)}` : `$${fmt(most)} added by a delay on the buyer's side`}
+        {reply ? `The buyer pays $${fmt((reply.effect as { amount: number }).amount)} of $${fmt(most)}` : `$${fmt(most)} added after a supplier the buyer chose moved its date`}
       </p>
-      <p className="mt-2 text-[13px] text-ivory/65">Without it, the order was projected to make its vessel. These are your own dated records for a conversation with the buyer, not a ruling on the contract.</p>
+      <p className="mt-2 text-[13px] text-ivory/65">Without that delay, the order was projected to make its vessel. This is evidence for a conversation, not a ruling on the contract.{causes?.oursAlone && " Without only your own delays it would also have made the vessel, and the request says so."}</p>
       {reply && <p className="mt-2 text-[13px] text-ivory/80">“{reply.body}” · {nameOf(state.rows, reply.createdBy)}, {stamp(reply.decidedAt!)}</p>}
       {sent ? <Sent item={item} body={sent.body} at={stamp(sent.decidedAt!)} asked={asked!} answered={!!reply} /> : <Prepare key={request?.id ?? "new"} item={item} decision={decision} most={most} suggested={request ? { amount: asked!, by: nameOf(state.rows, request.createdBy) } : null} manager={persona.role === "manager"} />}
     </section>

@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useInView, useScroll, useTransform } from "framer-motion";
 
-import { OPTIONS as ALL_OPTIONS, PO } from "../data";
+import { OPTIONS as ALL_OPTIONS, PO, WHOSE } from "../data";
 
 const OPTIONS = ALL_OPTIONS;
 
@@ -78,7 +78,13 @@ export default function Loop() {
     setHold(0);
   };
 
-  const done = [`Buyer email drafted from the approved figures`, `${PO.recordedBy} approves it and sends it from their own mail`, `Decision kept with the figures it was made on`];
+  const done = [
+    "Buyer email drafted from the approved figures",
+    `${PO.recordedBy} approves it and sends it from their own mail`,
+    /* Only an option that adds freight leaves something to share. */
+    ...(opt.id === "next" ? [] : ["A request to share the added freight, with its dated records, ready for the manager"]),
+    "Decision kept with the figures it was made on",
+  ];
 
   return (
     <section id="loop" data-theme="dark" ref={ref} className="relative bg-ink px-5 pb-10 pt-28 text-ivory md:px-8 md:pt-40">
@@ -88,7 +94,7 @@ export default function Loop() {
           <span className="text-amber">08</span> · From insight to action
         </p>
         <h2 className="display mt-8 max-w-[14ch] text-[clamp(2.8rem,8vw,7.6rem)] md:max-w-[18ch]">
-          From one phone call <em className="text-amber">to an approved decision.</em>
+          From one message <em className="text-amber">to an approved decision.</em>
         </h2>
         <p className="mt-6 max-w-md text-[1.05rem] leading-relaxed text-ivory/60">One loop, always in the same order, with a person at the one point that matters. Try it.</p>
 
@@ -99,7 +105,7 @@ export default function Loop() {
 
           <Stage n="01" word="Signal">
             <Card>
-              <p className="mono text-ivory/60">Phone · {PO.contact} · {PO.supplier} · {PO.recordedAt}</p>
+              <p className="mono text-ivory/60">Message · {PO.contact} · {PO.supplier} · {PO.recordedAt}</p>
               <p className="display mt-2 text-[1.6rem] leading-tight">The last {PO.fabricShort} of olive now comes {PO.etaNow}.</p>
             </Card>
           </Stage>
@@ -135,7 +141,7 @@ export default function Loop() {
                 </div>
               </div>
               <p className="mt-3 text-sm text-ivory/70">
-                Ex-factory {PO.exf} → {PO.exfProj}. The booked vessel’s cut-off is {PO.cutoff}.
+                Ex-factory {PO.exf} → {PO.exfProj}. The booked vessel’s cut-off is {PO.cutoff}. {WHOSE.buyer} of the {PO.slip} days follow the new date from the supplier the buyer chose. Estimated.
               </p>
             </Card>
           </Stage>

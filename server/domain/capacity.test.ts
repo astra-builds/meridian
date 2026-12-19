@@ -15,7 +15,7 @@ describe("can we take this order", () => {
     expect(checkOrder(empty, calendar, { ...week, qty: 6001 })!.verdict).toBe("overtime");
   });
 
-  test("exactly ten hours a day is legal, one piece more is not", () => {
+  test("exactly ten hours a day is within the limit, one piece more is not", () => {
     const most = checkOrder(empty, calendar, { ...week, qty: 7500 })!;
     expect([most.verdict, most.weeks[0].after]).toEqual(["overtime", 1.25]);
     const more = checkOrder(empty, calendar, { ...week, qty: 7501 })!;

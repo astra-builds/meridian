@@ -89,10 +89,11 @@ wh# QA Hardening & Release Readiness Log
 
 ## Remaining Open Items
 
+Fixed since, 19 Dec: a single `good: 0` sewing report no longer removes the projected date or the options (`health.ts`).
+
 1. **Medium/High QA audit items (#6–#10, not yet patched):**
    - `correct_arrival` `+5%` compounding when `received >= required`, and `requiredQty` rounding to `0` on tiny per-piece values (`commands.ts`, `materials.ts`).
    - AI daily/minute quota TOCTOU race (`server/ai/tasks.ts`), `moved(o)` misclassifying equal `air_rate_per_kg === sea_rate_per_kg` as `"Move the flight"`, tiny `regular_hours` (`0.01`) yielding `1000x` overtime speed, and `proseProblem()` rejecting live LLM email openings when buyer/style names contain digits or ranking words.
-   - Single `good: 0` sewing report setting projected completion to `null` / hiding the projected date range and disabling all four options (`health.ts`).
    - `BEHIND_PLAN` emitting empty evidence IDs when no floor report exists (`health.ts`), and `OrderFormPage.tsx` dropping coloured non-fabric materials or collapsing multi-supplier fabric entries on edit.
    - Unscoped `older` count in `/api/state` (`repo.ts`), unguarded `decodeURIComponent` in `src/app/Product.tsx`, demo clock overflowing past `24:00` after 430 sample writes (`clock.ts`), 75-year calendar iteration range, and unbounded overlapping `promise` commitments (`replaces: null`).
 2. **Outside-the-code verification:**

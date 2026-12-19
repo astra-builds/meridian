@@ -1,8 +1,9 @@
-/* Asking the buyer to share the freight a delay on their side caused. Code
+/* Asking the buyer to share the freight added after a supplier they chose moved
+   its date. Code
    writes all of it from the records kept with the decision. It is the one text
    for a buyer that names a cost: the added freight and the amount asked for.
    Rates, FOB and margins are not inputs, so they cannot appear. It sets out
-   evidence for a conversation and claims nothing about the contract. */
+   evidence for a conversation and claims nothing about cause or contract. */
 import type { Rows } from "./rows.js";
 import { buyerLostVessel, type Approval, type Causes } from "./causes.js";
 import type { DecisionEffect } from "./decision.js";
@@ -40,8 +41,13 @@ export function costRequestText({ order, buyer, sender, inputs, causes, approval
   amount: number;
 }) {
   const days = (n: number) => `${n} working ${n === 1 ? "day" : "days"}`;
-  const won = (n: number) => (n > 0 ? `This accounts for ${days(n)}.` : "On its own this does not move the finish date.");
-  const side = (s: "buyer" | "factory") => causes.causes.filter((c) => c.side === s).flatMap((c) => [`${c.title}:`, ...c.facts.map((f) => `- ${f.text} ${f.source}.`), won(c.days)]);
+  const won = ({ days: n, range }: Causes["causes"][number]) =>
+    n === null ? "Its effect on the finish date cannot be estimated."
+    : n < 0 ? `Without it the estimate is ${days(-n)} later, which is unusual.`
+    : range && range.low !== range.high ? `Estimated effect on the finish date: ${range.low} to ${range.high} working days, because it overlaps another delay.`
+    : n > 0 ? `Estimated effect on the finish date: ${days(n)}.`
+    : "On its own this does not move the finish date.";
+  const side = (s: "buyer" | "factory") => causes.causes.filter((c) => c.side === s).flatMap((c) => [`${c.title}:`, ...c.facts.map((f) => `- ${f.text} ${f.source}.`), won(c)]);
   const late = approvals.filter((a) => a.lateDays > 0);
   const ours = side("factory");
   const { likely, makesVessel } = causes.withoutBuyer!;
@@ -50,24 +56,25 @@ export function costRequestText({ order, buyer, sender, inputs, causes, approval
     "",
     `Dear ${buyer} team,`,
     "",
-    "We are asking you to share an added cost on this order. Below is what our records show, on your side and on ours.",
+    "We are asking you to share an added cost on this order. Below are our dated records, our own delays included.",
     "",
-    "On your side, from a supplier you chose:",
+    "From a supplier you chose:",
     ...side("buyer"),
     ...(late.length ? ["", "Your approvals (no days are counted for these):", ...late.map((a) => `- ${a.item}: sent ${dayName(a.sentOn)}, answer due ${dayName(a.answerDue)}, ${a.answeredOn ? `answered ${dayName(a.answeredOn)}` : "not answered yet"}.`)] : []),
     "",
-    "On our side:",
+    "From our own work:",
     ...(ours.length ? ours : ["- No delay of ours is recorded."]),
     "",
     "What it changed (estimated):",
     `- Finish date now: ${dayName(causes.likely)}, ${days(causes.days)} after the agreed ${dayName(causes.agreed)}. The booked cut-off of ${dayName(causes.cutoff)} is missed.`,
     `- With the first fabric and material dates kept: ${dayName(likely)}${makesVessel ? ", in time for the cut-off" : ""}.`,
+    ...(causes.oursAlone ? ["- Without our own delays alone, the cut-off would also have been made."] : []),
     "",
     "The plan:",
     ...inputs.departures.map((d) => `- ${num(d.qty)} pieces · ${d.how.startsWith("Air") ? "by air" : "by sea"} · departing ${dayName(d.date)} (estimated)`),
     `- Added cost against the whole order by sea: $${num(Math.round(inputs.addedCost!))}`,
     "",
-    `We ask you to cover $${num(amount)} of this. Please tell us what you can agree to. We are glad to go through the dates with you.`,
+    `We ask you to cover $${num(amount)} of this. Please tell us what you can agree to. We are glad to go through the dates with you. These are estimates from our records, not a statement about the contract.`,
     "",
     "Regards,",
     sender,

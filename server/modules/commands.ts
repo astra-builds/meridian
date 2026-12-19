@@ -6,6 +6,7 @@ import type { Command } from "../../shared/commands.js";
 import { dayName, num } from "../domain/format.js";
 import { decisionOf, buyerAgreed, inputsChanged, type DecisionEffect } from "../domain/decision.js";
 import { approvalsOf, causesOf } from "../domain/causes.js";
+import { noticeText } from "../domain/evidence.js";
 import { costBasis, costRequestOf, costRequestText, mostToAsk } from "../domain/costRequest.js";
 import { calendarOf } from "../domain/calendar.js";
 import { draftEmail, emailText, templateOpening } from "../domain/email.js";
@@ -39,11 +40,11 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
 
   const permission: Permission = {
     report: "report", promise: "promise", arrival: "arrival", correct_arrival: "arrival", reject: "decide", figure: "rates", condition: "conditions", ready: "confirm_ready",
-    decision: persona.role === "manager" ? "decide" : "suggest", email: "approve_email", settle: "settle", approval: "approvals", cost_request: "cost_request", cost_reply: "cost_reply", ship: "ship", undo_ship: "ship",
+    decision: persona.role === "manager" ? "decide" : "suggest", email: "approve_email", settle: "settle", approval: "approvals", notice: "approve_email", cost_request: "cost_request", cost_reply: "cost_reply", ship: "ship", undo_ship: "ship",
   }[command.type] as Permission;
   if (!can(persona, permission, order)) return fail("Your role cannot do this on this order.", 403);
 
-  /* Who pays is often settled after the goods have left. */
+  /* The cost is often discussed after the goods have left. */
   const afterwards = ["undo_ship", "cost_request", "cost_reply"].includes(command.type);
   if (!afterwards && shippingOf(rows, order).closed) return fail("This order has shipped and is closed.", 409);
 
@@ -197,7 +198,7 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
     case "cost_request": {
       const decision = costBasis(rows, order.id);
       const most = mostToAsk(decision);
-      if (!decision || most === null) return fail("There is no added cost here that a delay on the buyer's side explains.");
+      if (!decision || most === null) return fail("There is no added cost here to raise with the buyer.");
       if (decision.status === "approved" && inputsChanged(rows, order, decision, today)) return fail("The inputs changed since approval. Review the decision first.", 409);
       if (command.amount > most) return fail(`The added cost is $${num(most)}, so ask for no more than that.`);
       const { request } = costRequestOf(rows, decision.id!);
@@ -210,6 +211,17 @@ export function execute(rows: Rows, persona: Persona, command: Command, context:
       const id = newId();
       change.insert.actions = [{ id, orderId: order.id, kind: "cost_request", title: "Request to share the cost", body, effect: { decisionId: decision.id, amount: command.amount }, status: decided ? "approved" : "pending_approval", requiredRole: "manager", createdBy: persona.id, decidedBy: decided ? persona.id : null, decidedAt: decided ? at : null }];
       event("cost", decided ? `Request to the buyer approved: share $${num(command.amount)} of $${num(most)}` : `Request for $${num(command.amount)} sent to the manager`, "action", id);
+      return done();
+    }
+    case "notice": {
+      const causes = causesOf(rows, order, today);
+      if (!causes?.causes.length) return fail("No recorded delay is holding this order back, so there is nothing to tell the buyer.");
+      const body = noticeText({ order, buyer: rows.buyers.find((b) => b.id === order.buyerId)!.name, sender: rows.personas.find((p) => p.id === order.merchandiserId)!.name, causes });
+      if (body !== command.seen) return fail("The notice changed while you were reading it. Check it again.", 409);
+      if (rows.actions.some((a) => a.orderId === order.id && a.kind === "notice" && a.body === body)) return fail("This notice was already approved.", 409);
+      const id = newId();
+      change.insert.actions = [{ id, orderId: order.id, kind: "notice", title: "Early notice to the buyer", body, effect: { days: causes.days, likely: causes.likely }, status: "approved", requiredRole: "merchandiser", createdBy: persona.id, decidedBy: persona.id, decidedAt: at }];
+      event("email", "Early notice approved. It is sent from the merchandiser's own mail client.", "action", id);
       return done();
     }
     case "cost_reply": {

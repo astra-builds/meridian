@@ -1,12 +1,12 @@
 # Meridian
 
-Meridian follows one garment order from "can we take it" to shipped, and shows whose delay it was when it runs late. At its core is an order-risk and decision desk for ready-made-garment (RMG) manufacturing. From floor reports, supplier promises and fabric arrivals it shows **which orders are at risk → why → what each way out costs → what a person decides**, then drafts the buyer email.
+Meridian is disruption decision support for garment factories. When something disrupts an order it estimates the impact, shows which recorded delays contributed, compares the ways out and keeps the evidence behind the decision. At its core is an order-risk and decision desk for ready-made-garment (RMG) manufacturing. From floor reports, supplier promises and fabric arrivals it shows **which orders are at risk → why → what each way out costs → what a person decides**, then drafts the buyer email.
 
 **Goal (13 Dec):** one garment company runs its own orders in Meridian, from new order to shipped. The seeded PO-2048 story stays **demo-safe**: it runs end to end with AI switched off. The phase plan is "The whole product" in `docs/PLAN.md`.
 
 ## Status
 
-- **Current work:** the five build phases are done. Now: "To Demo Day" in `docs/PLAN.md`.
+- **Current work:** the five build phases are done. Now: "Disruption decision support" in `docs/PLAN.md`.
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
   - **Demo Day: Mon 21 Dec.** Code freeze 14:00. Slot: 8 min demo, 5 min business, 5 min Q&A.
@@ -81,17 +81,17 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 3. Every number opens to show its source: a record, an entered figure (who, when) or a formula with its inputs.
 4. Every risk has at least one reason, and each reason links to its evidence record.
 5. Projections carry the label *Estimated*, show a range with a likely date, and state their assumptions.
-6. Code computes every number, date, ranking and commitment. The model only phrases, with one exception: it may point at the quantity and date in a pasted note. Code checks them against the note's words, and nothing is recorded until a person saves.
+6. Code computes every number, date, ranking and commitment. The model only phrases, with one exception: it may point at the words for a quantity or date in a note or slip. Code works out the date and quantity. For a note, code also checks the words are in it; for a slip it can check only the format, so the person compares it with the photo. The original words are saved, and nothing is recorded until a person saves.
 7. Scope lives in the API query and DTO redaction. The UI and prompts only mirror it.
 8. History is never overwritten: reports, material events, rates, conditions and events are append-only. A change is a new row that points at the old one. An order's plan is edited in place, and the event keeps the form it replaced.
 9. "Now" comes from `server/domain/clock.ts`. The sample is anchored at Mon 21 Dec 2026, 09:41, frozen, and advances only on actions. A company's own records use the real date in Dhaka.
 10. Simulated or assumed things carry an honest label in the UI ("Illustrative data").
 11. Days are working days: Fridays and the holidays listed in Setup are off. Use `calendarOf(rows)`, never a fixed list.
 12. Risks are computed from raw records and never edited by hand. A save and its recompute are one transaction, and a failed computation is shown as such, never as *On track*.
-13. Overtime respects the legal working-hours cap.
+13. Overtime respects the set limit of 10 hours a day. It is an assumption the factory confirms, so no screen calls anything "legal".
 14. Production is not tracked per colour, so no screen or email claims how many pieces of a colour are finished. Fabric in hand gives an **estimate** of what could be made; only a floor confirmation makes a quantity dispatchable.
 15. An option with an unmet condition cannot be committed. Buyer agreement may be pending, and then the email is a request.
-16. Whose delay it was is computed by re-running the projection without it (`server/domain/causes.ts`), shows the factory's own delays too, and is called evidence, never proof.
+16. How much each recorded delay **contributed** is estimated by re-running the projection without it and without every combination of the others (`server/domain/causes.ts`). Figures are signed and never cut off at zero; a range shows only where delays overlap; shared days are never divided between people. It shows the factory's own delays too, and never says *caused*, *proof* or *liable*.
 
 ## AI strategy
 
@@ -118,7 +118,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - Use the state words *Planned · Reported · Confirmed · Estimated · Proposed · Stale*.
 - Every red item shows a reason, an owner and the next permissible action.
 - AI output is marked as such and shows its sources. Tables, filters and forms reach the same data without AI.
-- Six screens: Today, Orders, Materials, Floor entry, Analytics, Setup. Analytics counts records; it predicts nothing and ranks no line. Persona landings:
+- Seven screens: Today, Orders, What if, Materials, Floor entry, Analytics, Setup. What if is always headed *Hypothetical* and saves nothing. Analytics counts records; it predicts nothing and ranks no line. Persona landings:
   - Manager → Today
   - Merchandiser → Today
   - Operator → Floor entry
@@ -134,7 +134,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - [x] **4 Accounts and safety** (16–17 Dec)
 - [x] **5 Harden and release** (17–19 Dec)
 
-What is being built now is under "To Demo Day" in `docs/PLAN.md`.
+What is being built now is under "Disruption decision support" in `docs/PLAN.md`.
 
 ## Cut rules
 
@@ -146,7 +146,7 @@ What is being built now is under "To Demo Day" in `docs/PLAN.md`.
 
 - Work on the current phase's list. Finish its Done line before taking items from the next phase.
 - After any change that touches a demo beat, run the demo script in `docs/PLAN.md` from a reset.
-- The story page (`src/components/*`) gets copy, date and routing changes only.
+- The story page (`src/components/*`) keeps its design and animations. Its words follow the product's ("Contributing delays", "Cost to discuss with the buyer", "Can we take it?"), and `src/data.test.ts` holds its figures to what the product works out.
 - Reach for the existing primitives (panels, `Chip`, `useStatusColor`, theme tokens) before writing new ones. Add a dependency only with a one-line reason in the commit message.
 - Before calling work done, run `npm run check`. After a change to a screen or the API, also run `npm run e2e` (browser tests against the production build, with accessibility rules on every screen). GitHub runs both on every push.
 - Two deployed databases: `meridian-live` (production, `.env.live`) and `meridian-db` (previews, `.env.turso`). Before merging a new migration to `main`, run `npm run db:migrate:live`; for previews, `db:migrate:remote`. `db:remote` reloads the preview sample and refuses on a company's own records. No command reloads the live one.

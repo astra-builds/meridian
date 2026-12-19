@@ -81,6 +81,7 @@ Illustrative, if the floor confirms 15,500 (0.8 kg, $4/kg extra, FOB $12): air a
 | Shipment conditions | view | **own orders** | no |
 | Choose and approve the option | **yes** | suggests | no |
 | Approve the buyer email | view | **own orders** | no |
+| Approve an early notice to the buyer | view | **own orders** | no |
 | Record the buyer's reply and rebook | view | **own orders** | no |
 | Record what the buyer must approve, and when they answered | view | **own orders** | view |
 | Ask the buyer to share a cost | **approves** | prepares, **own orders** | no |
@@ -120,6 +121,36 @@ Agreed 14 Dec, after testing every role in a browser. A, B and C were built on 1
 
 **Docs and demo (18 Dec):** this file, `CLAUDE.md` (deferred list, a third AI task, invariant 6), `README.md`, the story copy, `npm run ai:warm`.
 
+## Disruption decision support (19–20 Dec)
+Agreed 19 Dec, after a washing head described Efficient ERP and we read FastReactPlan's pages. It reverses the headline "Whose delay, who pays" below. Everything built stays.
+
+**Position.** Meridian is disruption decision support for garment factories. When something disrupts an order it estimates the impact, shows which recorded delays contributed, compares the ways out and keeps the evidence behind the decision. It works beside an ERP. No ERP connection is built: records are typed in, pasted from a message or read from a photo.
+
+**Order of work:** 1 the method and its words · 2 a disruption across every order · 3 what to protect first · 4 an evidence check and early notice · 5 the story page and a full regression · 6 the limits in one place · 7 only if all that is merged: describing a disruption in words. Cut from 7, then 4, then 3. No new feature after 15:00 on Sun 20 Dec.
+
+**1. Contributing delays.** `G(S)` is how many working days earlier an order would finish without the set of delays `S`, signed.
+- *Alone* is `G` of one delay. *Shared* is `G(all)` less the sum of those. The *difference* is the lateness less `G(all)`: above zero it is not explained, below zero the plan had room the delays used up.
+- The *range* is the least and most a delay adds over every combination of the others, up to five delays. It shows only when its ends differ. No formula divides shared days, because that is a question of fairness for the two companies.
+- Nothing is cut off at zero. A negative effect is listed as unusual and supports no request. A run without a date is "cannot be estimated", not 0.
+- Who chose a supplier and where a delay began are recorded. Who is liable is not assessed.
+- **Reading a note:** code works out the day from the words ("next Monday" is the first Monday after today) and leaves it blank if the model read another. The pasted message is saved as it came. A slip's words are saved with the arrival and are called *format checked*, never matched to the photo.
+- The 10-hour day is a set limit to confirm, not a ruling on the law. The order check covers sewing only.
+
+**2. A disruption across every order** (`server/domain/disruption.ts`, screen **What if**). One supposed event: a factory closed, its output cut to a percentage, sewing lines stopped, a supplier late, or a loss and a late supplier together. It runs in the browser on the records already loaded, so it has no route and can save nothing. Managers and merchandisers only.
+- Each order is tried by itself with the same `assess` and `buildOptions`. Output is worked through day by day.
+- **Buffer:** working days the whole order could stop, starting today, and still be projected to make its booked cut-off.
+- **Cost** has two levels: an order's cheapest way out that does not wait for a later vessel, and the sum of those. The best joint plan for a factory is not computed and never claimed. An order that would miss anyway is not added.
+- A missing rate is named and counted, never zero. PO-2066 has no rates in the sample so the gap can be seen.
+- "Show the working" comes from the same run as the result.
+
+**3. What to protect first.** One factory with part of its output left, managers only. The output goes down a list, smallest buffer first, each order up to its normal day, and is compared with cutting every order alike by the same projection.
+- It is a heuristic. A test tries every priority list on the sample: 4 factories (720, 120, 120 and 24 lists) under 8 cuts, 7,872 runs. The rule misses as few orders as the best list in all 32. In 17 no order is missed either way; of the other 15 it beats an equal cut in 13 and ties in 2.
+- It counts orders missed. It does not look for the lowest cost, and mixed splits are not tried. At Gazipur, 50% for 12 days, it moves the miss to another order and costs more, and the screen says so. Never say *optimal*.
+
+**4. Evidence check and early notice** (`server/domain/evidence.ts`). Beside each contributing delay: what is on record, what is missing and what only a person can look up, such as the order terms. Our own floor is held to the same standard. The merchandiser can approve an early notice to the buyer, written by code: dates, our own delay, the estimated effect, no cost and no request. Kept as an action of kind `notice`. It judges no one and does not say the evidence is enough.
+
+**5. The story page** opens on *What does it hit? What contributed? What can we do?* and gains a What if chapter. A sewing report of 0 pieces slows an estimate and no longer wipes it out.
+
 ## To Demo Day (16–20 Dec)
 Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec" rule. Build window closes Sun 20 Dec 23:59; Mon 21 Dec is setup and polish, code freeze 14:00.
 
@@ -153,10 +184,14 @@ Agreed 16 Dec, replacing the plan of 15 Dec and its "no new feature after 17 Dec
 **Outside the code:** a garments professional checks split shipments, who pays for delays, the cost method and Friday working. The Labour Act sections quoted are checked against the text. Redo the pitch deck. Free port 8787 on the demo laptop.
 
 ## Demo (8 min)
-Can we take this order (1:15) · Today, and the 18,500 typo refused (1:00) · supplier's note pasted, the order turns late (1:00) · whose delay (1:15) · four options, conditions, approval (1:45) · cost request (0:45) · what lateness cost (0:45) · AI off (0:15). Steps not built yet are skipped.
+**Recorded, one order from start to finish.** PO-2048: 18,000 jackets, agreed 26 Dec, cut-off 29 Dec (0:30) · the supplier's message is pasted, AI points at the words, code works out the date, Nadia saves it (1:00) · 6 working days late and the vessel missed (0:45) · what contributed: 5, 0 and 1 not explained, and which evidence is missing (1:15) · four ways out with their formulas (1:00) · the manager approves, the early notice or request is ready (1:00).
+
+**Hypothetical.** Say "none of this has happened". Reset, then What if: Dhaka · Unit 3 at 50% for 10 working days (1:15) · what to protect first, and who waits (0:45). The cost cliff is *Factory closed*: 3 days add nothing, the 4th $8,000.
+
+**Close.** AI off, the same answers (0:30). The order check and Analytics are for the business part and Q&A.
 
 ## Say openly to judges
-Production is not tracked per colour. Shared line capacity is not modelled. Supplier dates and ready quantities are people's statements. AI explains, drafts and reads a note; it calculates nothing, and a person saves what it read. A buyer must agree to any late departure.
+Meridian works beside an ERP; no ERP connection is built. No factory has used it on its own orders, and the projection has not been compared with real outcomes. Every sample figure is illustrative. Production is not tracked per colour. Orders are projected one by one. The limits are in one table in `README.md`. Supplier dates and ready quantities are people's statements. AI explains, drafts and reads a note; it calculates nothing, and a person saves what it read. A buyer must agree to any late departure.
 
 ## Industry check (pitch member, by 18 Dec)
 1. When one colour's fabric is short, do you ship in parts? Who has to agree?
@@ -267,10 +302,13 @@ Use these words in code, UI copy, issues and commits. Where a row lists words to
 | **AI mode** | `live` · `cached` · `off`. The demo must work in all three. | — |
 | **Supplier note** | Words a supplier sent, pasted to fill a promise form and kept on the promise. Not a message store. | message, inbox |
 | **Cause** | One delay still holding an order back, with a side and the days won back if it had not happened. Estimated. | blame, fault |
-| **Side** | Whose delay a cause is: the buyer's (their chosen supplier) or the factory's. | liable party |
+| **Buffer** | Working days a whole order could stop, starting today, and still be projected to make its booked cut-off. | slack, spare days |
+| **Disruption** | A supposed event on the What if screen. It has not happened and is not recorded. | incident, event |
+| **Contributing delay** | A recorded delay and the working days it is estimated to add. | cause, fault |
+| **Chosen by** | Who picked a supplier, the buyer or the factory. It does not say who answers for a delay. | side, liable party |
 | **Approval** | Something the buyer must answer (lab dip, sample, trim card), with when it was sent, due and answered. Evidence only; it adds no days. | sign-off |
 | **Cost request** | The text asking the buyer to share an added cost, approved by the manager. | claim, invoice |
-| **Load** | Sewing work booked in a factory against the lines it has, in line-days. 100% is normal hours; 125% is the 10-hour legal day. Estimated. | capacity utilisation, efficiency |
+| **Load** | Sewing work booked in a factory against the lines it has, in line-days. 100% is normal hours; 125% is the set limit of 10 hours a day. Estimated. | capacity utilisation, efficiency |
 | **Line-day** | One sewing line working one normal day. | man-day |
 | **Of plan** | A line's good pieces against its share of that order's daily plan. Lets different styles be compared. Never a ranking. | efficiency, performance score |
 | **Kept promise** | Everything arrived by the first date the supplier gave. | on-time rate |

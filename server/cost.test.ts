@@ -7,10 +7,11 @@ import type { Command } from "../shared/commands.js";
 import { byHeader } from "./ai/story.js";
 import { migrateDb, openDb, type Db } from "./db/client.js";
 import { seedDb } from "./db/seed.js";
-import { approvalsOf } from "./domain/causes.js";
+import { approvalsOf, causesOf } from "./domain/causes.js";
 import { DEMO_TODAY } from "./domain/clock.js";
 import { costBasis, costRequestOf, costRequestText, mostToAsk } from "./domain/costRequest.js";
 import type { DecisionEffect } from "./domain/decision.js";
+import { noticeText } from "./domain/evidence.js";
 import type { Rows } from "./domain/rows.js";
 import { createApp } from "./index.js";
 
@@ -50,7 +51,8 @@ test("the request names the dates, both sides and the added cost, and no rate or
   const text = await textFor(4000);
   for (const part of ["Alba Fabrics changed its date", "Tue 22 Dec to Mon 28 Dec", "Sewing has made 12,960 of 15,000", "does not move the finish date", "2,500 pieces · by air", "$8,000", "cover $4,000", "Lab dip, olive"]) expect(text).toContain(part);
   for (const secret of ["$12", "4.5", "0.5", "$4.00", "0.8", "216,000", "margin"]) expect(text).not.toContain(secret);
-  expect(text.toLowerCase()).not.toMatch(/proof|liable|fault|breach/);
+  expect(text.toLowerCase()).not.toMatch(/proof|liable|fault|breach|caused|your side/);
+  expect(text).toContain("not a statement about the contract");
 });
 
 test("the merchandiser prepares it, the manager approves it, and the answer is recorded once", async () => {
@@ -83,6 +85,15 @@ test("there is nothing to ask when the factory chose the supplier, no cost was a
   const effect = decision.effect as DecisionEffect;
   expect(mostToAsk(decision)).toBe(8000);
   expect(mostToAsk({ ...decision, effect: { ...effect, causes: { ...effect.causes!, withoutBuyer: null } } })).toBeNull();
+  /* A delay whose removal would not bring the finish forward supports nothing, and our own part is said. */
+  const asked = (causes: Partial<NonNullable<DecisionEffect["causes"]>>) => ({ ...decision, effect: { ...effect, causes: { ...effect.causes!, ...causes } } });
+  expect(mostToAsk(asked({ withoutBuyer: { likely: "2027-01-03", days: 7, makesVessel: true } }))).toBeNull();
+  const order = (await rowsOf("manager")).orders.find((o) => o.poNumber === po)!;
+  const text = (causes: Partial<NonNullable<DecisionEffect["causes"]>>) => costRequestText({ order, buyer: "N", sender: "Nadia", inputs: effect.inputs, causes: { ...effect.causes!, ...causes }, approvals: [], amount: 1 });
+  expect(text({ oursAlone: true })).toContain("Without our own delays alone, the cut-off would also have been made.");
+  expect(text({ oursAlone: false })).not.toContain("would also have been made");
+  /* A decision kept with the earlier method still writes its request. */
+  expect(text({ shared: undefined, oursAlone: undefined, causes: effect.causes!.causes.map(({ range: _, ...c }) => c) })).toContain("5 working days");
   /* A decision made before causes were kept. */
   expect(mostToAsk({ ...decision, effect: { inputs: effect.inputs } })).toBeNull();
   await seedDb(db);
@@ -129,4 +140,28 @@ test("a backup carries the request and the approvals, and one from before them s
   old.tables.actions = old.tables.actions.filter((a: { kind: string }) => a.kind === "option").map((a: { effect: { inputs: unknown } }) => ({ ...a, effect: { inputs: a.effect.inputs } }));
   expect(await restore(new Uint8Array(gzipSync(JSON.stringify(old))))).toBe(200);
   expect((await rowsOf("manager")).materialRequirements.every((m) => m.chosenBy === "factory")).toBe(true);
+});
+
+test("the merchandiser tells the buyer early, once, in the words they read", async () => {
+  const slip = { type: "promise" as const, requirementId: "mat-po-2048-olive", qty: 4000, date: "2026-12-28", via: "message" as const, note: "next Monday", replaces: "mat-po-2048-olive-eta" };
+  const text = async () => {
+    const rows = await rowsOf("nadia");
+    const order = rows.orders.find((o) => o.poNumber === po)!;
+    return noticeText({ order, buyer: "Northgate Apparel", sender: "Nadia", causes: causesOf(rows, order, DEMO_TODAY)! });
+  };
+  await run("nadia", slip);
+  const seen = await text();
+  expect((await run("manager", { type: "notice", po, seen })).status).toBe(403);
+  expect((await run("jahid", { type: "notice", po, seen })).status).toBe(403);
+  expect((await run("rafi", { type: "notice", po, seen })).status).toBe(404);
+  expect((await run("nadia", { type: "notice", po, seen: `${seen} ` })).status).toBe(409);
+  expect((await run("nadia", { type: "notice", po: "PO-2060", seen })).status).toBe(400);
+  expect((await run("nadia", { type: "notice", po, seen })).status).toBe(200);
+  expect((await run("nadia", { type: "notice", po, seen })).status).toBe(409);
+  expect((await rowsOf("jahid")).actions).toEqual([]);
+  /* It is kept by a backup, and is not mistaken for a decision. */
+  const body = new Uint8Array(await (await app.request("/api/backup", { headers: { "x-persona": "manager" } })).arrayBuffer());
+  expect((await app.request("/api/restore", { method: "POST", headers: { "x-persona": "manager", "x-confirm": "replace all records" }, body: body as BodyInit })).status).toBe(200);
+  const rows = await rowsOf("manager");
+  expect([rows.actions.filter((a) => a.kind === "notice" && a.orderId === "po-2048").length, costBasis(rows, "po-2048")]).toEqual([1, null]);
 });

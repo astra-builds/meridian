@@ -19,7 +19,7 @@ export type Wanted = { factoryId: string; qty: string; exFactoryDate: string };
 const VERDICT: Record<Answer["verdict"], { title: string; tone: Status }> = {
   normal: { title: "Yes, in normal hours", tone: "ok" },
   overtime: { title: "Only with overtime", tone: "warn" },
-  over_limit: { title: "Not within legal hours", tone: "risk" },
+  over_limit: { title: `Above the set limit (${LEGAL_MAX_HOURS} hours a day)`, tone: "risk" },
 };
 const pct = (n: number) => Math.round(n * 100);
 const toneOf = (load: number): Status => (load > LEGAL_LOAD + 1e-6 ? "risk" : load > 1 + 1e-6 ? "warn" : "ok");
@@ -80,6 +80,7 @@ export default function OrderCheck() {
 
       <section aria-label="Answer" aria-live="polite" className="border hair-dark bg-coal p-5">
         <p className="mono text-amber">Answer · Estimated</p>
+        <p className="mt-1 text-[12.5px] text-ivory/65">Checks sewing capacity only. Cutting, finishing, packing and washing are not checked.</p>
         {!answer ? (
           <p className="mt-3 text-[14px] text-ivory/70">Enter the pieces and the date to see each week's load.</p>
         ) : (
@@ -88,7 +89,7 @@ export default function OrderCheck() {
               {VERDICT[answer.verdict].title}
             </p>
             <dl className="mt-4 grid gap-3 text-[13.5px] sm:grid-cols-2">
-              {([["Earliest date in normal hours", answer.earliest.normal], [`Earliest with legal overtime`, answer.earliest.overtime]] as const).map(([label, date]) => (
+              {([["Earliest date in normal hours", answer.earliest.normal], [`Earliest with overtime to the limit`, answer.earliest.overtime]] as const).map(([label, date]) => (
                 <div key={label}>
                   <dt className="mono !text-[11px] text-ivory/60">{label}</dt>
                   <dd className="display mt-1 text-[1.6rem] leading-none">{date ? dayName(date) : "Beyond a year"}</dd>
@@ -98,7 +99,7 @@ export default function OrderCheck() {
             <Weeks answer={answer} />
             {load!.uncounted > 0 && <p className="mt-3 text-[12.5px]" style={{ color: color("warn") }}>{load!.uncounted} {load!.uncounted === 1 ? "order is" : "orders are"} not counted, because no pace is known for {load!.uncounted === 1 ? "it" : "them"}.</p>}
             <Source label="How is this worked out?">
-              {fmt(pieces)} pieces ÷ {fmt(perLine)} a day is {fmt(Math.ceil(answer.needs))} line-days. The factory has {load!.lines} sewing lines. Work already booked is what is left to sew on each order, spread over its planned days. Normal is {REGULAR_HOURS} hours; {pct(LEGAL_LOAD)}% is the {LEGAL_MAX_HOURS}-hour legal day. The goods leave {AFTER_SEWING} working days after sewing. Cutting, finishing, packing, style changes and the yearly overtime average are not counted.
+              {fmt(pieces)} pieces ÷ {fmt(perLine)} a day is {fmt(Math.ceil(answer.needs))} line-days. The factory has {load!.lines} sewing lines. Work already booked is what is left to sew on each order, spread over its planned days. Normal is {REGULAR_HOURS} hours; {pct(LEGAL_LOAD)}% is {LEGAL_MAX_HOURS} hours, the limit set here; confirm it with your compliance team. The goods leave {AFTER_SEWING} working days after sewing. Cutting, finishing, packing, style changes and the yearly overtime average are not counted.
             </Source>
             <Button className="mt-5" look={answer.verdict === "over_limit" ? "quiet" : "primary"} onClick={() => navigate("/app/new", { state: { factoryId, qty, exFactoryDate: exFactory } satisfies Wanted })}>
               Enter this order
@@ -115,7 +116,7 @@ function Weeks({ answer }: { answer: Answer }) {
   const top = Math.max(1.5, ...answer.weeks.map((w) => w.after));
   return (
     <table className="mt-6 w-full text-left text-[13px]">
-      <caption className="mono mb-2 text-left !text-[11px] text-ivory/60">Sewing load by week, against normal hours<span className="hidden sm:inline">. Thin line: normal. Red line: the {LEGAL_MAX_HOURS}-hour legal day</span></caption>
+      <caption className="mono mb-2 text-left !text-[11px] text-ivory/60">Sewing load by week, against normal hours<span className="hidden sm:inline">. Thin line: normal. Red line: the set limit, {LEGAL_MAX_HOURS} hours</span></caption>
       <thead className="mono !text-[10.5px] text-ivory/55">
         <tr>
           <th scope="col" className="pb-2 font-normal">Week from</th>

@@ -212,10 +212,10 @@ button { font-family: inherit; }
 
 /* ---- Legibility: small faint text keeps a 4.5:1 contrast (WCAG AA). The
    utilities stay as the hierarchy; these set the floor. Hover colours win. ---- */
-[data-cc] :is(.text-ivory\/40, .text-ivory\/45, .text-ivory\/50):not(:hover) {
+[data-cc] :is(.text-ivory\/40, .text-ivory\/45, .text-ivory\/50):not(:is(a, button, summary):hover) {
   color: color-mix(in oklab, var(--color-ivory) 57%, transparent);
 }
-[data-cc="light"] :is(.text-ivory\/40, .text-ivory\/45, .text-ivory\/50, .text-ivory\/55, .text-ivory\/60, .text-ivory\/65):not(:hover) {
+[data-cc="light"] :is(.text-ivory\/40, .text-ivory\/45, .text-ivory\/50, .text-ivory\/55, .text-ivory\/60, .text-ivory\/65):not(:is(a, button, summary):hover) {
   color: color-mix(in oklab, var(--color-ivory) 71%, transparent);
 }
 :not([data-cc] *) > .mono:is(.text-ink\/40, .text-ink\/45, .text-ink\/50, .text-ink\/55):not(:hover) {

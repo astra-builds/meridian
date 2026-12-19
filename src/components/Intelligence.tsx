@@ -6,8 +6,8 @@ const LAYERS = [
     name: "Rules",
     verb: "Calculates",
     q: "Will PO-2048 make its vessel?",
-    a: "No: 4,000 m of olive is still to come. Code projects the date from stage rates and material dates. Same records, same answer, every time.",
-    does: ["Quantities and balances", "Dates and projections", "Risks with evidence"],
+    a: "No: 4,000 m of olive is still to come. Code projects the date, then runs it again without each delay to estimate what it adds. Same records, same answer.",
+    does: ["Quantities and balances", "Dates and projections", "Risks with evidence", "What each delay adds"],
   },
   {
     name: "Options",
@@ -18,16 +18,16 @@ const LAYERS = [
   },
   {
     name: "Generative AI",
-    verb: "Phrases",
+    verb: "Reads and phrases",
     q: "What do we gain and give up with a split?",
-    a: "A language model words the trade-offs and the opening of the buyer email, and reads a supplier’s note for a person to check. The whole loop runs with it switched off.",
-    does: ["Explain trade-offs", "Draft the email opening", "Read a supplier’s note", "Fall back without it"],
+    a: "A language model words the trade-offs and the opening of the buyer email. It also reads a supplier’s note or a delivery slip, for a person to check. The whole loop runs with it switched off.",
+    does: ["Explain trade-offs", "Draft the email opening", "Read a supplier’s note", "Read a delivery slip"],
   },
   {
     name: "Human",
     verb: "Decides",
     q: "Split PO-2048? About $8,000 of extra freight.",
-    a: "The manager approves the option and the merchandiser approves the email. Nothing is sent by Meridian.",
+    a: "The manager approves the option and any request to share its cost. The merchandiser approves the email. Meridian sends nothing.",
     does: ["Approve or decline", "Own the trade-off", "Stay accountable"],
   },
 ];
@@ -116,7 +116,7 @@ export default function Intelligence() {
             The simplest intelligence <em className="text-amber">that is right.</em>
           </h2>
           <p className="max-w-sm text-[1.05rem] leading-relaxed text-ivory/65">
-            Code calculates and compares. A language model only puts it into words. People make the decisions.
+            Code calculates and compares. A language model reads notes and drafts words. People make the decisions.
           </p>
         </div>
 
@@ -177,7 +177,7 @@ export default function Intelligence() {
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           {[
             ["Arithmetic stays in code.", "Totals, dates and balances are computed, so the same inputs give the same answer."],
-            ["The model only phrases.", "No figure, ranking or commitment comes from it."],
+            ["The model does no sums.", "It can point at a quantity or a date in a note or slip. Code checks it, and a person saves it."],
             ["People keep the final say.", "Every consequential action waits for approval."],
           ].map(([a, b]) => (
             <div key={a} className="border-t border-amber/60 pt-4">

@@ -15,6 +15,7 @@ import { call, sendCommand, useSnapshot, type ApiError, type Session, type Snaps
 import Floor from "./Floor";
 import Materials from "./Materials";
 import Analytics from "./Analytics";
+import Disruptions from "./Disruptions";
 import OrderCheck from "./OrderCheck";
 import OrderFormPage from "./OrderFormPage";
 import OrderPage from "./OrderPage";
@@ -25,7 +26,7 @@ import { calendarOf } from "../../server/domain/calendar.js";
 import { dhakaNow } from "../../server/domain/clock.js";
 import { WorldContext, assessAll, type World } from "./world";
 
-type ViewId = "today" | "orders" | "materials" | "floor" | "analytics" | "setup" | "account";
+type ViewId = "today" | "orders" | "whatif" | "materials" | "floor" | "analytics" | "setup" | "account";
 const MIC_ICON = (
   <>
     <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -35,6 +36,7 @@ const MIC_ICON = (
 const NAV: { id: ViewId; label: string; path: string; icon: ReactNode }[] = [
   { id: "today", label: "Today", path: "/app", icon: <path d="M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z" /> },
   { id: "orders", label: "Orders", path: "/app/order", icon: <path d="M4 5h16M4 10h16M4 15h10M4 20h6" /> },
+  { id: "whatif", label: "What if", path: "/app/what-if", icon: <path d="M13 3L5 14h6l-1 7 8-11h-6z" /> },
   { id: "materials", label: "Materials", path: "/app/materials", icon: <path d="M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4" /> },
   { id: "floor", label: "Floor entry", path: "/app/floor", icon: <path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6" /> },
   { id: "analytics", label: "Analytics", path: "/app/analytics", icon: <path d="M4 20h16M7 20v-7M12 20V5M17 20v-10" /> },
@@ -42,8 +44,8 @@ const NAV: { id: ViewId; label: string; path: string; icon: ReactNode }[] = [
 ];
 type RoleId = "merchandiser" | "manager" | "operator";
 const ROLES: Record<RoleId, { label: string; q: string; views: ViewId[]; home: string; first: string }> = {
-  merchandiser: { label: "Merchandiser", q: "What is waiting on me?", views: ["today", "orders", "materials", "floor", "analytics", "setup"], home: "/app", first: "nadia" },
-  manager: { label: "Manager", q: "Where is the business exposed?", views: ["today", "orders", "materials", "floor", "analytics", "setup"], home: "/app", first: "manager" },
+  merchandiser: { label: "Merchandiser", q: "What is waiting on me?", views: ["today", "orders", "whatif", "materials", "floor", "analytics", "setup"], home: "/app", first: "nadia" },
+  manager: { label: "Manager", q: "Where is the business exposed?", views: ["today", "orders", "whatif", "materials", "floor", "analytics", "setup"], home: "/app", first: "manager" },
   operator: { label: "Operator", q: "What did the floor make?", views: ["floor", "orders", "materials", "today", "analytics"], home: "/app/floor", first: "jahid" },
 };
 type Person = { id: string; name: string; role: RoleId; factoryId?: string | null };
@@ -171,7 +173,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
 
   const cfg = ROLES[role];
   const views = cfg.views.map((id) => NAV.find((n) => n.id === id)!);
-  const shown: ViewId = pathname.startsWith("/app/order") || pathname === "/app/new" || pathname === "/app/check" ? "orders" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : pathname.startsWith("/app/analytics") ? "analytics" : pathname.startsWith("/app/setup") ? "setup" : pathname.startsWith("/app/account") ? "account" : "today";
+  const shown: ViewId = pathname.startsWith("/app/order") || pathname === "/app/new" || pathname === "/app/check" ? "orders" : pathname === "/app/what-if" ? "whatif" : pathname.startsWith("/app/materials") ? "materials" : pathname.startsWith("/app/floor") ? "floor" : pathname.startsWith("/app/analytics") ? "analytics" : pathname.startsWith("/app/setup") ? "setup" : pathname.startsWith("/app/account") ? "account" : "today";
   const inRole = (r: RoleId) => people.find((p) => p.id === ROLES[r].first && p.role === r) ?? people.find((p) => p.role === r);
   const switchTo = (next: RoleId, id = inRole(next)?.id) => {
     if (!id) return;
@@ -309,7 +311,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
                 </button>
                 {session.viewAs && <div className="mono flex border hair-dark" role="group" aria-label="View as">
                   {(Object.keys(ROLES) as RoleId[]).map((id) => (
-                    <button key={id} type="button" disabled={people.length > 0 && !inRole(id)} title={people.length > 0 && !inRole(id) ? "Nobody has this role yet" : undefined} onClick={() => switchTo(id)} aria-pressed={role === id} className={`px-3 py-2.5 !text-[11px] transition-colors disabled:opacity-35 ${role === id ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
+                    <button key={id} type="button" disabled={!inRole(id)} title={people.length > 0 && !inRole(id) ? "Nobody has this role yet" : undefined} onClick={() => switchTo(id)} aria-pressed={role === id} className={`px-3 py-2.5 !text-[11px] transition-colors disabled:opacity-35 ${role === id ? "bg-ivory text-ink" : "text-ivory/65 hover:text-ivory"}`}>
                       {ROLES[id].label}
                     </button>
                   ))}
@@ -365,6 +367,7 @@ export default function Product({ session, changed, onExit }: { session: Extract
                         await changed();
                         flash("Backup restored");
                       }} account={session.persona} />} />
+                      <Route path="/app/what-if" element={role === "operator" ? <Navigate to="/app" replace /> : <Disruptions />} />
                       <Route path="/app/materials" element={<Materials />} />
                       <Route path="/app/analytics" element={<Analytics />} />
                       <Route path="/app/floor" element={<Floor />} />

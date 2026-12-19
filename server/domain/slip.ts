@@ -5,7 +5,7 @@ import { num } from "./format.js";
 
 export type SlipFacts = { item: string; unit: string; outstanding: number };
 export type SlipClaim = { challanNo: string | null; lines: { words: string; qtyWords: string; unitWords: string }[] };
-export type SlipRead = { qty: number | null; challanNo: string | null; lines: { words: string; qty: number }[]; problems: string[] };
+export type SlipRead = { qty: number | null; challanNo: string | null; lines: { words: string; qty: number }[]; asRead: string[]; problems: string[] };
 
 /* \b does not work beside Bangla letters, so a unit ends where no letter follows. */
 const unit = (pattern: string) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${pattern})(?![\\p{L}\\p{M}])`, "u");
@@ -20,7 +20,9 @@ const UNITS: Record<string, RegExp> = {
 export const plainDigits = (text: string) => text.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - "০".charCodeAt(0)));
 
 export function checkSlip(claim: SlipClaim, facts: SlipFacts): SlipRead {
-  const read: SlipRead = { qty: null, challanNo: null, lines: [], problems: [] };
+  const read: SlipRead = { qty: null, challanNo: null, lines: [], asRead: [], problems: [] };
+  /* Kept with the arrival, since the photo is not. It is what the model returned, not proof of what is printed. */
+  read.asRead = claim.lines.map((l) => [l.words, l.qtyWords, l.unitWords].filter(Boolean).join(" ").trim());
   read.challanNo = claim.challanNo ? plainDigits(claim.challanNo).trim().slice(0, 40) || null : null;
   if (!claim.lines.length) {
     read.problems.push(`No line for ${facts.item} was found on the slip.`);

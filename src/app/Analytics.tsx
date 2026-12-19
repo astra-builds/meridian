@@ -40,6 +40,7 @@ export default function Analytics() {
   const cost = a.late && total(a.late.map((o) => o.cost));
   return (
     <div className="space-y-3" aria-busy={query.isFetching}>
+      {!state.own && <p className="border border-amber/50 px-4 py-2.5 text-[13px]">Illustrative sample history. Not real factory performance.</p>}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Kpi i={0} label="Orders shipped" value={fmt(a.shipped)} sub={`Since ${short(a.since)}`} />
         <Kpi i={1} label="Needed a way out" value={fmt(a.rescued)} sub={a.shipped ? `${pct(a.rescued / a.shipped)} of those shipped` : "None shipped yet"} tone={a.rescued ? "warn" : undefined} />
@@ -124,7 +125,7 @@ function Load({ a, factory }: { a: Found; factory: string }) {
       </p>
       <p aria-hidden className="mono mt-4 h-4 !text-[11px] text-ivory/80">{hover ? say(hover) : ""}</p>
       <div aria-hidden className="relative mt-1 h-[190px]" onMouseLeave={() => setHover(null)}>
-        {([[1, "Full, normal hours", "var(--color-ivory)"], [LEGAL_LOAD, `${LEGAL_MAX_HOURS}-hour legal day`, color("risk")]] as const).map(([level, label, line]) => (
+        {([[1, "Full, normal hours", "var(--color-ivory)"], [LEGAL_LOAD, `Set limit, ${LEGAL_MAX_HOURS} hours`, color("risk")]] as const).map(([level, label, line]) => (
           <div key={label} className="pointer-events-none absolute inset-x-0 border-t border-dashed" style={{ bottom: `${(level / top) * 100}%`, borderColor: `color-mix(in oklab, ${line} 55%, transparent)` }}>
             <span className="absolute -top-[17px] left-0 text-[11px] text-ivory/60">{label}</span>
           </div>
@@ -265,12 +266,12 @@ function Late({ list }: { list: LateOrder[] }) {
   if (!list.length) return <Card name="Cost of late orders" title="What late orders cost" lead="No late order has needed a plan"><Empty>When the manager approves a way out, its added cost is counted here.</Empty></Card>;
   const cost = total(list.map((o) => o.cost));
   const buyer = list.filter((o) => o.side === "buyer" && o.cost > 0);
-  const sides = [["Buyer's side", total(buyer.map((o) => o.cost))], ["Our side", total(list.filter((o) => o.side === "factory").map((o) => o.cost))], ["Not recorded", total(list.filter((o) => !o.side).map((o) => o.cost))]] as const;
+  const sides = [["Supplier chosen by the buyer", total(buyer.map((o) => o.cost))], ["Our own delays", total(list.filter((o) => o.side === "factory").map((o) => o.cost))], ["Not recorded", total(list.filter((o) => !o.side).map((o) => o.cost))]] as const;
   const never = buyer.filter((o) => o.asked === null);
   const paid = total(list.map((o) => o.paid ?? 0));
   const most = Math.max(1, ...sides.map(([, n]) => n));
   return (
-    <Card name="Cost of late orders" title="What late orders cost" lead={never.length ? <><em className="text-amber">{usd(total(never.map((o) => o.cost)))}</em> came from the buyer's side and was never raised with them</> : <>{usd(cost)} over {list.length} {list.length === 1 ? "order" : "orders"}</>}>
+    <Card name="Cost of late orders" title="What late orders cost" lead={never.length ? <><em className="text-amber">{usd(total(never.map((o) => o.cost)))}</em> followed a delay by a supplier the buyer chose, and was never raised with them</> : <>{usd(cost)} over {list.length} {list.length === 1 ? "order" : "orders"}</>}>
       <dl className="mt-4 grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2">
         {sides.filter(([, n]) => n > 0).map(([name, n]) => (
           <div key={name}>
@@ -286,7 +287,7 @@ function Late({ list }: { list: LateOrder[] }) {
       <div className="thin-scroll mt-4 max-h-[300px] overflow-auto" tabIndex={0} role="region" aria-label="Late orders table">
         <table className="w-full min-w-[480px] text-left text-[12.5px]">
           <thead className="mono !text-[10.5px] text-ivory/60">
-            <tr>{["Order", "Decided", "Late", "Whose side", "Added", "Buyer's share"].map((h) => <th key={h} scope="col" className="pb-2 pr-3 font-normal">{h}</th>)}</tr>
+            <tr>{["Order", "Decided", "Late", "Delay from", "Added", "Buyer's share"].map((h) => <th key={h} scope="col" className="pb-2 pr-3 font-normal">{h}</th>)}</tr>
           </thead>
           <tbody>
             {list.map((o) => (
@@ -296,7 +297,7 @@ function Late({ list }: { list: LateOrder[] }) {
                 </th>
                 <td className="whitespace-nowrap py-2 pr-3">{short(o.decided)}</td>
                 <td className="whitespace-nowrap py-2 pr-3">{o.days === null ? "—" : `${o.days} ${o.days === 1 ? "day" : "days"}`}</td>
-                <td className="py-2 pr-3">{o.side === "buyer" ? "Buyer" : o.side === "factory" ? "Ours" : "Not recorded"}</td>
+                <td className="py-2 pr-3">{o.side === "buyer" ? "Buyer's supplier" : o.side === "factory" ? "Us" : "Not recorded"}</td>
                 <td className="py-2 pr-3 font-mono">{usd(o.cost)}</td>
                 <td className="py-2 font-mono">{o.paid !== null ? (o.paid ? usd(o.paid) : "Refused") : o.asked !== null ? "Asked" : o.side === "buyer" && o.cost > 0 ? "Not asked" : "—"}</td>
               </tr>
@@ -305,7 +306,7 @@ function Late({ list }: { list: LateOrder[] }) {
         </table>
       </div>
       <Source label="Where do these come from?">
-        Added freight or overtime of each plan the manager approved in the last {WEEKS_BACK} weeks, with the side kept from that day. {MINIMUM_WAGE.source} It shows the size of the sum; it does not say the money would go to wages.
+        Added freight or overtime of each plan the manager approved in the last {WEEKS_BACK} weeks, with the contributing delay kept from that day. Who should bear it is not assessed. {MINIMUM_WAGE.source} It shows the size of the sum; it does not say the money would go to wages.
         {persona.role === "merchandiser" && " Only your own orders are counted."}
       </Source>
     </Card>

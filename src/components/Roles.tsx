@@ -1,9 +1,12 @@
 import { useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
+import { ORDERS, PO, WHOSE } from "../data";
+
+const FLOOR_ORDERS = ORDERS.filter((o) => o.factory === PO.factory).length;
 
 const ROLES = [
-  { name: "Manager", q: "Where is the business exposed?", sees: "Orders at risk, options and their cost." },
-  { name: "Merchandiser", q: "What is waiting on me?", sees: "Supplier promises, conditions, buyer emails." },
+  { name: "Manager", q: "Where is the business exposed?", sees: "Orders at risk, what contributed, options and their cost." },
+  { name: "Merchandiser", q: "What is waiting on me?", sees: "Supplier promises, buyer approvals, emails and cost requests." },
   { name: "Operator", q: "What did the floor make?", sees: "Line output, arrivals, ready quantities. No money." },
 ];
 
@@ -32,7 +35,7 @@ const VIEW: Record<string, Cell>[] = [
     approvals: ["m", "1", "option waiting for you", "warn"],
     orders: ["s", "20", "in flight"],
     pace: ["s", "74%", "Line 7"],
-    capacity: ["s", "4", "factories"],
+    capacity: ["s", `${WHOSE.buyer} of ${PO.slip}`, "late days, from the supplier", undefined, "Contributing"],
     fabric: ["s", "1", "shortage"],
     eta: ["s", "1", "moved today"],
     quality: ["s", "0", "overdue"],
@@ -45,7 +48,7 @@ const VIEW: Record<string, Cell>[] = [
     orders: ["s", "16", "my orders"],
     risk: ["s", "1", "at risk"],
     pace: ["s", "74%", "Line 7"],
-    cost: ["s", "$8k", "if split"],
+    cost: ["s", "$8k", "to discuss if split", undefined, "With the buyer"],
     capacity: ["s", "3", "conditions", undefined, "To check"],
     quality: ["s", "0", "overdue"],
   },
@@ -54,7 +57,7 @@ const VIEW: Record<string, Cell>[] = [
     fabric: ["m", "4,000 m", "still to arrive on PO-2048", "risk"],
     capacity: ["m", "15,500", "jackets the fabric in hand could make", undefined, "Could be made"],
     quality: ["m", "1", "daily sheet, entered once"],
-    orders: ["s", "7", "on the floor"],
+    orders: ["s", String(FLOOR_ORDERS), "on the floor"],
     risk: ["s", "1", "at risk"],
     eta: ["s", "28 Dec", "olive due"],
     approvals: ["s", "1", "to confirm", undefined, "Ready qty"],

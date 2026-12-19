@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { buildSeed } from "../db/scenario.js";
 import { makeCalendar } from "./calendar.js";
+import { DEMO_TODAY } from "./clock.js";
 import { assess } from "./health.js";
 import { buildOptions } from "./options.js";
 import { stageEnd, suggestPlan } from "./plan.js";
@@ -427,4 +428,14 @@ test("PO-2055: simulated air, sea, and kg inputs compute added freight cost and 
 
   /* Zero mutations to original rows. */
   expect(rows).toEqual(before);
+});
+
+test("the assumptions name every simulated stage and never call it planned", () => {
+  const rows = buildSeed();
+  const order = rows.orders.find((o) => o.id === "po-2048")!;
+  const said = (o: Parameters<typeof simulateWhatIf>[3]) => simulateWhatIf(rows, order, DEMO_TODAY, o).health.assumptions.join(" ");
+  expect(said({})).toContain("Cutting, finishing and packing run at their planned daily rates.");
+  const some = said({ cuttingDailyPace: 2000, finishingDailyPace: 2000 });
+  expect(some).toContain("Simulated pace: cutting 2,000, finishing 2,000 a day.");
+  expect(some).toContain("Packing runs at its planned daily rate.");
 });

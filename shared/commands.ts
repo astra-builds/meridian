@@ -66,8 +66,8 @@ export const ReportDraft = z.strictObject({ stage: z.enum(STAGE_KEYS), lineId: i
 
 export const Command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("report"), po, draft: ReportDraft, stopped: z.enum(DOWNTIME_REASONS).optional(), unusual: text.optional(), correction: text.optional() }),
-  z.strictObject({ type: z.literal("promise"), requirementId: id, qty: count.min(1), date, via: z.enum(["phone", "email", "in_person"]), note: z.string().max(500), replaces: id.nullable() }),
-  z.strictObject({ type: z.literal("arrival"), requirementId: id, qty: count.min(1), note: text }),
+  z.strictObject({ type: z.literal("promise"), requirementId: id, qty: count.min(1), date, via: z.enum(["phone", "message", "email", "in_person"]), note: z.string().max(500), replaces: id.nullable() }),
+  z.strictObject({ type: z.literal("arrival"), requirementId: id, qty: count.min(1), note: z.string().max(500) }),
   /* A wrong arrival is replaced by a new record; zero means it never arrived. */
   z.strictObject({ type: z.literal("correct_arrival"), requirementId: id, eventId: id, qty: count, reason: text }),
   z.strictObject({ type: z.literal("reject"), po, reason: text }),
@@ -77,6 +77,8 @@ export const Command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("approval"), po, item: name, sentOn: date, answerDue: date, answeredOn: date.nullable(), replaces: id.nullable() }),
   /* seen is the text the person read, so a figure that moved is never approved unread. */
   z.strictObject({ type: z.literal("cost_request"), po, amount: z.number().int().min(1).max(100_000_000), seen: z.string().max(6000) }),
+  /* Telling the buyer early that an order may be late. No cost and no request. */
+  z.strictObject({ type: z.literal("notice"), po, seen: z.string().max(6000) }),
   z.strictObject({ type: z.literal("cost_reply"), po, amount: z.number().int().min(0).max(100_000_000), note: text }),
   z.strictObject({ type: z.literal("ready"), po, quantities: z.record(z.string().max(40), count) }),
   z.strictObject({ type: z.literal("decision"), po, option: z.enum(["overtime", "air", "split", "next_vessel"]) }),
