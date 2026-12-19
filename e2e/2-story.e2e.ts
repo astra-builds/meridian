@@ -159,3 +159,41 @@ test("analytics: a stop and its reason count at once, and the floor sees no mone
   await cost.getByRole("button", { name: "PO-1238" }).click();
   await expect(page.getByRole("region", { name: "Cost to discuss with the buyer" })).toContainText("The buyer pays $18,000 of $18,000");
 });
+
+test("a disruption is tried on every order, shows its working and its gaps, and saves nothing", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Today");
+  await post(page, "/demo/reset");
+  const version = async () => (await (await page.request.get("/api/state")).json()) as { rows: object };
+  const before = JSON.stringify((await version()).rows);
+  await menu(page, "What if");
+  await expect(page.getByText("Nothing here has happened and nothing is saved.")).toBeVisible();
+  const buffers = page.getByRole("region", { name: "Buffers today" });
+  await expect(buffers.getByRole("listitem").first()).toContainText("PO-2051");
+
+  await page.getByLabel("Factory", { exact: true }).selectOption({ label: "Dhaka · Unit 3" });
+  await page.getByLabel("Output", { exact: true }).selectOption("closed");
+  await page.getByLabel("For how many working days").fill("3");
+  const result = page.getByRole("region", { name: "Result" });
+  await expect(result).toContainText("No order needs a way out");
+  await page.getByLabel("For how many working days").fill("4");
+  await expect(result).toContainText("$8,000");
+  const row = result.getByRole("listitem").filter({ hasText: "PO-2048" });
+  await row.getByText("Show the working").click();
+  for (const part of ["Dhaka · Unit 3 closed for 4 working days from Mon 21 Dec", "Cut-off Tue 29 Dec", "2,500 pieces × 0.8 kg × ($4.50 air − $0.50 sea per kg) = $8,000", "Rates entered by Nadia, Wed 9 Dec", "Storage, handling, bank charges"]) await expect(row).toContainText(part);
+
+  /* A rate that was never entered is a gap, not a zero. */
+  await page.getByLabel("Factory", { exact: true }).selectOption({ label: "Chattogram · Unit 2" });
+  await page.getByLabel("For how many working days").fill("10");
+  await expect(result.getByRole("listitem").filter({ hasText: "PO-2066" })).toContainText("Not priced: chargeable kg per piece");
+  await expect(result).toContainText("1 order not priced");
+  await page.getByLabel("For how many working days").fill("0");
+  await expect(page.getByRole("alert")).toContainText("A whole number from 1 to 60");
+  await expect(result).toHaveCount(0);
+
+  expect(JSON.stringify((await version()).rows)).toBe(before);
+  await lookAs(page, "Operator");
+  await expect(page.getByRole("navigation", { name: "Meridian" }).getByRole("button", { name: "What if" })).toHaveCount(0);
+  await page.goto("/app/what-if");
+  await expect(page.getByText("Hypothetical.")).toHaveCount(0);
+});

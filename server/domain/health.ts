@@ -6,7 +6,7 @@ import { dayName, num } from "./format.js";
 import { current } from "./history.js";
 import { couldBeMade, coverage, requiredQty } from "./materials.js";
 import { effectiveReports, stageProgress } from "./progress.js";
-import { latestArrival, projectFinish, type ProjectionInput } from "./projection.js";
+import { latestArrival, madeThrough, projectFinish, type Output, type ProjectionInput } from "./projection.js";
 import type { Rows } from "./rows.js";
 import { shippingOf } from "./shipping.js";
 
@@ -47,7 +47,7 @@ export const arriveByText = ({ date, cutoff }: ArriveBy) =>
 
 export type RateOverrides = Partial<Record<StageKey, number>>;
 
-function calculate(rows: Rows, order: Order, today: string, rateOverrides?: RateOverrides) {
+function calculate(rows: Rows, order: Order, today: string, rateOverrides?: RateOverrides, output?: Output) {
   const calendar = calendarOf(rows);
   const { addWorkingDays, workingDaysThrough } = calendar;
   const { shipped, closed } = shippingOf(rows, order);
@@ -87,7 +87,7 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
   /* Work that has not begun is not assumed to start before its planned date. */
   const starts = perStage((k) => (remaining[k] === order.qty && planOf(k).plannedStart > today ? planOf(k).plannedStart : today));
 
-  const input: ProjectionInput = { calendar, today, starts, remaining, rates, holds };
+  const input: ProjectionInput = { calendar, today, starts, remaining, rates, holds, ...(output && { output }) };
   /* Once everything is packed the date is a fact: the last packing report. */
   const packedOn = remaining.packing === 0 ? reports.filter((r) => r.stage === "packing").map((r) => r.reportDate).sort().at(-1) : undefined;
   const likely = packedOn ?? projectFinish(input);
@@ -153,7 +153,7 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
   /* With part of the order booked to fly, the rest of it still has the vessel to make. */
   const byVessel = shipment?.restQty ? order.qty - shipment.restQty : 0;
   const packed = stages.find((x) => x.stage === "packing")!.good;
-  const packable = (cutoff: string) => Math.min(order.qty, packed + (today > cutoff ? 0 : workingDaysThrough(today, cutoff) * rates.packing));
+  const packable = (cutoff: string) => Math.min(order.qty, packed + madeThrough(input, "packing", cutoff));
   const firstLate = byVessel > shipped && packable(shipment!.bookingCutoff) < byVessel;
   const flies = shipment?.mode === "air" || !!shipment?.restQty;
   const missesVessel = !likely || likely > order.shipCutoff || firstLate;
@@ -212,9 +212,9 @@ function daysOff(rows: Rows, from: string, to: string) {
 }
 
 /** An order that cannot be calculated is shown as such, never as on track (invariant 12). */
-export function assess(rows: Rows, order: Order, today: string, rateOverrides?: RateOverrides): Health {
+export function assess(rows: Rows, order: Order, today: string, rateOverrides?: RateOverrides, output?: Output): Health {
   try {
-    return calculate(rows, order, today, rateOverrides);
+    return calculate(rows, order, today, rateOverrides, output);
   } catch (error) {
     const problem = `This order cannot be calculated. ${(error as Error).message}`;
     const none = { now: 0, eta: null };
