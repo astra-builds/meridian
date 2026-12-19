@@ -284,7 +284,7 @@ export default function Fragmentation() {
             </AnimatePresence>
           </div>
           <motion.div style={{ opacity: counterOpacity }} className="mono absolute -top-6 right-0 text-right text-ink/60 md:top-auto md:bottom-1">
-            “Will PO-2048 ship on time? Whose delay is it?”
+            “Will PO-2048 ship on time? What can we do?”
             <br />
             <span className="text-ink">{FRAGS.length} places to look</span>
           </motion.div>

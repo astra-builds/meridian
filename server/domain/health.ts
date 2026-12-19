@@ -66,7 +66,9 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
     return [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 3).map(([, q]) => q);
   };
   const planOf = (stage: StageKey) => plan.find((x) => x.stage === stage)!;
-  const rates = perStage((k) => rateOverrides?.[k] ?? (k === "sewing" && recent(k).length ? mean(recent(k)) : planOf(k).dailyPlan));
+  /* Days that made nothing pull the pace down. If nothing was made at all there is no pace to go by, so the plan stands in and says so. */
+  const sewn = recent("sewing").length ? mean(recent("sewing")) : 0;
+  const rates = perStage((k) => rateOverrides?.[k] ?? (k === "sewing" && sewn ? sewn : planOf(k).dailyPlan));
   const remaining = perStage((k) => Math.max(0, order.qty - stages.find((x) => x.stage === k)!.good));
 
   /* Material in hand limits how many pieces each stage can do in total. */
@@ -101,7 +103,7 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
     return { ...m, arriveBy: { date: latestArrival(input, stage, last, order.shipCutoff), cutoff: order.shipCutoff } };
   });
   const best = packedOn ?? projectFinish({ ...input, rates: perStage((k) => rates[k] * 1.05), inspectionDays: 0 });
-  const worstRates = perStage((k) => rateOverrides?.[k] ?? (k === "sewing" && recent(k).length ? Math.min(...recent(k)) : rates[k]));
+  const worstRates = perStage((k) => rateOverrides?.[k] ?? (k === "sewing" && sewn ? Math.min(sewn, ...recent(k).filter((q) => q > 0)) : rates[k]));
   const worst = packedOn ?? projectFinish({ ...input, rates: worstRates, inspectionDays: 2 });
 
   const risks: Risk[] = [];
@@ -191,6 +193,8 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
   const assumptions = [
     rateOverrides?.sewing !== undefined
       ? `Sewing runs at simulated ${num(Math.round(rates.sewing))} a day.`
+      : recent("sewing").length && !sewn
+        ? `Sewing made nothing on its last reported days, so its planned ${num(rates.sewing)} a day is used.`
       : recent("sewing").length
         ? `Sewing keeps its last three days' average, ${num(Math.round(rates.sewing))} a day.`
         : `Sewing runs at its planned ${num(rates.sewing)} a day.`,

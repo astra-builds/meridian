@@ -9,9 +9,9 @@ const EASE = [0.2, 0.7, 0.2, 1] as const;
 
 const SHARES: { label: string; value: number; fill: string }[] = [
   { label: "Our own delays", value: LATE.factory, fill: "rgba(15,14,12,0.78)" },
-  { label: "Buyer’s side, they agreed to pay", value: LATE.agreed, fill: "#55805a" },
-  { label: "Buyer’s side, asked but not agreed", value: LATE.refused, fill: "rgba(15,14,12,0.28)" },
-  { label: "Buyer’s side, never raised", value: LATE.neverRaised, fill: "#e07a2b" },
+  { label: "Buyer’s supplier, they agreed to share", value: LATE.agreed, fill: "#55805a" },
+  { label: "Buyer’s supplier, asked but not agreed", value: LATE.refused, fill: "rgba(15,14,12,0.28)" },
+  { label: "Buyer’s supplier, never raised", value: LATE.neverRaised, fill: "#e07a2b" },
 ];
 
 /* Dark enough to read as text on ivory. */
@@ -37,13 +37,13 @@ export default function Ledger() {
       <div className="weave-light pointer-events-none absolute inset-0 opacity-70" />
       <div className="relative mx-auto max-w-[1280px]">
         <p className="mono text-ink/65">
-          <span className="text-[#9a5410]">09</span> · The next order
+          <span className="text-[#9a5410]">10</span> · The next order
         </p>
         <div className="mt-8 grid gap-8 lg:grid-cols-[1.6fr_1fr] lg:items-end">
           <motion.h2 className="display text-[clamp(2.6rem,7.4vw,6.8rem)]" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 1, ease: EASE }}>
             Know what late cost you, <em className="text-amber">before you say yes again.</em>
           </motion.h2>
-          <p className="max-w-sm text-[1.05rem] leading-relaxed text-ink/70">Every decision is kept, so the delays add up to a figure you can discuss with the buyer. The same records show if the next order fits.</p>
+          <p className="max-w-sm text-[1.05rem] leading-relaxed text-ink/70">Every decision is kept, so what late orders cost adds up to a figure you can discuss with the buyer. The same records show if the next order fits.</p>
         </div>
 
         <div className="mt-16 grid gap-16 border-t hair pt-10 md:mt-24 lg:grid-cols-2 lg:gap-14">
@@ -99,11 +99,11 @@ export default function Ledger() {
                 </motion.div>
               </AnimatePresence>
             </div>
-            {/* sewing load by week, against a normal week and the legal limit */}
+            {/* sewing load by week, against a normal week and the set limit */}
             <div className="relative mt-6 h-56 border-b border-ink/40">
               {[
                 [100, "Normal hours"],
-                [125, "Legal limit"],
+                [125, "Set limit"],
               ].map(([at, label]) => (
                 <div key={label} className={`absolute inset-x-0 border-t ${at === 125 ? "border-[#c8321d]/60" : "border-dashed border-ink/35"}`} style={{ bottom: `${(Number(at) / TOP) * 100}%` }}>
                   <span className={`mono absolute bottom-1 right-0 !text-[10px] ${at === 125 ? "text-[#c8321d]" : "text-ink/65"}`}>{label}</span>
@@ -133,11 +133,11 @@ export default function Ledger() {
                 </p>
               ))}
             </div>
-            <p className="mt-4 text-[0.85rem] text-ink/65">Dark: sewing already booked. Colour: this order. Estimated.</p>
+            <p className="mt-4 text-[0.85rem] text-ink/65">Dark: sewing already booked. Colour: this order. Estimated, and sewing only.</p>
           </div>
         </div>
         <p className="mono mt-14 max-w-[110ch] !text-[10.5px] normal-case leading-relaxed tracking-normal text-ink/60">
-          Illustrative data. Minimum wage of Tk 17,000 (US$136) a month, as recommended by the wage board in November 2026, via Human Rights Watch.
+          Illustrative sample history, not real factory performance. Minimum wage of Tk 17,000 (US$136) a month, as recommended by the wage board in November 2026, via Human Rights Watch.
         </p>
       </div>
     </section>

@@ -1,12 +1,12 @@
 # Meridian
 
-Meridian follows one garment order from "can we take it" to shipped, and shows whose delay it was when it runs late. At its core is an order-risk and decision desk for ready-made-garment (RMG) manufacturing. From floor reports, supplier promises and fabric arrivals it shows **which orders are at risk → why → what each way out costs → what a person decides**, then drafts the buyer email.
+Meridian is disruption decision support for garment factories. When something disrupts an order it estimates the impact, shows which recorded delays contributed, compares the ways out and keeps the evidence behind the decision. At its core is an order-risk and decision desk for ready-made-garment (RMG) manufacturing. From floor reports, supplier promises and fabric arrivals it shows **which orders are at risk → why → what each way out costs → what a person decides**, then drafts the buyer email.
 
 **Goal (13 Dec):** one garment company runs its own orders in Meridian, from new order to shipped. The seeded PO-2048 story stays **demo-safe**: it runs end to end with AI switched off. The phase plan is "The whole product" in `docs/PLAN.md`.
 
 ## Status
 
-- **Current work:** the five build phases are done. Now: "To Demo Day" in `docs/PLAN.md`.
+- **Current work:** the five build phases are done. Now: "Disruption decision support" in `docs/PLAN.md`.
 - Dates (2026), from the Aethermind rulebook:
   - Build window: Fri 11 Dec 12:00 → Sun 20 Dec 23:59.
   - **Demo Day: Mon 21 Dec.** Code freeze 14:00. Slot: 8 min demo, 5 min business, 5 min Q&A.
@@ -134,7 +134,7 @@ New ideas go to the parking lot in `docs/PLAN.md`. There is no stretch work.
 - [x] **4 Accounts and safety** (16–17 Dec)
 - [x] **5 Harden and release** (17–19 Dec)
 
-What is being built now is under "To Demo Day" in `docs/PLAN.md`.
+What is being built now is under "Disruption decision support" in `docs/PLAN.md`.
 
 ## Cut rules
 

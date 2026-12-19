@@ -79,7 +79,7 @@ export default function Connection() {
             viewport={{ once: true }}
             transition={{ duration: 1, delay: 0.3 }}
           >
-            Meridian works beside your ERP, or on its own. It links each supplier promise, floor report and date to the order it affects.
+            Meridian works beside an ERP and replaces none of it. It links each supplier promise, floor report and date to the order it affects.
           </motion.p>
         </div>
 
@@ -210,7 +210,7 @@ export default function Connection() {
 const STEPS = [
   { k: "Message", v: `${PO.contact}: the last olive fabric now comes ${PO.etaNow}`, c: "text-ink/70" },
   { k: "Record", v: `${PO.id} · promise ${PO.etaWas} → ${PO.etaNow}, the old one kept`, c: "text-ink" },
-  { k: "Risk", v: `Ex-factory projected ${PO.exfProj}. ${WHOSE.buyer} of the ${PO.slip} late days are the buyer’s supplier · Estimated`, c: "text-risk" },
+  { k: "Risk", v: `Ex-factory projected ${PO.exfProj}. ${WHOSE.buyer} of the ${PO.slip} late days follow the supplier’s new date · Estimated`, c: "text-risk" },
   { k: "Options", v: "Four ways out, each with its cost and conditions", c: "text-ink" },
   { k: "Decision", v: "The manager approves one and the buyer email is drafted", c: "text-[#9a5410]" },
 ];

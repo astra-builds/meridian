@@ -141,7 +141,7 @@ export default function Loop() {
                 </div>
               </div>
               <p className="mt-3 text-sm text-ivory/70">
-                Ex-factory {PO.exf} → {PO.exfProj}. The booked vessel’s cut-off is {PO.cutoff}. {WHOSE.buyer} of the {PO.slip} days come from the supplier the buyer chose.
+                Ex-factory {PO.exf} → {PO.exfProj}. The booked vessel’s cut-off is {PO.cutoff}. {WHOSE.buyer} of the {PO.slip} days follow the new date from the supplier the buyer chose. Estimated.
               </p>
             </Card>
           </Stage>

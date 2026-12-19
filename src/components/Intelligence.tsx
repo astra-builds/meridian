@@ -6,8 +6,8 @@ const LAYERS = [
     name: "Rules",
     verb: "Calculates",
     q: "Will PO-2048 make its vessel?",
-    a: "No: 4,000 m of olive is still to come. Code projects the date, then runs it again without each delay to see whose days they are. Same records, same answer.",
-    does: ["Quantities and balances", "Dates and projections", "Risks with evidence", "Whose delay it is"],
+    a: "No: 4,000 m of olive is still to come. Code projects the date, then runs it again without each delay to estimate what it adds. Same records, same answer.",
+    does: ["Quantities and balances", "Dates and projections", "Risks with evidence", "What each delay adds"],
   },
   {
     name: "Options",
