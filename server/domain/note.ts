@@ -66,9 +66,20 @@ export function dayNamed(words: string, today: string): string | null {
   return date && weekdays.every((w) => w === weekdayOf(date)) && (relative === null || date === addDays(today, relative)) ? date : null;
 }
 
+/** Quantities written with this unit, each with its words. */
+function quantitiesIn(note: string, unit: string) {
+  const pattern = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?\\s*(?:${UNITS[unit.toLowerCase()] ?? unit.toLowerCase().replace(/[^a-z]/g, "")})\\b`, "g");
+  return new Map([...flat(note).matchAll(pattern)].map((m) => [Math.round(Number(m[1].replaceAll(",", "")) * (m[2] ? 1000 : 1)), m[0]]));
+}
+/* "2,500 m on Thursday and the balance later": which part has which date is for the person to say. */
+const IN_PARTS = "The note seems to name more than one delivery. Type the quantity and date of the one you are recording.";
+const inParts = ({ note, unit, outstanding }: NoteFacts) => REST.test(note) && [...quantitiesIn(note, unit).keys()].some((qty) => qty !== Math.ceil(outstanding));
+
 /** Keeps only what the note bears out. */
-export function checkRead(claim: NoteClaim, { note, today, outstanding }: NoteFacts): NoteRead {
+export function checkRead(claim: NoteClaim, facts: NoteFacts): NoteRead {
+  const { note, today, outstanding } = facts;
   const read: NoteRead = { qty: null, qtyWords: null, date: null, dateWords: null, problems: [] };
+  if (inParts(facts)) return { ...read, problems: [IN_PARTS] };
   const inNote = (words: string | null): words is string => !!words && flat(note).includes(flat(words));
 
   if (claim.date && inNote(claim.dateWords)) {
@@ -90,8 +101,10 @@ export function checkRead(claim: NoteClaim, { note, today, outstanding }: NoteFa
 }
 
 /** Without a model: one plainly written date and quantity, or nothing. */
-export function plainRead({ note, today, unit, outstanding }: NoteFacts): NoteRead {
+export function plainRead(facts: NoteFacts): NoteRead {
+  const { note, today, unit, outstanding } = facts;
   const read: NoteRead = { qty: null, qtyWords: null, date: null, dateWords: null, problems: [] };
+  if (inParts(facts)) return { ...read, problems: [IN_PARTS] };
 
   const year = Number(today.slice(0, 4));
   const dates = new Set(
@@ -104,8 +117,7 @@ export function plainRead({ note, today, unit, outstanding }: NoteFacts): NoteRe
   if (dates.size === 1) [read.date] = dates;
   else read.problems.push(dates.size ? "The note names more than one date." : "No plain date was found. Type it.");
 
-  const pattern = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?\\s*(?:${UNITS[unit.toLowerCase()] ?? unit.toLowerCase().replace(/[^a-z]/g, "")})\\b`, "g");
-  const found = new Map([...flat(note).matchAll(pattern)].map((m) => [Math.round(Number(m[1].replaceAll(",", "")) * (m[2] ? 1000 : 1)), m[0]]));
+  const found = quantitiesIn(note, unit);
   if (found.size === 1) [[read.qty, read.qtyWords]] = found;
   else if (!found.size && REST.test(note)) [read.qty, read.qtyWords] = [Math.ceil(outstanding), REST.exec(note)![0]];
   else read.problems.push(found.size ? `The note names more than one quantity in ${unit}.` : `No quantity in ${unit} was found. ${num(Math.ceil(outstanding))} is outstanding.`);

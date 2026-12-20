@@ -40,3 +40,15 @@ test("the day is worked out from the words, and a model that names another is no
   const late = checkRead(claim({ date: "2027-01-04", dateWords: "next Monday" }), facts(note));
   expect([late.date, late.problems]).toEqual([null, ["“next Monday” comes to Mon 28 Dec here, but the model read Mon 4 Jan. Type the date."]]);
 });
+
+test("“the balance” is not taken for everything outstanding when the note names another quantity", () => {
+  const claim = { qty: null, qtyWords: "balance", date: "2026-12-24", dateWords: "24 December" };
+  const read = (note: string) => checkRead(claim, { note, today: "2026-12-21", unit: "m", outstanding: 4000 });
+  const part = read("Will send 2,500 m on 24 December and balance later.");
+  expect(part).toMatchObject({ qty: null, qtyWords: null, date: null, dateWords: null });
+  expect(part.problems.join(" ")).toContain("more than one delivery");
+  expect(plainRead(facts("We sent 2,500 m. The balance comes on 28 Dec."))).toMatchObject({ qty: null, date: null });
+  /* Saying the same figure twice is no conflict, and neither is a note with no other figure. */
+  expect(read("The balance, 4,000 m, comes on 24 December.")).toMatchObject({ qty: 4000, date: "2026-12-24" });
+  expect(read("The balance comes on 24 December.")).toMatchObject({ qty: 4000, date: "2026-12-24" });
+});
