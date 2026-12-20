@@ -9,7 +9,7 @@ import { dayName } from "../../server/domain/format.js";
 import { current } from "../../server/domain/history.js";
 import { arriveByText, type Material } from "../../server/domain/health.js";
 import { can } from "../../server/domain/permissions.js";
-import { askNote } from "./api";
+import { askNote, askSlip } from "./api";
 import { nameOf, stamp, useWorld, type Item } from "./world";
 import type { AiSource } from "../../shared/commands.js";
 
@@ -22,7 +22,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 const RANK: Record<Status, number> = { risk: 0, warn: 1, ok: 2 };
 const COLS = "grid-cols-[minmax(0,1fr)_6rem] md:grid-cols-[4.6rem_minmax(0,1fr)_5rem_5rem_5rem_5rem_4.5rem_6rem]";
-const VIA = { phone: "By phone", email: "By email", in_person: "In person", purchase_order: "Purchase order", store: "Store" } as const;
+const VIA = { phone: "By phone", message: "By message", email: "By email", in_person: "In person", purchase_order: "Purchase order", store: "Store" } as const;
 
 export default function Materials() {
   const { items, state } = useWorld();
@@ -163,6 +163,8 @@ function Correct({ requirementId, event }: { requirementId: string; event: Mater
   );
 }
 
+/* Three different things, never called by each other's name: words matched to the
+   note by code, a format checked by code, and a person saving it. */
 const READ_BY: Record<AiSource, string> = { model: "Read by a model", cache: "Read by a model, saved answer", fallback: "Read by rules, without a model" };
 
 function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promises"][number] | null }) {
@@ -173,7 +175,10 @@ function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promise
   const [qty, setQty] = useState(String(replaces?.qty ?? m.outstanding));
   const [date, setDate] = useState("");
   const [via, setVia] = useState("phone");
-  const [note, setNote] = useState("");
+  const [own, setNote] = useState("");
+  /* What was pasted is saved as it came. It cannot be reworded on the way in. */
+  const original = pasted.trim() ? pasted : "";
+  const note = original || own;
   /* Fills the form. Nothing is recorded until the person saves it. */
   const readIt = async () => {
     setReading(true);
@@ -182,7 +187,6 @@ function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promise
       setRead(answer);
       if (answer.qty) setQty(String(answer.qty));
       setDate(answer.date ?? "");
-      setNote(pasted.trim());
     } catch (error) {
       warn((error as Error).message);
     } finally {
@@ -194,20 +198,20 @@ function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promise
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        run({ type: "promise", requirementId: m.id, qty: Number(qty), date, via: via as "phone" | "email" | "in_person", note, replaces: replaces?.id ?? null }, "Supplier promise recorded");
+        run({ type: "promise", requirementId: m.id, qty: Number(qty), date, via: via as "phone" | "message" | "email" | "in_person", note, replaces: replaces?.id ?? null }, "Supplier promise recorded");
       }}
     >
       <p className="mono text-amber">{replaces ? "Revise the supplier promise" : "Record a supplier promise"}</p>
       <div className="space-y-2 border hair-dark p-3">
         <Field label="Paste what they sent (optional)" hint="With AI live, the note is sent to a language model. Amounts of money are removed first.">
-          {(id) => <textarea id={id} rows={2} maxLength={500} className={inputClass} value={pasted} onChange={(e) => setPasted(e.target.value)} />}
+          {(id) => <textarea id={id} rows={2} maxLength={500} className={inputClass} value={pasted} onChange={(e) => { setPasted(e.target.value); setRead(null); if (e.target.value.trim() && via === "phone") setVia("message"); }} />}
         </Field>
         <Button look="outline" disabled={!pasted.trim() || reading} onClick={readIt}>
           {reading ? "Reading…" : "Read the note"}
         </Button>
         {read && (
           <div className="text-[12.5px] leading-snug text-ivory/75" role="status">
-            <p className="mono !text-[10px] text-ivory/50">{READ_BY[read.source]} · check before saving</p>
+            <p className="mono !text-[10px] text-ivory/50">{READ_BY[read.source]} · matched to the words in the note · you confirm by saving</p>
             {read.date && <p>Date {dayName(read.date)}{read.dateWords && `, from “${read.dateWords}”`}</p>}
             {read.qty && <p>Quantity {fmt(read.qty)} {m.unit}{read.qtyWords && `, from “${read.qtyWords}”`}</p>}
             {read.problems.map((p) => <p key={p} className="text-amber">{p}</p>)}
@@ -221,12 +225,20 @@ function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promise
           {(id) => (
             <select id={id} className={inputClass} value={via} onChange={(e) => setVia(e.target.value)}>
               <option value="phone">By phone</option>
+              <option value="message">By message</option>
               <option value="email">By email</option>
               <option value="in_person">In person</option>
             </select>
           )}
         </Field>
-        <Field label="Note (optional)">{(id) => <input id={id} className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+        {original ? (
+          <div className="text-[12.5px] leading-snug">
+            <p className="mono !text-[11px] text-ivory/60">Original message, saved as it came</p>
+            <p className="mt-1 whitespace-pre-line break-words text-ivory/80">“{original}”</p>
+          </div>
+        ) : (
+          <Field label="Note (optional)">{(id) => <input id={id} maxLength={500} className={inputClass} value={own} onChange={(e) => setNote(e.target.value)} />}</Field>
+        )}
       </div>
       <Button type="submit" className="w-full" disabled={!date || busy}>
         Save promise
@@ -235,25 +247,98 @@ function PromiseForm({ m, replaces }: { m: Material; replaces: Material["promise
   );
 }
 
+/* Redrawn as a JPEG no larger than the reader needs, which also drops the
+   photo's location and camera details. */
+async function shrink(file: File) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [Math.round(bitmap.width * scale), Math.round(bitmap.height * scale)];
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
 function ArrivalForm({ m }: { m: Material }) {
-  const { run, busy } = useWorld();
+  const { run, busy, persona, state, warn } = useWorld();
   const [qty, setQty] = useState("");
   const [note, setNote] = useState("");
+  const [photo, setPhoto] = useState("");
+  const [read, setRead] = useState<Awaited<ReturnType<typeof askSlip>> | null>(null);
+  const [reading, setReading] = useState(false);
+  /* The photo is not kept, so the words the model read from it are. A long list is cut, and says so. */
+  const list = read?.asRead.length ? `Read from the slip by AI: “${read.asRead.join("; ")}”` : "";
+  const words = list.length > 360 ? `${list.slice(0, 345)}… (cut short)` : list;
+  /* Fills the form. Nothing is recorded until the person saves it. */
+  const readPhoto = async (file: File) => {
+    setReading(true);
+    setRead(null);
+    try {
+      const image = await shrink(file);
+      setPhoto(image);
+      const answer = await askSlip(persona.id, m.id, image);
+      setRead(answer);
+      if (answer.qty) setQty(String(answer.qty));
+      if (answer.challanNo) setNote(`Challan ${answer.challanNo}`);
+    } catch (error) {
+      warn((error as Error).message);
+    } finally {
+      setReading(false);
+    }
+  };
   return (
     <form
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        run({ type: "arrival", requirementId: m.id, qty: Number(qty), note }, "Arrival recorded");
+        run({ type: "arrival", requirementId: m.id, qty: Number(qty), note: [note.trim(), words].filter(Boolean).join(" · ") }, "Arrival recorded");
       }}
     >
       <p className="mono text-amber">Record an arrival</p>
+      {state.ai.slips && state.ai.mode !== "off" && (
+        <div className="space-y-2 border hair-dark p-3">
+          <Field label="Photograph the slip (optional)" hint="The photo goes to a language model and is not stored. Cover prices and names first.">
+            {(id) => (
+              <input
+                id={id}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={reading}
+                className={inputClass}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) readPhoto(file);
+                }}
+              />
+            )}
+          </Field>
+          {reading && <p className="text-[12.5px] text-ivory/70" role="status">Reading… this can take 20 seconds.</p>}
+          {photo && <img src={photo} alt="The slip being read" className="max-h-72 w-full border hair-dark object-contain" />}
+          {read && (
+            <div className="text-[12.5px] leading-snug text-ivory/75" role="status">
+              <p className="mono !text-[10px] text-ivory/50">{READ_BY[read.source]} · format checked only · compare it with the photo, then save</p>
+              {read.lines.map((l, i) => (
+                <p key={i}>
+                  {l.words}: {fmt(l.qty)} {m.unit}
+                </p>
+              ))}
+              {read.qty && read.lines.length > 1 && <p>Added up: {fmt(read.qty)} {m.unit}</p>}
+              {read.challanNo && <p>Challan number {read.challanNo}: check it</p>}
+              {read.problems.map((p) => (
+                <p key={p} className="text-amber">{p}</p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label={`Received today (${m.unit})`} hint={`${fmt(m.outstanding)} outstanding`}>
           {(id) => <input id={id} type="number" min="1" required className={inputClass} value={qty} onChange={(e) => setQty(e.target.value)} />}
         </Field>
-        <Field label="Gate pass or note">{(id) => <input id={id} className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+        <Field label="Gate pass or note">{(id) => <input id={id} maxLength={120} className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
       </div>
+      {words && <p className="break-words text-[12.5px] leading-snug text-ivory/70">Saved with it: {words}</p>}
       <Button type="submit" className="w-full" disabled={!qty || busy}>
         Save arrival
       </Button>

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMedia } from "../lib";
-import { PO } from "../data";
+import { PO, WHOSE } from "../data";
 
 const NODES = [
   { k: "Buyer", t: PO.buyer, s: `Season ${PO.season}` },
   { k: "Order", t: PO.id, s: `18,000 pcs · ex-factory ${PO.exf.slice(4)}` },
-  { k: "Factory", t: PO.factory, s: "Lines 5 to 7 · 140 operators" },
+  { k: "Factory", t: PO.factory, s: "Sewing on Lines 5 to 7" },
   { k: "Production", t: "Line 7", s: `${PO.line7}% of plan` },
   { k: "Material", t: "Shell fabric", s: `${PO.fabricShort} due ${PO.etaNow.slice(4)}` },
   { k: "Shipment", t: "CGP → Hamburg", s: `ETD ${PO.etd.slice(4)}` },
@@ -14,7 +14,7 @@ const NODES = [
 
 const RELS: { a: number; b: number; text: string; arc?: boolean; word?: string }[] = [
   { a: 0, b: 1, text: "The buyer places the order and sets what must be true on delivery." },
-  { a: 1, b: 2, text: "The order is allocated against a factory’s real capacity." },
+  { a: 1, b: 2, text: "Before anyone says yes, the order is checked against the factory’s free days." },
   { a: 2, b: 3, text: "The factory runs it on a specific line, with a specific pace." },
   { a: 3, b: 4, text: "Output is only as fast as the material that reaches the line." },
   { a: 4, b: 5, text: "When material slips, the ship date slips with it." },
@@ -79,7 +79,7 @@ export default function Connection() {
             viewport={{ once: true }}
             transition={{ duration: 1, delay: 0.3 }}
           >
-            Meridian sits on top of the tools you already use and links each supplier promise, floor report and date to the order it affects.
+            Meridian works beside an ERP and replaces none of it. It links each supplier promise, floor report and date to the order it affects.
           </motion.p>
         </div>
 
@@ -208,9 +208,9 @@ export default function Connection() {
 }
 
 const STEPS = [
-  { k: "Phone call", v: `${PO.contact}: the last olive fabric now comes ${PO.etaNow}`, c: "text-ink/70" },
+  { k: "Message", v: `${PO.contact}: the last olive fabric now comes ${PO.etaNow}`, c: "text-ink/70" },
   { k: "Record", v: `${PO.id} · promise ${PO.etaWas} → ${PO.etaNow}, the old one kept`, c: "text-ink" },
-  { k: "Risk", v: `Ex-factory projected ${PO.exfProj} · Estimated`, c: "text-risk" },
+  { k: "Risk", v: `Ex-factory projected ${PO.exfProj}. ${WHOSE.buyer} of the ${PO.slip} late days follow the supplier’s new date · Estimated`, c: "text-risk" },
   { k: "Options", v: "Four ways out, each with its cost and conditions", c: "text-ink" },
   { k: "Decision", v: "The manager approves one and the buyer email is drafted", c: "text-[#9a5410]" },
 ];
@@ -222,7 +222,7 @@ function Pipeline() {
         <div>
           <p className="mono text-ink/50">The same layer, one event at a time</p>
           <h3 className="display mt-4 text-[clamp(1.9rem,3.6vw,3.2rem)]">
-            A phone call becomes <em>a decision.</em>
+            A message becomes <em>a decision.</em>
           </h3>
         </div>
         <div className="relative grid gap-0 md:grid-cols-5">

@@ -6,6 +6,7 @@ import type { StageKey } from "../../shared/enums.js";
 import { addDays, makeCalendar } from "../domain/calendar.js";
 import { DEMO_TODAY, START_MINUTES, instant } from "../domain/clock.js";
 import type { Rows } from "../domain/rows.js";
+import { rng } from "./random.js";
 import type * as s from "./schema.js";
 
 const HOLIDAYS = [{ id: "holiday-victory", date: "2026-12-16", name: "Victory Day" }];
@@ -13,16 +14,6 @@ const { addWorkingDays, nextWorkingDay } = makeCalendar(HOLIDAYS.map((h) => h.da
 const day = (offset: number) => addDays(DEMO_TODAY, offset);
 const workDay = (offset: number) => nextWorkingDay(day(offset));
 const at = (offset: number, hhmm: string) => `${day(offset)}T${hhmm}:00+06:00`;
-
-/* mulberry32: the same seed always gives the same background orders. */
-function rng(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const BUYERS = { northgate: "Northgate Apparel", halden: "Halden & Co", mareno: "Mareno", solstice: "Solstice" };
 const FACTORIES = { dhk3: "Dhaka · Unit 3", gzp1: "Gazipur · Unit 1", ctg2: "Chattogram · Unit 2", nar4: "Narayanganj · Unit 4" };
@@ -70,6 +61,9 @@ const BACKGROUND: [BuyerId, string, number, FactoryId, number, [number, number, 
   ["mareno", "Knit tee", 42000, "ctg2", 19, [80, 52, 30, 8]],
   ["northgate", "Field jacket", 12000, "dhk3", 37, [0, 0, 0, 0]],
 ];
+
+/** Packed weight of one piece, in kg. Illustrative. */
+const KG: Record<string, number> = { "Rib tee": 0.2, Chino: 0.5, "Fleece zip": 0.6, "Poplin shirt": 0.3, "Cargo trouser": 0.6, "Oxford shirt": 0.3, "Linen shirt": 0.25, "Crew sweatshirt": 0.5, Shorts: 0.35, "Quilted vest": 0.5, Polo: 0.3, Jogger: 0.45, Overshirt: 0.5, "Rain shell": 0.5, Dress: 0.35, Hoodie: 0.6, "Knit tee": 0.2, "Field jacket": 0.8 };
 
 const DAILY_2048: Record<StageKey, number> = { cutting: 3000, sewing: 3000, finishing: 2600, packing: 2400 };
 
@@ -119,6 +113,7 @@ export function buildSeed(): Rows {
     orderColours: [] as (typeof s.orderColours.$inferInsert)[],
     figures: [] as (typeof s.figures.$inferInsert)[],
     conditions: [] as (typeof s.conditions.$inferInsert)[],
+    approvals: [] as (typeof s.approvals.$inferInsert)[],
     dispatchConfirmations: [] as (typeof s.dispatchConfirmations.$inferInsert)[],
     departures: [] as (typeof s.departures.$inferInsert)[],
     actions: [] as (typeof s.actions.$inferInsert)[],
@@ -174,7 +169,7 @@ export function buildSeed(): Rows {
   /* Materials: what is needed, what has arrived, what is promised. */
   const need = (po: string, key: string, item: string, colour: string | null, unit: string, required: number | null, needBy: string, supplierId: string, received: number, promise?: { qty: number; date: string }) => {
     const id = `mat-${po}-${key}`;
-    rows.materialRequirements.push({ id, orderId: po, item, colour, unit, requiredQty: required, neededFor: key === "trims" || key === "interlining" ? "sewing" : "cutting", needBy, supplierId });
+    rows.materialRequirements.push({ id, orderId: po, item, colour, unit, requiredQty: required, neededFor: key === "trims" || key === "interlining" ? "sewing" : "cutting", needBy, supplierId, chosenBy: po === "po-2048" && supplierId === "alba" ? "buyer" : "factory" });
     if (received) rows.materialEvents.push({ id: `${id}-in`, requirementId: id, kind: "receipt", qty: received, date: day(-9), state: "confirmed", sourceType: "store", actorId: OPERATORS[rows.orders.find((o) => o.id === po)!.factoryId as FactoryId], recordedAt: at(-9, "11:00") });
     if (promise) rows.materialEvents.push({ id: `${id}-eta`, requirementId: id, kind: "commitment", qty: promise.qty, date: promise.date, state: "confirmed", sourceType: "purchase_order", actorId: "nadia", recordedAt: at(-12, "15:00") });
   };
@@ -209,6 +204,24 @@ export function buildSeed(): Rows {
   figure("regular_hours", 8);
   figure("max_hours", 10);
   figure("overtime_cost_per_line_hour", 25);
+
+  /* Illustrative weights and rates for the other orders, so a disruption across
+     them can be costed. PO-2066 is left without any on purpose: a gap has to be
+     seen as a gap. */
+  for (const o of specs.filter((x) => x.po !== "PO-2048" && x.po !== "PO-2066")) {
+    const id = o.po.toLowerCase();
+    for (const [name, value] of [["kg_per_piece", KG[o.style] ?? 0.5], ["air_rate_per_kg", 4.5], ["sea_rate_per_kg", 0.5]] as const) {
+      rows.figures.push({ id: `fig-${id}-${name}`, orderId: id, name, colour: "", value, enteredBy: o.merchandiser ?? "nadia", enteredAt: at(-12, "15:00") });
+    }
+  }
+
+  /* What the buyer was asked to approve. Evidence beside the delays. */
+  const waited = (key: string, item: string, sent: number, due: number, answered: number) => {
+    const row = { orderId: "po-2048", item, sentOn: workDay(sent), answerDue: workDay(due), recordedBy: "nadia" };
+    rows.approvals.push({ ...row, id: `apr-2048-${key}`, answeredOn: null, recordedAt: `${workDay(sent)}T15:00:00+06:00`, supersedesId: null }, { ...row, id: `apr-2048-${key}-answer`, answeredOn: workDay(answered), recordedAt: `${workDay(answered)}T11:00:00+06:00`, supersedesId: `apr-2048-${key}` });
+  };
+  waited("lab-dip", "Lab dip, olive", -42, -37, -33);
+  waited("sample", "Pre-production sample", -30, -26, -26);
 
   /* The timeline starts with the records the story rests on. */
   const olive = "mat-po-2048-olive";

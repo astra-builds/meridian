@@ -16,7 +16,7 @@ const unzip = promisify(gunzip);
 /* Parents before children, so every reference exists when it is needed. */
 const TABLES = {
   buyers: s.buyers, suppliers: s.suppliers, factories: s.factories, lines: s.lines, holidays: s.holidays, personas: s.personas, orders: s.orders, orderStages: s.orderStages, orderColours: s.orderColours,
-  figures: s.figures, conditions: s.conditions, dispatchConfirmations: s.dispatchConfirmations, productionReports: s.productionReports, materialRequirements: s.materialRequirements, materialEvents: s.materialEvents,
+  figures: s.figures, conditions: s.conditions, approvals: s.approvals, dispatchConfirmations: s.dispatchConfirmations, productionReports: s.productionReports, materialRequirements: s.materialRequirements, materialEvents: s.materialEvents,
   shipments: s.shipments, departures: s.departures, actions: s.actions, events: s.events,
 } satisfies Record<Exclude<keyof Rows, "settings">, unknown>;
 type Name = keyof typeof TABLES;
@@ -40,7 +40,15 @@ const OptionActionEffect = z.object({
     conditions: z.array(z.string()),
     confirmations: z.array(z.string()),
   }),
+  /* Absent in backups made before causes were kept. Days may be below zero; see causes.ts. */
+  causes: z.object({
+    days: z.number().int().min(0), likely: IsoDate, agreed: IsoDate, cutoff: IsoDate, missesVessel: z.boolean(), other: z.number().int().nullable(),
+    shared: z.number().int().nullish(), oursAlone: z.boolean().optional(),
+    causes: z.array(z.object({ key: z.string(), side: z.enum(["buyer", "factory"]), title: z.string(), days: z.number().int().nullable(), range: z.object({ low: z.number().int(), high: z.number().int() }).nullish(), facts: z.array(z.object({ text: z.string(), source: z.string(), evidence: z.object({ type: z.string(), id: z.string() }) })) })),
+    withoutBuyer: z.object({ likely: IsoDate, days: z.number().int(), makesVessel: z.boolean() }).nullable(),
+  }).nullish(),
 });
+const CostEffect = { cost_request: z.object({ decisionId: z.string().min(1), amount: z.number().int().min(1) }), cost_reply: z.object({ requestId: z.string().min(1), amount: z.number().int().min(0) }) };
 const EmailActionEffect = z.object({ decisionId: z.string().min(1), opening: z.string().nullable() });
 const DATE_COLUMNS: Partial<Record<Name, Set<string>>> = {
   holidays: new Set(["date"]),
@@ -51,6 +59,7 @@ const DATE_COLUMNS: Partial<Record<Name, Set<string>>> = {
   materialEvents: new Set(["date"]),
   shipments: new Set(["bookingCutoff", "etd", "restBy", "nextBookingCutoff", "nextEtd"]),
   departures: new Set(["date"]),
+  approvals: new Set(["sentOn", "answerDue", "answeredOn"]),
 };
 
 export async function takeBackup(db: Db, now: number) {
@@ -87,8 +96,9 @@ function wrong(name: Name, rows: Record<string, unknown>[]) {
     }
     if (name === "events" && row.data != null && (typeof row.data !== "object" || Array.isArray(row.data))) return "events has a wrong data";
     if (name === "actions") {
-      if (row.kind !== "option" && row.kind !== "buyer_email") return "actions has an unknown kind";
+      if (!["option", "buyer_email", "notice", "cost_request", "cost_reply"].includes(row.kind as string)) return "actions has an unknown kind";
       if (row.kind === "option" && !OptionActionEffect.safeParse(row.effect).success) return "actions has a wrong effect";
+      if ((row.kind === "cost_request" || row.kind === "cost_reply") && !CostEffect[row.kind].safeParse(row.effect).success) return "actions has a wrong effect";
       if (row.kind === "buyer_email" && !EmailActionEffect.safeParse(row.effect).success) return "actions has a wrong effect";
     }
   }
@@ -115,7 +125,7 @@ export async function restoreBackup(db: Db, file: Uint8Array, actorId: string): 
   if (!people.some((p) => p.id === actorId && p.role === "manager")) return "You are not a manager in that backup, so you would be locked out.";
   const ids = people.map((p) => p.id as string);
 
-  const chunks = NAMES.flatMap((name) => Array.from({ length: Math.ceil((tables[name]?.length ?? 0) / 50) }, (_, i) => db.insert(TABLES[name]).values(tables[name].slice(i * 50, i * 50 + 50) as never)));
+  const chunks = NAMES.flatMap((name) => Array.from({ length: Math.ceil((tables[name]?.length ?? 0) / 200) }, (_, i) => db.insert(TABLES[name]).values(tables[name].slice(i * 200, i * 200 + 200) as never)));
   try {
     await db.batch([
       db.delete(s.actions),

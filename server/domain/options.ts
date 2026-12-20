@@ -6,7 +6,7 @@ import { calendarOf } from "./calendar.js";
 import { dayName, num } from "./format.js";
 import type { Health, Order } from "./health.js";
 import { current } from "./history.js";
-import { projectFinish } from "./projection.js";
+import { madeThrough, projectFinish } from "./projection.js";
 import type { Rows } from "./rows.js";
 
 export type OptionId = "overtime" | "air" | "split" | "next_vessel";
@@ -29,6 +29,8 @@ export type Option = {
   breakEven: { against: OptionId; pct: number }[];
   /** How much later than agreed the last pieces leave, in working days. */
   late: Late | null;
+  /** Weight that travels by air, with its sum. Null when the weight per piece is unknown. */
+  flown: { kg: number; formula: string } | null;
   /** True when the split quantity is only what the fabric could make. */
   estimate?: boolean;
   conditions: ConditionKind[];
@@ -64,7 +66,7 @@ export function packableByCutoff(rows: Rows, order: Order, health: Health, today
   const packed = health.stages.find((x) => x.stage === "packing")?.good ?? 0;
   const daily = health.input.rates.packing || (rows.orderStages.find((x) => x.orderId === order.id && x.stage === "packing")?.dailyPlan ?? 0);
   const cutoff = rows.shipments.find((x) => x.orderId === order.id)?.bookingCutoff ?? order.shipCutoff;
-  return Math.min(order.qty, packed + (today > cutoff ? 0 : calendarOf(rows).workingDaysThrough(today, cutoff) * daily));
+  return Math.min(order.qty, packed + madeThrough({ ...health.input, calendar: calendarOf(rows), today }, "packing", cutoff, daily));
 }
 
 export function buildOptions(rows: Rows, order: Order, health: Health, today: string) {
@@ -90,18 +92,31 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
     if (buyer && state(buyer) !== "confirmed") return { status: "to_propose", notes: ["The buyer has not agreed yet, so this goes out as a request."], conditions: all };
     return { status: "available", notes: [], conditions: all };
   };
-  const impossible = (id: OptionId, why: string): Option => ({ id, title: OPTION_TITLES[id], status: "not_possible", notes: [why], departures: [], departsBy: null, addedCost: null, formula: "", breakEven: [], late: null, conditions: [] });
+  const flownOf = (departures: Option["departures"]) => {
+    const weight = figure("kg_per_piece")?.value;
+    const pieces = departures.filter((d) => d.how.startsWith("Air")).reduce((total, d) => total + d.qty, 0);
+    return weight === undefined || !departures.length ? null : { kg: pieces * weight, formula: `${num(pieces)} pieces by air × ${weight} kg` };
+  };
+  const impossible = (id: OptionId, why: string): Option => ({ id, title: OPTION_TITLES[id], status: "not_possible", notes: [why], departures: [], departsBy: null, addedCost: null, formula: "", breakEven: [], late: null, flown: null, conditions: [] });
   const make = (id: OptionId, departures: Option["departures"], addedCost: number | null, formula: string, gated: Pick<Option, "status" | "notes" | "conditions">, late: Late | null = null): Option => ({
-    id, title: OPTION_TITLES[id], departures, departsBy: departures.map((d) => d.date).sort().at(-1) ?? null, addedCost, formula, breakEven: [], late, ...gated,
+    id, title: OPTION_TITLES[id], departures, departsBy: departures.map((d) => d.date).sort().at(-1) ?? null, addedCost, formula, breakEven: [], late, flown: flownOf(departures), ...gated,
   });
 
   const kg = figure("kg_per_piece")?.value;
   const air = figure("air_rate_per_kg")?.value;
   const sea = figure("sea_rate_per_kg")?.value;
-  const freight = kg !== undefined && air !== undefined && sea !== undefined;
+  const missingFreight: string[] = [
+    ...(kg === undefined ? ["chargeable kg per piece"] : []),
+    ...(air === undefined ? ["air freight rate"] : []),
+    ...(sea === undefined ? ["sea freight rate"] : []),
+  ];
+  const freight = missingFreight.length === 0;
   const airCost = (pieces: number) => (freight ? pieces * kg! * (air! - sea!) : null);
-  const airFormula = (pieces: number) => (freight ? `${num(pieces)} pieces × ${kg} kg × (${usd2(air!)} air − ${usd2(sea!)} sea per kg)` : "Enter the weight and both freight rates.");
-  const noRates = freight ? [] : ["Weight per piece or a freight rate has not been entered."];
+  const airFormula = (pieces: number) =>
+    freight
+      ? `${num(pieces)} pieces × ${kg} kg × (${usd2(air!)} air − ${usd2(sea!)} sea per kg)`
+      : `Missing: ${missingFreight.join(", ")}.`;
+  const noRates = freight ? [] : [`Missing freight inputs: ${missingFreight.join(", ")}.`];
 
   const overtime = (): Option => {
     const regular = figure("regular_hours")?.value;
@@ -124,7 +139,10 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
         : `Even at ${max} hours a day, packing finishes ${finish ? dayName(finish) : "too late"}, after the ${cutoff} cut-off.`);
     }
     const lines = new Set(rows.productionReports.filter((r) => r.orderId === order.id && r.stage === "sewing").map((r) => r.lineId)).size || 1;
-    const days = calendarOf(rows).workingDaysThrough(today, finish);
+    /* No extra hours are paid on a day the factory is shut. */
+    let days = calendarOf(rows).workingDaysThrough(today, finish);
+    const { output, calendar } = health.input;
+    if (output) for (let day = calendar.nextWorkingDay(today); day <= finish; day = calendar.addWorkingDays(day, 1)) if (STAGE_KEYS.every((k) => output(day, k) <= 0)) days -= 1;
     const hours = (max - regular) * lines * days;
     return make("overtime", [...(left > flying ? [{ qty: left - flying, how: "Sea, booked vessel", date: booked }] : []), ...(flying ? [{ qty: flying, how: "Air, as booked", date: order.shipCutoff }] : [])], hours * rate, `${max - regular} h × ${lines} lines × ${days} days × ${usd2(rate)} per line-hour`, gate([], null));
   };
@@ -197,6 +215,7 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
   const soonest = dated.map((o) => o.departsBy!).sort()[0];
   return {
     needed,
+    missingFreight,
     options,
     lowestCost: costed.filter((o) => o.addedCost === least).map((o) => o.id),
     earliest: dated.filter((o) => o.departsBy === soonest).map((o) => o.id),
@@ -204,7 +223,7 @@ export function buildOptions(rows: Rows, order: Order, health: Health, today: st
 }
 export type Options = ReturnType<typeof buildOptions>;
 
-const usd2 = (n: number) => `$${n.toFixed(2)}`;
+export const usd2 = (n: number) => `$${n.toFixed(2)}`;
 
 /** What a decision was made on. Kept with it, and compared later. */
 export function snapshot(rows: Rows, order: Order, health: Health, option: Option) {

@@ -11,16 +11,26 @@ dist/
 data/
 *.db
 *.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 
 # editor and OS files
+.agents/
 .DS_Store
 Thumbs.db
 .directory
 .vscode/
 .idea/
 *.log
+*.tsbuildinfo
 .vercel
 
 # browser tests
 .e2e
+playwright-report/
+test-results/
+coverage/

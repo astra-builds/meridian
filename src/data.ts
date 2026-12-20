@@ -135,6 +135,35 @@ export const OPTIONS: Option[] = [
   { id: "overtime", t: "Recover with overtime", cost: "Not possible", effect: `The missing fabric arrives too late for the ${PO.cutoff} cut-off.`, possible: false },
 ];
 
+/* What each recorded delay is estimated to add, from running the projection
+   without it. data.test.ts checks these and the figures below against the product. */
+export const WHOSE = { buyer: 5, floor: 0, other: 1, without: day(27) } as const;
+
+/* What PO-2048's cheapest split would add in freight if its factory closed for 1, 2, 3… working days. */
+export const CLIFF = [0, 0, 0, 8000, 14400, 22080, 29760, 37440] as const;
+/* Dhaka · Unit 3 at half output for 10 working days: days each order can lose, and would lose cut equally or protected. */
+export const PROTECT = [
+  { po: "PO-2048", buffer: 3, equal: 4, first: 0 },
+  { po: "PO-2060", buffer: 7, equal: 5, first: 0 },
+  { po: "PO-2070", buffer: 10, equal: 5, first: 6 },
+  { po: "PO-2085", buffer: 15, equal: 5, first: 9 },
+  { po: "PO-2097", buffer: 18, equal: 5, first: 10 },
+  { po: "PO-2109", buffer: 24, equal: 3, first: 5 },
+] as const;
+
+/* Can we take it? 60,000 pieces at Dhaka · Unit 3, one line sewing 1,000 a day
+   from 2 January: sewing load by week, as a percentage of normal hours. */
+export type Check = { date: string; verdict: string; status: Status; note: string; weeks: { start: string; before: number; after: number }[] };
+export const CHECK_QTY = 60000;
+export const CHECKS: Check[] = [
+  { date: day(11, 1, 2027), verdict: "Above the set limit", status: "risk", note: "Even 10 hours a day, the limit set here, does not fit it.", weeks: [{ start: "2 Jan", before: 27, after: 152 }] },
+  { date: day(13, 1, 2027), verdict: "Only with overtime", status: "warn", note: "It fits, with overtime in the first week.", weeks: [{ start: "2 Jan", before: 27, after: 118 }, { start: "9 Jan", before: 17, after: 50 }] },
+  { date: day(20, 1, 2027), verdict: "Yes, in normal hours", status: "ok", note: "The same order, a week later, with no overtime.", weeks: [{ start: "2 Jan", before: 27, after: 76 }, { start: "9 Jan", before: 17, after: 73 }, { start: "16 Jan", before: 7, after: 26 }] },
+];
+
+/* What late orders cost: six months of the sample's shipped orders, in dollars. */
+export const LATE = { shipped: 59, rescued: 10, total: 153440, factory: 66960, agreed: 38420, refused: 24300, neverRaised: 23760, wages: 1128 } as const;
+
 /* ---------------------------- Floor and supply ---------------------------- */
 /* Dhaka · Unit 3, the factory in the story: output against plan as the floor reports it. */
 export const LINES = [

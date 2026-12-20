@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
 import { buildSeed } from "../db/scenario.js";
+import { makeCalendar } from "./calendar.js";
+import { DEMO_TODAY } from "./clock.js";
 import { assess } from "./health.js";
 import { buildOptions } from "./options.js";
+import { stageEnd, suggestPlan } from "./plan.js";
 import type { Rows } from "./rows.js";
 import { simulateWhatIf, whatIfBaseline, whatIfBounds } from "./whatif.js";
 
@@ -320,4 +323,119 @@ test("whatIfBounds and simulateWhatIf reject zero, negative, and above-max value
   expect(simulateWhatIf(rows, order, TODAY, { splitReadyQty: bounds.splitReadyQty.max }).active).toBe(true);
   expect(simulateWhatIf(rows, order, TODAY, { sewingDailyPace: bounds.sewingDailyPace.max }).active).toBe(true);
   expect(simulateWhatIf(rows, order, TODAY, { packingDailyPace: bounds.packingDailyPace.max }).active).toBe(true);
+});
+
+function makeZeroFigureOrder(poNumber = "PO-2055") {
+  const rows = buildSeed();
+  const cal = makeCalendar(rows.holidays.map((h) => h.date));
+  const id = poNumber.toLowerCase();
+  const order = {
+    id,
+    poNumber,
+    buyerId: "northgate",
+    merchandiserId: "nadia",
+    factoryId: "ctg2",
+    style: "t-notch",
+    qty: 1200,
+    exFactoryDate: "2026-12-26",
+    shipCutoff: "2026-12-28",
+  };
+  rows.orders.push(order);
+  for (const s of suggestPlan(cal, 1200, "2026-12-26")) {
+    rows.orderStages.push({
+      orderId: id,
+      stage: s.stage,
+      targetQty: 1200,
+      plannedStart: s.start,
+      plannedEnd: stageEnd(cal, s.start, 1200, s.daily),
+      dailyPlan: s.daily,
+    });
+  }
+  rows.shipments.push({
+    id: `ship-${id}`,
+    orderId: id,
+    mode: "sea",
+    restQty: null,
+    restBy: null,
+    route: "CGP → HAM",
+    vessel: "To be named",
+    bookingCutoff: "2026-12-28",
+    etd: "2026-12-31",
+    nextVessel: null,
+    nextBookingCutoff: null,
+    nextEtd: null,
+  });
+  return { rows, order };
+}
+
+test("PO-2055: raising only sewing/packing shows bottleneck note; raising cutting/finishing moves finish earlier", () => {
+  const { rows, order } = makeZeroFigureOrder("PO-2055");
+  const baseHealth = assess(rows, order, TODAY);
+  expect(baseHealth.projected.likely).toBe("2027-01-02");
+
+  /* Raising only sewing & packing (150 -> 300) cannot move finish because cutting & finishing remain 150/day. */
+  const sewPackOnly = simulateWhatIf(rows, order, TODAY, { sewingDailyPace: 300, packingDailyPace: 300 });
+  expect(sewPackOnly.active).toBe(true);
+  expect(sewPackOnly.health.projected.likely).toBe("2027-01-02");
+  expect(sewPackOnly.paceBottleneck).toBe("Cutting (150/day) and finishing (150/day) are the bottleneck — raising sewing/packing alone cannot move the finish date.");
+
+  /* Raising only finishing (150 -> 300) cannot move finish because cutting, sewing and packing remain at 150/day. */
+  const finOnly = simulateWhatIf(rows, order, TODAY, { finishingDailyPace: 300 });
+  expect(finOnly.health.projected.likely).toBe("2027-01-02");
+  expect(finOnly.paceBottleneck).toBe("Cutting (150/day), sewing (150/day) and packing (150/day) are the bottleneck — raising finishing alone cannot move the finish date.");
+
+  /* Raising cutting & finishing moves finish earlier (Dec 31), clearing bottleneck warning. */
+  const cutFinOnly = simulateWhatIf(rows, order, TODAY, { cuttingDailyPace: 300, finishingDailyPace: 300 });
+  expect(cutFinOnly.health.projected.likely).toBe("2026-12-31");
+  expect(cutFinOnly.paceBottleneck).toBeNull();
+
+  /* Raising all 4 stages moves finish earlier and clears the bottleneck warning. */
+  const allFour = simulateWhatIf(rows, order, TODAY, {
+    cuttingDailyPace: 300,
+    sewingDailyPace: 300,
+    finishingDailyPace: 300,
+    packingDailyPace: 300,
+  });
+  expect(allFour.active).toBe(true);
+  expect(allFour.health.projected.likely).toBe("2026-12-28");
+  expect(allFour.paceBottleneck).toBeNull();
+});
+
+test("PO-2055: simulated air, sea, and kg inputs compute added freight cost and name missing inputs", () => {
+  const { rows, order } = makeZeroFigureOrder("PO-2055");
+  const before = structuredClone(rows);
+
+  /* With 0 of 7 entered figures, air-only names the remaining missing inputs and leaves addedCost null. */
+  const airOnly = simulateWhatIf(rows, order, TODAY, { airRatePerKg: 4.5 });
+  expect(airOnly.active).toBe(true);
+  expect(airOnly.baseline.missingFreightInputs).toEqual(["chargeable kg per piece", "sea freight rate"]);
+  const airOnlyCard = opt(airOnly, "air");
+  expect(airOnlyCard.addedCost).toBeNull();
+  expect(airOnlyCard.formula).toBe("Missing: chargeable kg per piece, sea freight rate.");
+  expect(airOnlyCard.notes).toContain("Missing freight inputs: chargeable kg per piece, sea freight rate.");
+
+  /* Providing air (4.50), kg (0.8), and sea (0.50) computes 1,200 * 0.8 * 4 = $3,840 added freight. */
+  const fullFreight = simulateWhatIf(rows, order, TODAY, { airRatePerKg: 4.5, kgPerPiece: 0.8, seaRatePerKg: 0.5 });
+  expect(fullFreight.active).toBe(true);
+  expect(fullFreight.baseline.missingFreightInputs).toEqual([]);
+  const airCard = opt(fullFreight, "air");
+  expect(airCard.addedCost).toBe(3840);
+  expect(airCard.flown?.kg).toBe(960);
+
+  /* Invalid air < sea pair never produces negative added freight cost. */
+  const airBelowSea = simulateWhatIf(rows, order, TODAY, { airRatePerKg: 2, kgPerPiece: 0.8, seaRatePerKg: 3 });
+  expect(opt(airBelowSea, "air").addedCost).toBeNull();
+
+  /* Zero mutations to original rows. */
+  expect(rows).toEqual(before);
+});
+
+test("the assumptions name every simulated stage and never call it planned", () => {
+  const rows = buildSeed();
+  const order = rows.orders.find((o) => o.id === "po-2048")!;
+  const said = (o: Parameters<typeof simulateWhatIf>[3]) => simulateWhatIf(rows, order, DEMO_TODAY, o).health.assumptions.join(" ");
+  expect(said({})).toContain("Cutting, finishing and packing run at their planned daily rates.");
+  const some = said({ cuttingDailyPace: 2000, finishingDailyPace: 2000 });
+  expect(some).toContain("Simulated pace: cutting 2,000, finishing 2,000 a day.");
+  expect(some).toContain("Packing runs at its planned daily rate.");
 });

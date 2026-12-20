@@ -3,17 +3,19 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { z } from "zod";
-import { AiBody, ReadNoteBody, AiModeBody, Command, ConfirmBody } from "../shared/commands.js";
-import { draftOpening, explainOptions, type Ai, readNote } from "./ai/tasks.js";
+import { AiBody, ReadNoteBody, ReadSlipBody, AiModeBody, Command, ConfirmBody } from "../shared/commands.js";
+import { draftOpening, explainOptions, type Ai, readNote, readSlip } from "./ai/tasks.js";
 import { llmFromEnv, type Llm } from "./ai/llm.js";
 import type { Db } from "./db/client.js";
 import * as s from "./db/schema.js";
 import { addAuth, type AuthOptions, type Env } from "./auth/routes.js";
 import { emptyDb, seedDb } from "./db/seed.js";
+import { analyticsOf } from "./domain/analytics.js";
+import { loadOf } from "./domain/capacity.js";
 import { decisionOf, inputsChanged, type DecisionEffect } from "./domain/decision.js";
 import { assess, materialsOf } from "./domain/health.js";
 import { buildOptions } from "./domain/options.js";
-import { can, type Persona } from "./domain/permissions.js";
+import { can, may, type Persona } from "./domain/permissions.js";
 import { execute } from "./modules/commands.js";
 import { listOrders, orderDetail } from "./modules/orders.js";
 import { restoreBackup, takeBackup } from "./modules/backup.js";
@@ -35,11 +37,11 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
   });
   const readSettings = () => read(db, now());
   const today = async () => (await readSettings()).today;
-  /* Only a restored backup is large; Vercel itself stops at 4.5 MB. */
+  /* Only a restored backup and a slip photo are large; Vercel itself stops at 4.5 MB. */
   const tooBig = (c: { json: (body: { error: string }, status: 413) => Response }) => c.json({ error: "That request is too large." }, 413);
   const small = bodyLimit({ maxSize: 16 * 1024, onError: tooBig });
   const large = bodyLimit({ maxSize: 4 * 1024 * 1024, onError: tooBig });
-  app.use("*", (c, next) => (c.req.path === "/api/restore" ? large : small)(c, next));
+  app.use("*", (c, next) => (c.req.path === "/api/restore" || c.req.path === "/api/ai/read-slip" ? large : small)(c, next));
   app.onError((error, c) => {
     console.error(error);
     return c.json({ error: "Something went wrong on the server. Nothing was saved." }, 500);
@@ -83,7 +85,7 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
   /* Everything this persona may see. Windows poll this, so it answers cheaply when nothing moved. */
   app.get("/state", async (c) => {
     const settings = await readSettings();
-    const ai = { mode: settings.aiMode, configured: !!llm };
+    const ai = { mode: settings.aiMode, configured: !!llm, slips: !!llm?.see };
     const also = c.req.query("order");
     const version = `${settings.epoch}:${settings.minutes}:${settings.today}:${settings.aiMode}:${c.var.persona.id}:${also ?? ""}`;
     if (c.req.query("since") === version) return c.json({ unchanged: true });
@@ -100,6 +102,25 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
     if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
     if (!(await saveChange(db, settings, outcome.change))) return c.json({ error: "Someone else saved first. Check the figures and try again." }, 409);
     return c.json({ ok: true });
+  });
+
+  /* How full a factory is, as daily totals: the answer needs every order, and names none. */
+  app.get("/load", async (c) => {
+    if (!may(c.var.persona, "edit_orders")) return c.json({ error: "Your role cannot do this." }, 403);
+    const day = await today();
+    const rows = await loadRows(db, { today: day });
+    const factoryId = c.req.query("factory") ?? "";
+    if (!rows.factories.some((f) => f.id === factoryId)) return c.json({ error: "Factory not found." }, 404);
+    return c.json(loadOf(rows, factoryId, day));
+  });
+
+  /* Six months of records, read when the screen is opened: too much to poll. */
+  app.get("/analytics", async (c) => {
+    const { persona } = c.var;
+    const rows = await loadRows(db);
+    const factoryId = persona.factoryId ?? c.req.query("factory") ?? "";
+    if (!rows.factories.some((f) => f.id === factoryId)) return c.json({ error: "Factory not found." }, 404);
+    return c.json(analyticsOf(rows, scopeRows(rows, persona), persona.role, factoryId, await today()));
   });
 
   app.get("/orders", async (c) => c.json(listOrders(await loadRows(db, { today: await today() }), c.var.persona, await today())));
@@ -140,6 +161,22 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
     const material = materialsOf(rows, order).find((m) => m.id === requirementId)!;
     const settings = await readSettings();
     return c.json(await readNote({ db, llm, mode: settings.aiMode }, { note, today: settings.today, unit: material.unit, outstanding: material.outstanding }));
+  });
+
+  app.post("/ai/read-slip", async (c) => {
+    const parsed = await body(c.req.raw, ReadSlipBody);
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "That request is not valid." }, 400);
+    const { requirementId, image } = parsed.data;
+    const rows = await loadRows(db, { requirementId });
+    const orderId = rows.materialRequirements.find((r) => r.id === requirementId)?.orderId;
+    const order = scopeRows(rows, c.var.persona).orders.find((o) => o.id === orderId);
+    if (!order) return c.json({ error: "Order not found." }, 404);
+    if (!can(c.var.persona, "arrival", order)) return c.json({ error: "Your role cannot do this on this order." }, 403);
+    const material = materialsOf(rows, order).find((m) => m.id === requirementId)!;
+    const settings = await readSettings();
+    const item = [material.item, material.colour].filter(Boolean).join(", ");
+    const read = await readSlip({ db, llm, mode: settings.aiMode }, { item, unit: material.unit, outstanding: material.outstanding }, image);
+    return read ? c.json(read) : c.json({ error: "The photo could not be read. Type the quantity." }, 503);
   });
 
   app.post("/ai/draft", async (c) => {

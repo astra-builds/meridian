@@ -14,24 +14,27 @@ type Msg = {
   parts: Part[];
   rows: { po: Row; issue: Row; timing: Row; risk: Row };
   route: string;
+  /** How it gets into the form. */
+  entry: string;
 };
 
 const MSGS: Msg[] = [
   {
     tab: "Supplier promise",
-    from: "Nadia",
-    org: "Merchandiser",
-    channel: "Heard by phone",
+    from: "Rashid",
+    org: "Alba Fabrics",
+    channel: "Message, pasted by Nadia",
     time: "09:41",
     thread: "PO-2048",
-    parts: [{ t: "Alba says the " }, { t: "last 4,000 m of olive", e: "issue" }, { t: " now comes " }, { t: "Monday the 28th", e: "timing" }, { t: "." }],
+    parts: [{ t: "Sir, the last " }, { t: "4,000 m of olive", e: "issue" }, { t: " will come " }, { t: "next Monday", e: "timing" }, { t: ", not this Tuesday." }],
     rows: {
       po: { label: "Order", value: PO.id, sub: `${PO.buyer} · 18,000 pcs` },
       issue: { label: "Promise revised", value: `Olive twill · ${PO.fabricShort}`, sub: "The earlier promise is kept" },
-      timing: { label: "New date", value: `${PO.etaWas.slice(4)} → ${PO.etaNow}`, sub: `Needed by ${PO.etaWas}` },
+      timing: { label: "New date", value: `${PO.etaWas.slice(4)} → ${PO.etaNow}`, sub: `Read from the note, checked by code, saved by ${PO.recordedBy}` },
       risk: { label: "Projected slip", value: `+${PO.slip} days · Estimated`, sub: `Ex-factory ${PO.exf} → ${PO.exfProj}` },
     },
     route: "rules recompute the order",
+    entry: "Paste the note",
   },
   {
     tab: "Floor report",
@@ -48,22 +51,24 @@ const MSGS: Msg[] = [
       risk: { label: "Sewing", value: "14% behind plan", sub: "12,960 of 15,000 to date" },
     },
     route: "rules recompute the order",
+    entry: "One short form",
   },
   {
-    tab: "Fabric arrival",
-    from: "Jahid",
-    org: "Operator",
-    channel: "Store",
+    tab: "Delivery slip",
+    from: "Challan",
+    org: "Alba Fabrics",
+    channel: "Photographed by Jahid",
     time: "09:57",
     thread: "PO-2048",
-    parts: [{ t: "Store received " }, { t: "4,000 m of olive", e: "issue" }, { t: " " }, { t: "this morning", e: "timing" }, { t: "." }],
+    parts: [{ t: "Olive twill, " }, { t: "4,000 m", e: "issue" }, { t: ". Challan no. " }, { t: "4471", e: "timing" }, { t: "." }],
     rows: {
       po: { label: "Order", value: PO.id, sub: "Shell fabric · olive twill" },
-      issue: { label: "Received", value: "14,000 of 14,000 m", sub: "A new record beside the promise" },
-      timing: { label: "Recorded", value: "21 Dec", sub: "With who and when" },
+      issue: { label: "Received", value: "14,000 of 14,000 m", sub: "Copied from the photo, checked and saved by Jahid" },
+      timing: { label: "Slip number", value: "Challan 4471", sub: "Kept with the arrival of 21 Dec" },
       risk: { label: "Material risk", value: "Cleared", sub: "The order is projected again" },
     },
     route: "rules recompute the order",
+    entry: "Photograph the slip",
   },
 ];
 
@@ -168,14 +173,14 @@ export default function Communication() {
       <div className="weave-light pointer-events-none absolute inset-0 opacity-70" />
       <div className="relative mx-auto max-w-[1280px]">
         <p className="mono text-ink/50">
-          <span className="text-amber">05</span> · A record becomes operational data
+          <span className="text-amber">05</span> · A message becomes a record
         </p>
         <div className="mt-8 grid gap-8 lg:grid-cols-[1.6fr_1fr] lg:items-end">
           <h2 className="display text-[clamp(2.6rem,7.4vw,6.8rem)]">
-            One phone call often means <em className="text-amber">a date has moved.</em>
+            One message often means <em className="text-amber">a date has moved.</em>
           </h2>
           <p className="max-w-sm text-[1.05rem] leading-relaxed text-ink/70">
-            The people who already hear it type it into a short form. Code works out which order moves, by how much, and keeps the record behind every figure.
+            Paste the supplier’s note, photograph the delivery slip, or fill in a short form. A person checks and saves it. Code works out which order moves, and by how much.
           </p>
         </div>
 
@@ -261,7 +266,7 @@ export default function Communication() {
                 )}
               </div>
               <div className="mono flex items-center justify-between border-t border-ink/15 px-4 py-2.5 !text-[9.5px] text-ink/45">
-                <span>One short form</span>
+                <span>{msg.entry}</span>
                 <span>{stage >= 1 ? "Saved" : "Entering…"}</span>
               </div>
             </div>

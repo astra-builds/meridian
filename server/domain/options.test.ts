@@ -69,6 +69,7 @@ test("the four options match hand calculations", () => {
   const o = options(rows);
   expect(o.of("overtime").status).toBe("not_possible");
   expect(o.of("air").addedCost).toBe(18000 * 0.8 * 4);
+  expect([o.of("air").flown?.kg, o.of("split").flown?.kg, o.of("next_vessel").flown?.kg]).toEqual([14400, 2000, 0]);
   expect(o.of("split").departures.map((d) => d.qty)).toEqual([15500, 2500]);
   expect([o.of("split").addedCost, o.of("split").status]).toEqual([8000, "to_propose"]);
   expect(o.of("next_vessel").breakEven.map((b) => [b.against, Number(b.pct.toFixed(1))])).toEqual([["air", 26.7], ["split", 3.7]]);

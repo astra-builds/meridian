@@ -55,9 +55,9 @@ const form = (over: Partial<OrderForm> = {}): OrderForm => ({
   exFactoryDate: "2027-02-10",
   colours: [{ colour: "Blue", qty: 5000, perPiece: 1.5 }, { colour: "Grey", qty: 3000, perPiece: 1.5 }],
   materials: [
-    { id: null, item: "Oxford", colour: "Blue", unit: "m", required: null, neededFor: "cutting", needBy: "2027-01-20", supplierId: ids.Meghna, promised: "2027-01-12" },
-    { id: null, item: "Oxford", colour: "Grey", unit: "m", required: null, neededFor: "cutting", needBy: "2027-01-20", supplierId: ids.Meghna, promised: "2027-01-12" },
-    { id: null, item: "Buttons", colour: null, unit: "pcs", required: 64000, neededFor: "sewing", needBy: "2027-01-25", supplierId: ids.Meghna, promised: "2027-01-14" },
+    { id: null, item: "Oxford", colour: "Blue", unit: "m", required: null, neededFor: "cutting", needBy: "2027-01-20", supplierId: ids.Meghna, chosenBy: "factory", promised: "2027-01-12" },
+    { id: null, item: "Oxford", colour: "Grey", unit: "m", required: null, neededFor: "cutting", needBy: "2027-01-20", supplierId: ids.Meghna, chosenBy: "factory", promised: "2027-01-12" },
+    { id: null, item: "Buttons", colour: null, unit: "pcs", required: 64000, neededFor: "sewing", needBy: "2027-01-25", supplierId: ids.Meghna, chosenBy: "factory", promised: "2027-01-14" },
   ],
   stages: suggestPlan(makeCalendar([]), 8000, "2027-02-10"),
   shipment: { route: "CGP to HAM", vessel: "To be named", cutoff: "2027-02-13", etd: "2027-02-16", mode: "sea", rest: null, next: { vessel: "To be named", cutoff: "2027-02-20", etd: "2027-02-23" } },
@@ -187,7 +187,7 @@ describe("the company's lists", () => {
 test("every seeded order opens as a form and saves back", async () => {
   expect((await send("manager", "/demo/reset", CONFIRM)).status).toBe(200);
   const r = await rowsOf("manager");
-  for (const o of r.orders) {
+  for (const o of r.orders.filter((x) => !r.departures.some((d) => d.orderId === x.id && d.final))) {
     const was = orderToForm(r, o);
     const result = await run("manager", { type: "order_edit", po: o.poNumber, was, order: { ...was, style: `${was.style} 2` } });
     expect([o.poNumber, result.error ?? "ok"]).toEqual([o.poNumber, "ok"]);

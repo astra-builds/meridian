@@ -6,7 +6,7 @@ import { dayName, num } from "./format.js";
 import { current } from "./history.js";
 import { couldBeMade, coverage, requiredQty } from "./materials.js";
 import { effectiveReports, stageProgress } from "./progress.js";
-import { latestArrival, projectFinish, type ProjectionInput } from "./projection.js";
+import { latestArrival, madeThrough, projectFinish, type Output, type ProjectionInput } from "./projection.js";
 import type { Rows } from "./rows.js";
 import { shippingOf } from "./shipping.js";
 
@@ -47,7 +47,7 @@ export const arriveByText = ({ date, cutoff }: ArriveBy) =>
 
 export type RateOverrides = Partial<Record<StageKey, number>>;
 
-function calculate(rows: Rows, order: Order, today: string, rateOverrides?: RateOverrides) {
+function calculate(rows: Rows, order: Order, today: string, rateOverrides?: RateOverrides, output?: Output) {
   const calendar = calendarOf(rows);
   const { addWorkingDays, workingDaysThrough } = calendar;
   const { shipped, closed } = shippingOf(rows, order);
@@ -66,7 +66,9 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
     return [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 3).map(([, q]) => q);
   };
   const planOf = (stage: StageKey) => plan.find((x) => x.stage === stage)!;
-  const rates = perStage((k) => rateOverrides?.[k] ?? (k === "sewing" && recent(k).length ? mean(recent(k)) : planOf(k).dailyPlan));
+  /* Days that made nothing pull the pace down. If nothing was made at all there is no pace to go by, so the plan stands in and says so. */
+  const sewn = recent("sewing").length ? mean(recent("sewing")) : 0;
+  const rates = perStage((k) => rateOverrides?.[k] ?? (k === "sewing" && sewn ? sewn : planOf(k).dailyPlan));
   const remaining = perStage((k) => Math.max(0, order.qty - stages.find((x) => x.stage === k)!.good));
 
   /* Material in hand limits how many pieces each stage can do in total. */
@@ -87,7 +89,7 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
   /* Work that has not begun is not assumed to start before its planned date. */
   const starts = perStage((k) => (remaining[k] === order.qty && planOf(k).plannedStart > today ? planOf(k).plannedStart : today));
 
-  const input: ProjectionInput = { calendar, today, starts, remaining, rates, holds };
+  const input: ProjectionInput = { calendar, today, starts, remaining, rates, holds, ...(output && { output }) };
   /* Once everything is packed the date is a fact: the last packing report. */
   const packedOn = remaining.packing === 0 ? reports.filter((r) => r.stage === "packing").map((r) => r.reportDate).sort().at(-1) : undefined;
   const likely = packedOn ?? projectFinish(input);
@@ -101,7 +103,7 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
     return { ...m, arriveBy: { date: latestArrival(input, stage, last, order.shipCutoff), cutoff: order.shipCutoff } };
   });
   const best = packedOn ?? projectFinish({ ...input, rates: perStage((k) => rates[k] * 1.05), inspectionDays: 0 });
-  const worstRates = perStage((k) => rateOverrides?.[k] ?? (k === "sewing" && recent(k).length ? Math.min(...recent(k)) : rates[k]));
+  const worstRates = perStage((k) => rateOverrides?.[k] ?? (k === "sewing" && sewn ? Math.min(sewn, ...recent(k).filter((q) => q > 0)) : rates[k]));
   const worst = packedOn ?? projectFinish({ ...input, rates: worstRates, inspectionDays: 2 });
 
   const risks: Risk[] = [];
@@ -153,7 +155,7 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
   /* With part of the order booked to fly, the rest of it still has the vessel to make. */
   const byVessel = shipment?.restQty ? order.qty - shipment.restQty : 0;
   const packed = stages.find((x) => x.stage === "packing")!.good;
-  const packable = (cutoff: string) => Math.min(order.qty, packed + (today > cutoff ? 0 : workingDaysThrough(today, cutoff) * rates.packing));
+  const packable = (cutoff: string) => Math.min(order.qty, packed + madeThrough(input, "packing", cutoff));
   const firstLate = byVessel > shipped && packable(shipment!.bookingCutoff) < byVessel;
   const flies = shipment?.mode === "air" || !!shipment?.restQty;
   const missesVessel = !likely || likely > order.shipCutoff || firstLate;
@@ -181,15 +183,23 @@ function calculate(rows: Rows, order: Order, today: string, rateOverrides?: Rate
   }
 
   const severity: Severity = closed ? "on_track" : missesVessel ? "at_risk" : risks.length ? "watch" : "on_track";
+  const others = STAGE_KEYS.filter((k) => k !== "sewing");
+  const simulated = others.filter((k) => rateOverrides?.[k] !== undefined);
+  const planned = others.filter((k) => rateOverrides?.[k] === undefined);
+  const sentence = (stages: StageKey[]) => {
+    const list = stages.length > 1 ? `${stages.slice(0, -1).join(", ")} and ${stages.at(-1)}` : stages[0];
+    return `${list[0].toUpperCase()}${list.slice(1)} ${stages.length === 1 ? "runs" : "run"}`;
+  };
   const assumptions = [
     rateOverrides?.sewing !== undefined
       ? `Sewing runs at simulated ${num(Math.round(rates.sewing))} a day.`
+      : recent("sewing").length && !sewn
+        ? `Sewing made nothing on its last reported days, so its planned ${num(rates.sewing)} a day is used.`
       : recent("sewing").length
         ? `Sewing keeps its last three days' average, ${num(Math.round(rates.sewing))} a day.`
         : `Sewing runs at its planned ${num(rates.sewing)} a day.`,
-    rateOverrides?.packing !== undefined
-      ? `Packing runs at simulated ${num(Math.round(rates.packing))} a day; cutting and finishing run at their planned daily rates.`
-      : "Cutting, finishing and packing run at their planned daily rates.",
+    ...(simulated.length ? [`Simulated pace: ${simulated.map((k) => `${k} ${num(Math.round(rates[k]))}`).join(", ")} a day.`] : []),
+    ...(planned.length ? [`${sentence(planned)} at ${planned.length === 1 ? "its planned daily rate" : "their planned daily rates"}.`] : []),
     ...(STAGE_KEYS.some((k) => starts[k] > today) ? ["A stage that has not begun starts on its planned date."] : []),
     ...(waiting.length && waiting.every((m) => m.coveredBy) ? [`Missing material arrives ${dayName(waiting.map((m) => m.coveredBy!).sort().at(-1)!)} and passes inspection the next working day.`] : []),
     daysOff(rows, today, likely ?? order.shipCutoff),
@@ -206,9 +216,9 @@ function daysOff(rows: Rows, from: string, to: string) {
 }
 
 /** An order that cannot be calculated is shown as such, never as on track (invariant 12). */
-export function assess(rows: Rows, order: Order, today: string, rateOverrides?: RateOverrides): Health {
+export function assess(rows: Rows, order: Order, today: string, rateOverrides?: RateOverrides, output?: Output): Health {
   try {
-    return calculate(rows, order, today, rateOverrides);
+    return calculate(rows, order, today, rateOverrides, output);
   } catch (error) {
     const problem = `This order cannot be calculated. ${(error as Error).message}`;
     const none = { now: 0, eta: null };

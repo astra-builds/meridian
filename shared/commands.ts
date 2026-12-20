@@ -1,7 +1,7 @@
 /* Every write the product can make, as one checked contract. The server parses
    requests with it and the browser is typed by it. */
 import { z } from "zod";
-import { CONDITION_KINDS, CONDITION_STATES, FIGURE_NAMES, ROLES, SHIP_MODES, STAGE_KEYS, SUPPLIER_KINDS } from "./enums.js";
+import { CHOOSERS, CONDITION_KINDS, CONDITION_STATES, DOWNTIME_REASONS, FIGURE_NAMES, ROLES, SHIP_MODES, STAGE_KEYS, SUPPLIER_KINDS } from "./enums.js";
 
 const po = z.string().max(20);
 const id = z.string().max(120);
@@ -32,6 +32,7 @@ export const OrderForm = z.strictObject({
     neededFor: z.enum(STAGE_KEYS),
     needBy: date,
     supplierId: id,
+    chosenBy: z.enum(CHOOSERS).default("factory"),
     /* Only for a new material: the date already agreed with the supplier. */
     promised: date.nullable(),
   })).max(40),
@@ -64,14 +65,21 @@ export const SETUP_KINDS = ["buyer", "supplier", "factory", "line", "person", "h
 export const ReportDraft = z.strictObject({ stage: z.enum(STAGE_KEYS), lineId: id, reportDate: date, good: z.number().finite().max(10_000_000), reject: z.number().finite().max(10_000_000), rework: z.number().finite().max(10_000_000), downtimeMin: z.number().finite().max(10_000_000) });
 
 export const Command = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("report"), po, draft: ReportDraft, unusual: text.optional(), correction: text.optional() }),
-  z.strictObject({ type: z.literal("promise"), requirementId: id, qty: count.min(1), date, via: z.enum(["phone", "email", "in_person"]), note: z.string().max(500), replaces: id.nullable() }),
-  z.strictObject({ type: z.literal("arrival"), requirementId: id, qty: count.min(1), note: text }),
+  z.strictObject({ type: z.literal("report"), po, draft: ReportDraft, stopped: z.enum(DOWNTIME_REASONS).optional(), unusual: text.optional(), correction: text.optional() }),
+  z.strictObject({ type: z.literal("promise"), requirementId: id, qty: count.min(1), date, via: z.enum(["phone", "message", "email", "in_person"]), note: z.string().max(500), replaces: id.nullable() }),
+  z.strictObject({ type: z.literal("arrival"), requirementId: id, qty: count.min(1), note: z.string().max(500) }),
   /* A wrong arrival is replaced by a new record; zero means it never arrived. */
   z.strictObject({ type: z.literal("correct_arrival"), requirementId: id, eventId: id, qty: count, reason: text }),
   z.strictObject({ type: z.literal("reject"), po, reason: text }),
   z.strictObject({ type: z.literal("figure"), po, name: z.enum(FIGURE_NAMES), colour: z.string().max(40), value: z.number().positive().max(1_000_000) }),
   z.strictObject({ type: z.literal("condition"), po, kind: z.enum(CONDITION_KINDS), state: z.enum(CONDITION_STATES) }),
+  /* Something the buyer must approve. With replaces, the answer to one already recorded. */
+  z.strictObject({ type: z.literal("approval"), po, item: name, sentOn: date, answerDue: date, answeredOn: date.nullable(), replaces: id.nullable() }),
+  /* seen is the text the person read, so a figure that moved is never approved unread. */
+  z.strictObject({ type: z.literal("cost_request"), po, amount: z.number().int().min(1).max(100_000_000), seen: z.string().max(6000) }),
+  /* Telling the buyer early that an order may be late. No cost and no request. */
+  z.strictObject({ type: z.literal("notice"), po, seen: z.string().max(6000) }),
+  z.strictObject({ type: z.literal("cost_reply"), po, amount: z.number().int().min(0).max(100_000_000), note: text }),
   z.strictObject({ type: z.literal("ready"), po, quantities: z.record(z.string().max(40), count) }),
   z.strictObject({ type: z.literal("decision"), po, option: z.enum(["overtime", "air", "split", "next_vessel"]) }),
   /* seen is the text the person read; the server composes its own and both must match. */
@@ -94,4 +102,6 @@ export const ConfirmBody = z.object({ confirm: z.literal("delete my data") });
 export const AiBody = z.strictObject({ po });
 /* A supplier's words, pasted against the material they are about. */
 export const ReadNoteBody = z.strictObject({ requirementId: id, note: z.string().trim().min(1, "Paste the note first.").max(500, "Keep the note under 500 characters.") });
+/* A photo of a delivery slip, sent against the material it is for. It is not kept. */
+export const ReadSlipBody = z.strictObject({ requirementId: id, image: z.string().regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/, "Send a JPEG, PNG or WebP photo.") });
 export type AiSource = "model" | "cache" | "fallback";
