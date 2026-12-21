@@ -66,4 +66,6 @@ export const askExplanations = (persona: string, po: string) => call<Record<Opti
 export const askOpening = (persona: string, po: string) => call<{ opening: string; source: AiSource }>(persona, "/ai/draft", { po });
 export const askNote = (persona: string, requirementId: string, note: string) => call<NoteRead & { source: AiSource }>(persona, "/ai/read-note", { requirementId, note });
 export const askSlip = (persona: string, requirementId: string, image: string) => call<SlipRead & { source: AiSource }>(persona, "/ai/read-slip", { requirementId, image });
+export const requestVoiceToken = (persona: string | null) =>
+  call<{ token: string; expiresAt: number; persona: Persona; aiMode: AiMode }>(persona, "/voice/token", {});
 export const SOURCE_LABEL: Record<AiSource, string> = { model: "Written by a model", cache: "Model text, cached", fallback: "Template" };

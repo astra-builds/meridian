@@ -34,3 +34,10 @@ Thumbs.db
 playwright-report/
 test-results/
 coverage/
+
+# local voice sidecar (Pipecat + Whisper)
+voice/.venv/
+voice/__pycache__/
+voice/.pytest_cache/
+voice/models/
+*.pyc

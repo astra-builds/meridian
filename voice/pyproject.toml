@@ -1,0 +1,25 @@
+[project]
+name = "meridian-voice"
+version = "0.1.0"
+description = "Local Pipecat + Whisper voice sidecar for Meridian"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "edge-tts>=7.0.0",
+  "fastapi>=0.115.0",
+  "httpx>=0.28.0",
+  "pipecat-ai[websocket,silero,whisper,openai,piper,google]>=1.18.0",
+  "pydantic>=2.10.0",
+  "uvicorn[standard]>=0.34.0",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.25.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

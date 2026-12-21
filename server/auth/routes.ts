@@ -8,10 +8,11 @@ import type { Db } from "../db/client.js";
 import { accounts, personas } from "../db/schema.js";
 import type { Persona } from "../domain/permissions.js";
 import { readSettings } from "../modules/repo.js";
-import { SESSION_DAYS, changePassword, endSession, giveAccess, hasAccounts, hashPassword, sessionOf, signIn, startSession, takeAccess, type SignedIn } from "./accounts.js";
+import { SESSION_DAYS, changePassword, endSession, giveAccess, hasAccounts, hashPassword, sessionByHash, sessionDigest, sessionOf, signIn, startSession, takeAccess, type SignedIn } from "./accounts.js";
+import { VOICE_TOKEN_TTL_MS, mintVoiceToken, verifyVoiceToken, voiceTokenSecret } from "./voiceToken.js";
 
 /** persona is who the request acts as; account is who is really signed in. */
-export type Env = { Variables: { persona: Persona; account: Persona; signedIn: SignedIn | null } };
+export type Env = { Variables: { persona: Persona; account: Persona; signedIn: SignedIn | null; voice: boolean } };
 export type AuthOptions = {
   now: () => number;
   /** Local runs may create the first account in the browser. A deployment may not. */
@@ -66,6 +67,7 @@ export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, open
   });
 
   app.use("*", async (c, next) => {
+    c.set("voice", false);
     if (identify) {
       const persona = await db.query.personas.findFirst({ where: eq(personas.id, identify(c.req.raw) ?? "") });
       if (!persona) return c.json({ error: "Sign in first." }, 401);
@@ -74,7 +76,26 @@ export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, open
       c.set("signedIn", null);
       return next();
     }
-    const me = await sessionOf(db, getCookie(c, COOKIE), now());
+    const cookie = getCookie(c, COOKIE);
+    const authz = !cookie ? c.req.header("authorization") : undefined;
+    if (authz?.startsWith("Bearer ")) {
+      const secret = voiceTokenSecret();
+      const claims = secret ? verifyVoiceToken(authz.slice(7).trim(), secret, now()) : null;
+      if (!claims) return c.json({ error: "Voice session expired. Connect again." }, 401);
+      const me = await sessionByHash(db, claims.sid, now());
+      if (!me || me.persona.id !== claims.accountId) return c.json({ error: "Sign in first." }, 401);
+      if (me.mustChange) return c.json({ error: "Choose your own password first." }, 403);
+      c.set("signedIn", me);
+      c.set("account", me.persona);
+      c.set("persona", me.persona);
+      c.set("voice", true);
+      if (claims.personaId !== me.persona.id && me.persona.role === "manager" && !(await readSettings(db, now())).own) {
+        const persona = await db.query.personas.findFirst({ where: eq(personas.id, claims.personaId) });
+        if (persona) c.set("persona", persona);
+      }
+      return next();
+    }
+    const me = await sessionOf(db, cookie, now());
     if (!me) return c.json({ error: "Sign in first." }, 401);
     if (me.mustChange && !["/api/password", "/api/sign-out"].includes(c.req.path)) return c.json({ error: "Choose your own password first." }, 403);
     c.set("signedIn", me);
@@ -89,20 +110,36 @@ export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, open
     await next();
   });
 
+  app.post("/voice/token", async (c) => {
+    if (c.var.voice) return c.json({ error: "Voice sessions cannot mint another voice token." }, 403);
+    const settings = await readSettings(db, now());
+    if (settings.aiMode === "off") return c.json({ error: "Voice is unavailable while AI mode is off." }, 409);
+    const secret = voiceTokenSecret();
+    if (!secret) return c.json({ error: "Voice token secret is not configured." }, 503);
+    const cookie = getCookie(c, COOKIE);
+    if (!cookie) return c.json({ error: "Sign in first." }, 401);
+    const expiresAt = now() + VOICE_TOKEN_TTL_MS;
+    const token = mintVoiceToken({ sid: sessionDigest(cookie), accountId: c.var.account.id, personaId: c.var.persona.id, exp: expiresAt }, secret);
+    return c.json({ token, expiresAt, persona: c.var.persona, aiMode: settings.aiMode });
+  });
+
   app.post("/sign-out", async (c) => {
+    if (c.var.voice) return c.json({ error: "Voice sessions are read-only for administration." }, 403);
     await endSession(db, getCookie(c, COOKIE) ?? "");
     deleteCookie(c, COOKIE, { path: "/" });
     return c.json({ ok: true });
   });
 
   app.post("/password", async (c) => {
+    if (c.var.voice) return c.json({ error: "Voice sessions are read-only for administration." }, 403);
     const body = z.object({ current: z.string().max(200), next: Password }).safeParse(await read(c));
     if (!body.success) return c.json({ error: said(body) }, 400);
     const problem = await changePassword(db, c.var.signedIn!, getCookie(c, COOKIE)!, body.data.current, body.data.next, { ip: clientIp(c), now: now() });
     return problem ? c.json({ error: problem.error }, problem.status) : c.json({ ok: true });
   });
 
-  /* The manager looks after everyone's access. */
+  /* The manager looks after everyone's access. Voice sessions stay read-only. */
+  app.use("/accounts", async (c, next) => (c.var.voice ? c.json({ error: "Voice sessions are read-only for administration." }, 403) : next()));
   app.use("/accounts", async (c, next) => (c.var.account.role === "manager" ? next() : c.json({ error: "Only the manager looks after accounts." }, 403)));
   app.get("/accounts", async (c) => c.json(await db.select({ personaId: accounts.personaId, username: accounts.username, mustChange: accounts.mustChange, disabled: accounts.disabled }).from(accounts)));
   app.post("/accounts", async (c) => {
