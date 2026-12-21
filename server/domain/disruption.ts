@@ -7,7 +7,7 @@ import { calendarOf } from "./calendar.js";
 import { dayName, num, usd } from "./format.js";
 import { assess, type Health, type Order } from "./health.js";
 import { current } from "./history.js";
-import { CONDITION_LABELS, buildOptions, inputsOf, type Option } from "./options.js";
+import { CONDITION_LABELS, buildOptions, inputsOf, type Option, belowAir } from "./options.js";
 import { projectFinish, type Output } from "./projection.js";
 import type { Rows } from "./rows.js";
 import { STAGE_KEYS, type StageKey } from "../../shared/enums.js";
@@ -187,6 +187,8 @@ function workingOf(rows: Rows, order: Order, today: string, { event, hit, own, m
     const used = inputsOf(rows, order).figures.filter((f) => names.includes(f.name));
     const by = [...new Set(used.map((f) => `${rows.personas.find((p) => p.id === f.enteredBy)?.name ?? "someone"}, ${dayName(f.enteredAt.slice(0, 10))}`))];
     lines.push({ label: "Cost", text: `${option.title}: ${option.formula} = ${usd(cost.amount)}.${by.length ? ` Rates entered by ${by.join("; ")}.` : ""}` });
+    const below = belowAir(options, option);
+    if (below) lines.push({ label: "Against air", text: `${usd(below.amount)} less than flying everything (${usd(below.air)}), ${Math.round(below.pct)}% less. Freight or overtime only.` });
     const open = rows.conditions && option.conditions.filter((k) => (current(rows.conditions.filter((c) => c.orderId === order.id)).find((c) => c.kind === k)?.state ?? "unknown") !== "confirmed");
     if (option.id === "overtime" && hit) lines.push({ label: "Assumes", text: "Extra hours can be worked while output is down, and reach the same reduced level." });
     if (open.length) lines.push({ label: "Still open", text: `${open.map((k) => CONDITION_LABELS[k]).join("; ")}.` });
