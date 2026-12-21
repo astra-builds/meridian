@@ -21,6 +21,7 @@ import { listOrders, orderDetail } from "./modules/orders.js";
 import { restoreBackup, takeBackup } from "./modules/backup.js";
 import { loadRows, readSettings as read, saveChange, type Reach } from "./modules/repo.js";
 import { scopeRows } from "./modules/scope.js";
+import { openApi } from "./openapi.js";
 
 /** The least a command has to read to be judged. */
 function reachOf(command: Command): Reach {
@@ -50,6 +51,9 @@ export function createApp(db: Db, { llm = llmFromEnv(), now = Date.now, openSetu
   const body = async <T extends z.ZodType>(request: Request, schema: T) => schema.safeParse(await request.json().catch(() => null));
 
   app.get("/health", (c) => c.json({ ok: true }));
+  const described = openApi();
+  app.get("/openapi.json", (c) => c.json(described));
+  app.get("/docs", (c) => c.redirect("/api-docs/"));
   addAuth(app, db, { now, openSetup, identify });
 
   /* Replacing records, backups and the AI switch belong to the manager who is

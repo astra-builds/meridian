@@ -51,6 +51,7 @@
     "concurrently": "10.1.0",
     "drizzle-kit": "0.31.11",
     "playwright-core": "1.65.2",
+    "swagger-ui-dist": "5.36.0",
     "tailwindcss": "4.1.17",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
