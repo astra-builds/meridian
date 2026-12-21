@@ -79,6 +79,7 @@ test("PO-2048: typo, slip, options, decision, email, agreement", async ({ page, 
   await boss.getByRole("button", { name: /Choose how to ship this order/ }).click();
   const split = boss.getByRole("article").filter({ has: boss.getByRole("heading", { name: "Split the shipment" }) });
   await expect(split).toContainText("+$8,000");
+  await expect(split).toContainText("$49,600 less than flying everything (86% less)");
   await split.getByRole("button", { name: "Approve: propose to buyer" }).click();
   await said(boss, "Split the shipment approved");
 
