@@ -379,3 +379,11 @@ test("a factory's load is totals for those who take orders, over everyone's orde
   expect(JSON.stringify(manager.body)).not.toContain("PO-");
   expect([(await ask("jahid")).status, (await ask("manager", "nowhere")).status]).toEqual([403, 404]);
 });
+
+test("the API description is open, covers every write route and matches the schemas", async () => {
+  const r = await createApp(db, { llm: null }).request("/api/openapi.json");
+  expect(r.status).toBe(200);
+  const doc = (await r.json()) as { paths: Record<string, Record<string, { requestBody?: unknown }>> };
+  for (const path of ["/state", "/commands", "/orders/{po}", "/ai/read-note", "/demo/reset", "/sign-in"]) expect(doc.paths[path]).toBeDefined();
+  expect(JSON.stringify(doc.paths["/commands"].post.requestBody)).toContain('"report"');
+});

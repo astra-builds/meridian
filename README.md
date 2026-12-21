@@ -8,6 +8,8 @@ This repository holds two things: a scrolling story that follows one order (PO-2
 
 Live: https://meridian-bay-seven.vercel.app. The story is open to everyone; the product at `/app` needs an account.
 
+API reference: https://meridian-bay-seven.vercel.app/api-docs/ (Swagger UI, read-only). It is built from the same schemas the server checks, and `/api/openapi.json` serves the OpenAPI document.
+
 ## Who it is for, and why
 
 - **Users.** The merchandiser works in it daily, the manager decides, the floor operator reports.
@@ -117,7 +119,7 @@ We list every AI tool used for this submission, as rule 7.2 asks.
 
 ## Open-source tools
 
-React, React Router, TanStack Query, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, with Vitest, Playwright, axe-core, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
+React, React Router, TanStack Query, Vite, Tailwind CSS, Framer Motion and Fontsource (Instrument Serif, Inter Tight and JetBrains Mono, all under the SIL Open Font License). The server uses Hono, Drizzle ORM, libSQL and zod, and the API reference uses Swagger UI (Apache 2.0), with Vitest, Playwright, axe-core, tsx and concurrently for development. For the pitch video we also used Playwright, FFmpeg, kokoro-js, Transformers.js, NumPy, SciPy, pyloudnorm and Noto Serif Bengali (SIL Open Font License).
 
 ## Data credit
 
