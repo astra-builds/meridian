@@ -113,12 +113,12 @@ export default function WhatIf() {
                       <i aria-hidden className="absolute inset-y-0 left-0 border border-ink/35" style={{ width: `${(p.buffer / LONGEST) * 100}%` }} />
                       <motion.i aria-hidden className="absolute inset-y-0 left-0" initial={false} animate={{ width: `${(lost / LONGEST) * 100}%`, backgroundColor: over ? "#c8321d" : "#e07a2b" }} transition={{ duration: 0.7, ease: EASE }} />
                     </span>
-                    <span className={over ? "font-medium text-[#c8321d]" : "text-ink/70"}>{lost ? `${lost} of ${p.buffer} days` : "no delay"}</span>
+                    <span className={over ? "font-medium text-[#c8321d]" : "text-ink/70"}>{lost ? `${lost} days later` : "no delay"}</span>
                   </li>
                 );
               })}
             </ul>
-            <p className="mt-6 max-w-[52ch] text-[0.85rem] leading-relaxed text-ink/65">Outline: the buffer, the working days an order can lose and still make its vessel. Filled: the days it would lose. A simple rule checked on sample scenarios, not the best possible schedule.</p>
+            <p className="mt-6 max-w-[52ch] text-[0.85rem] leading-relaxed text-ink/65">Outline: the buffer, the working days the whole order could stop and still make its vessel. Filled: how many working days later it would finish. Red: it would miss its vessel. A simple rule checked on sample scenarios, not the best possible schedule.</p>
           </div>
         </div>
         <p className="mono mt-14 max-w-[110ch] !text-[10.5px] normal-case leading-relaxed tracking-normal text-ink/60">Illustrative data. Estimated, with each order tried by itself. Washing, printing and embroidery are not modelled.</p>

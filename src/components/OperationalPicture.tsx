@@ -13,7 +13,7 @@ const STAGE_H = 980;
 
 const RECTS: R[] = [
   { k: "orders", x: 40, y: 100, w: 620, h: 400, node: <OrdersPanel orders={SORTED} />, title: "Orders", copy: "Sorted by urgency, so the orders about to slip sit at the top. Each shows four stage bars: cutting, sewing, finishing, packing.", from: [-500, -300, -400, -8] },
-  { k: "network", x: 680, y: 100, w: 640, h: 400, node: <NetworkPanel />, title: "Factory network", copy: "Suppliers, factories and buyers in one graph. A delay is marked at the supplier that caused it.", from: [0, -420, -700, 6] },
+  { k: "network", x: 680, y: 100, w: 640, h: 400, node: <NetworkPanel />, title: "Factory network", copy: "Suppliers, factories and buyers in one graph. A supplier whose date moved is marked.", from: [0, -420, -700, 6] },
   { k: "production", x: 40, y: 520, w: 620, h: 420, node: <ProductionPanel />, title: "Production", copy: "Output against plan, as the floor reports it. Line 7 is at 74% of plan, on PO-2048.", from: [-420, 380, -500, 7] },
   { k: "materials", x: 680, y: 520, w: 420, h: 420, node: <MaterialsPanel />, title: "Materials", copy: "What you have, what each order needs, and when the rest actually arrives.", from: [-100, 480, -800, -6] },
   { k: "shipments", x: 1120, y: 520, w: 320, h: 420, node: <ShipmentsPanel limit={3} />, title: "Shipments", copy: "Ex-factory, cargo cut-off and ETD for each order, and the projected date when one moves.", from: [260, 440, -600, 9] },
