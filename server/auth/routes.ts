@@ -23,6 +23,10 @@ export type AuthOptions = {
 const COOKIE = "meridian_session";
 const Username = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9._-]{2,29}$/, "A username is 3 to 30 letters, digits, dots or dashes.");
 const Password = z.string().min(10, "A password needs at least 10 characters.").max(200);
+export const SignInBody = z.object({ username: z.string().max(60), password: z.string().max(200) });
+export const FirstAccountBody = z.object({ username: Username, password: Password });
+export const PasswordBody = z.object({ current: z.string().max(200), next: Password });
+export const AccessBody = z.discriminatedUnion("do", [z.object({ do: z.literal("give"), personaId: z.string(), username: Username }), z.object({ do: z.literal("take"), personaId: z.string() })]);
 const said = (result: { error: z.ZodError }) => result.error.issues[0]?.message ?? "That request is not valid.";
 
 export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, openSetup, identify }: AuthOptions) {
@@ -45,7 +49,7 @@ export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, open
   });
 
   app.post("/sign-in", async (c) => {
-    const body = z.object({ username: z.string().max(60), password: z.string().max(200) }).safeParse(await read(c));
+    const body = SignInBody.safeParse(await read(c));
     if (!body.success) return c.json({ error: "Enter a username and password." }, 400);
     const result = await signIn(db, { ...body.data, ip: clientIp(c) }, now());
     if (!result.ok) return c.json({ error: result.error }, result.status);
@@ -55,7 +59,7 @@ export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, open
 
   app.post("/first-account", async (c) => {
     if (!openSetup || (await hasAccounts(db))) return c.json({ error: "The first account already exists." }, 403);
-    const body = z.object({ username: Username, password: Password }).safeParse(await read(c));
+    const body = FirstAccountBody.safeParse(await read(c));
     if (!body.success) return c.json({ error: said(body) }, 400);
     const manager = await db.query.personas.findFirst({ where: eq(personas.role, "manager") });
     if (!manager) return c.json({ error: "There is no manager in the records." }, 409);
@@ -96,7 +100,7 @@ export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, open
   });
 
   app.post("/password", async (c) => {
-    const body = z.object({ current: z.string().max(200), next: Password }).safeParse(await read(c));
+    const body = PasswordBody.safeParse(await read(c));
     if (!body.success) return c.json({ error: said(body) }, 400);
     const problem = await changePassword(db, c.var.signedIn!, getCookie(c, COOKIE)!, body.data.current, body.data.next, { ip: clientIp(c), now: now() });
     return problem ? c.json({ error: problem.error }, problem.status) : c.json({ ok: true });
@@ -106,7 +110,7 @@ export function addAuth(app: Hono<Env, BlankSchema, "/api">, db: Db, { now, open
   app.use("/accounts", async (c, next) => (c.var.account.role === "manager" ? next() : c.json({ error: "Only the manager looks after accounts." }, 403)));
   app.get("/accounts", async (c) => c.json(await db.select({ personaId: accounts.personaId, username: accounts.username, mustChange: accounts.mustChange, disabled: accounts.disabled }).from(accounts)));
   app.post("/accounts", async (c) => {
-    const body = z.discriminatedUnion("do", [z.object({ do: z.literal("give"), personaId: z.string(), username: Username }), z.object({ do: z.literal("take"), personaId: z.string() })]).safeParse(await read(c));
+    const body = AccessBody.safeParse(await read(c));
     if (!body.success) return c.json({ error: said(body) }, 400);
     const { personaId } = body.data;
     if (personaId === c.var.account.id) return c.json({ error: "Change your own password from your name in the menu." }, 400);
