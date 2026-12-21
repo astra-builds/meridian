@@ -249,3 +249,14 @@ export function snapshot(rows: Rows, order: Order, health: Health, option: Optio
   };
 }
 export type Snapshot = ReturnType<typeof snapshot>;
+
+/** How much less an option adds than flying the whole order, the usual way out.
+    Only options with a known added cost count. Waiting for the next vessel is left
+    out, since the discount the buyer would ask is unknown. */
+export function belowAir(options: Option[], option: Option): { amount: number; pct: number; air: number } | null {
+  const air = options.find((o) => o.id === "air");
+  if (!air || air.status === "not_possible" || !air.addedCost || air.addedCost <= 0) return null;
+  if (option.id === "air" || option.id === "next_vessel" || option.status === "not_possible" || option.addedCost === null) return null;
+  const amount = air.addedCost - option.addedCost;
+  return amount > 0 ? { amount, pct: (amount / air.addedCost) * 100, air: air.addedCost } : null;
+}

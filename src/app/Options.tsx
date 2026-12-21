@@ -8,7 +8,7 @@ import type { Status } from "../data";
 import { Button, Field, Source, inputClass } from "../ui/controls";
 import { addDays } from "../../server/domain/calendar.js";
 import { dayName, num, usd } from "../../server/domain/format.js";
-import { OPTION_TITLES, type Option, type OptionStatus } from "../../server/domain/options.js";
+import { OPTION_TITLES, belowAir, type Option, type OptionStatus } from "../../server/domain/options.js";
 import { can } from "../../server/domain/permissions.js";
 import { MAX_SIM_HORIZON_DAYS, isValidSimDate, simulateWhatIf, whatIfBaseline, whatIfBounds, type LeverBounds, type WhatIfBaseline, type WhatIfOverrides } from "../../server/domain/whatif.js";
 import { SOURCE_LABEL, askExplanations } from "./api";
@@ -346,6 +346,7 @@ export default function Options({ item }: { item: Item }) {
                 key={o.id}
                 item={item}
                 option={o}
+                all={options}
                 recorded={recordedById.get(o.id)}
                 simulated={simulated}
                 cheapest={lowestCost.includes(o.id)}
@@ -726,6 +727,7 @@ function Card({
   cheapest,
   soonest,
   explanation,
+  all,
 }: {
   item: Item;
   option: Option;
@@ -734,6 +736,8 @@ function Card({
   cheapest: boolean;
   soonest: boolean;
   explanation?: Awaited<ReturnType<typeof askExplanations>>[Option["id"]];
+  /** Every option shown, to compare this one with flying everything. */
+  all: Option[];
 }) {
   const { persona, run, busy } = useWorld();
   const color = useStatusColor();
@@ -741,6 +745,7 @@ function Card({
   const choosable = o.status === "available" || o.status === "to_propose";
   const decide = can(persona, "decide", item.order);
   const suggest = can(persona, "suggest", item.order);
+  const below = belowAir(all, o);
   const costChanged = simulated && recorded && recorded.addedCost !== null && o.addedCost !== null && recorded.addedCost !== o.addedCost;
 
   return (
@@ -790,6 +795,14 @@ function Card({
             <Source label="How?">
               {o.formula}. {simulated ? "Includes simulated what-if inputs; nothing is saved." : "Rates and weights are entered by the factory, listed below."}
             </Source>
+          )}
+          {below && (
+            <div className="mt-2 text-[13px]" style={{ color: color("ok") }}>
+              <b className="font-medium">{usd(below.amount)} less</b> than flying everything ({Math.round(below.pct)}% less)
+              <Source label="How?">
+                Air everything adds {usd(below.air)}; this adds {usd(o.addedCost!)}. {usd(below.air)} − {usd(o.addedCost!)} = {usd(below.amount)}, {below.pct.toFixed(1)}% of {usd(below.air)}. Freight or overtime only; storage, bank charges and discounts are not counted.
+              </Source>
+            </div>
           )}
         </div>
       )}

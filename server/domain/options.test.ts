@@ -3,7 +3,7 @@ import { buildSeed } from "../db/scenario.js";
 import { makeCalendar } from "./calendar.js";
 import { draftEmail, emailText } from "./email.js";
 import { assess } from "./health.js";
-import { buildOptions } from "./options.js";
+import { belowAir, buildOptions } from "./options.js";
 import { checkReport } from "./report.js";
 import type { Rows } from "./rows.js";
 
@@ -131,4 +131,14 @@ test("the date the missing fabric must arrive by is the last one that still make
   };
   expect(projectedIf(by.date!) <= by.cutoff).toBe(true);
   expect(projectedIf(makeCalendar(rows.holidays.map((h) => h.date)).addWorkingDays(by.date!, 1)) > by.cutoff).toBe(true);
+});
+
+test("the split adds $49,600 less than flying everything; waiting is never called a saving", () => {
+  const rows = buildSeed();
+  const moved = { ...rows, materialEvents: [...rows.materialEvents, { id: "p1", requirementId: "mat-po-2048-olive", kind: "commitment" as const, qty: 4000, date: "2026-12-28", state: "confirmed" as const, sourceType: "phone", actorId: "nadia", recordedAt: "2026-12-21T09:45:00+06:00", supersedesId: "mat-po-2048-olive-eta" }] };
+  const order = moved.orders.find((o) => o.poNumber === "PO-2048")!;
+  const { options } = buildOptions(moved, order, assess(moved, order, "2026-12-21"), "2026-12-21");
+  const of = (id: string) => belowAir(options, options.find((o) => o.id === id)!);
+  expect(of("split")).toEqual({ amount: 49600, pct: (49600 / 57600) * 100, air: 57600 });
+  expect([of("air"), of("next_vessel"), of("overtime")]).toEqual([null, null, null]);
 });
