@@ -33,7 +33,7 @@ export const daysUntil = (s: string) => {
 export const shortDay = (s: string) => s.replace(/^\w+ /, "");
 
 /* -------------------------- The story order -------------------------- */
-/* PO-2048: a supplier moves the last of the olive fabric by six days. */
+/* PO-2048: a supplier moves the last of the olive fabric from Tue 22 to Mon 28 Dec. */
 export const PO = {
   id: "PO-2048",
   buyer: "Northgate Apparel",
@@ -189,14 +189,14 @@ export const MATERIALS = [
 export type Shipment = { po: string; route: string; exf: string; cutoff: string; etd: string; status: Status; note?: string };
 export const SHIPMENTS: Shipment[] = [
   { po: "PO-2048", route: "CGP → HAM", exf: PO.exf, cutoff: PO.cutoff, etd: PO.etd, status: "risk", note: `Projected ex-factory ${PO.exfProj} misses the cut-off` },
-  { po: "PO-2057", route: "CGP → RTM", exf: day(28), cutoff: day(30), etd: day(2, 1, 2027), status: "ok" },
-  { po: "PO-2051", route: "CGP → FXT", exf: day(29), cutoff: day(31), etd: day(3, 1, 2027), status: "ok" },
+  { po: "PO-2057", route: "CGP → RTM", exf: day(28), cutoff: day(29), etd: day(31), status: "ok" },
+  { po: "PO-2051", route: "CGP → FXT", exf: day(29), cutoff: day(30), etd: day(3, 1, 2027), status: "ok" },
   { po: "PO-2066", route: "CGP → HAM", exf: day(5, 1, 2027), cutoff: day(6, 1, 2027), etd: day(9, 1, 2027), status: "warn", note: "Sewing is behind plan" },
 ];
 
 export type Exception = { id: string; po: string; title: string; detail: string; status: Status };
 export const EXCEPTIONS: Exception[] = [
-  { id: "x1", po: "PO-2048", title: "Fabric promise moved six days", detail: `Alba Fabrics now promises the last ${PO.fabricShort} for ${PO.etaNow}. The booked vessel will be missed.`, status: "risk" },
+  { id: "x1", po: "PO-2048", title: "Fabric promise moved later", detail: `Alba Fabrics now promises the last ${PO.fabricShort} for ${PO.etaNow}. The booked vessel will be missed.`, status: "risk" },
   { id: "x3", po: "PO-2066", title: "Sewing behind plan", detail: "5,040 of 6,300 pieces planned to date.", status: "warn" },
 ];
 

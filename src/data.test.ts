@@ -12,7 +12,7 @@ import { dayName } from "../server/domain/format.js";
 import { protectFirst, tryDisruption } from "../server/domain/disruption.js";
 import { assess } from "../server/domain/health.js";
 import { inWages } from "../server/domain/wages.js";
-import { CHECKS, CHECK_QTY, CLIFF, LATE, ORDERS, PO, PROTECT, WHOSE } from "./data";
+import { CHECKS, CHECK_QTY, CLIFF, LATE, ORDERS, PO, PROTECT, SHIPMENTS, WHOSE } from "./data";
 
 const rows = withPast(buildSeed());
 
@@ -68,4 +68,14 @@ test("what if: the cost of lost days, and what to protect first", () => {
   const later = (t: typeof equal, id: string) => t.tried.find((x) => x.order.id === id)!.later;
   expect(sequence.map(({ order: o, buffer }) => ({ po: o.poNumber, buffer, equal: later(equal, o.id), first: later(first, o.id) }))).toEqual([...PROTECT]);
   expect([equal, first].map((t) => t.tried.filter((x) => x.outcome === "lost").length)).toEqual([PROTECT.filter((p) => p.equal > p.buffer).length, PROTECT.filter((p) => p.first > p.buffer).length]);
+  /* The page marks an order red when it would finish later than its buffer; that must be exactly the orders that miss. */
+  for (const t of [equal, first]) for (const x of t.tried) expect([x.order.poNumber, x.outcome === "lost"]).toEqual([x.order.poNumber, (t === first ? PROTECT.find((p) => p.po === x.order.poNumber)!.first : PROTECT.find((p) => p.po === x.order.poNumber)!.equal) > PROTECT.find((p) => p.po === x.order.poNumber)!.buffer]);
+});
+
+test("the shipments are the sample's", () => {
+  for (const s of SHIPMENTS) {
+    const order = rows.orders.find((o) => o.poNumber === s.po)!;
+    const booked = rows.shipments.find((x) => x.orderId === order.id)!;
+    expect([s.po, s.exf, s.cutoff, s.etd]).toEqual([s.po, dayName(order.exFactoryDate), dayName(order.shipCutoff), dayName(booked.etd)]);
+  }
 });
